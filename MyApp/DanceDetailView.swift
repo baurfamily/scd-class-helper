@@ -1,8 +1,10 @@
 import SwiftUI
+import SwiftData
 
 struct DanceDetailView: View {
     let summary: DanceSummary
 
+    @Query(sort: \ClassPlan.date, order: .reverse) private var plans: [ClassPlan]
     @State private var detail: DanceDetail?
     @State private var errorMessage: String?
 
@@ -54,6 +56,18 @@ struct DanceDetailView: View {
             }
         }
         .navigationTitle(summary.displayName)
+        .toolbar {
+            ToolbarItem {
+                Menu("Add to Class", systemImage: "plus") {
+                    if plans.isEmpty {
+                        Text("Create a class first")
+                    }
+                    ForEach(plans) { plan in
+                        Button(plan.name) { plan.append(ClassPlanItem(dance: summary)) }
+                    }
+                }
+            }
+        }
         .task {
             do {
                 detail = try await DanceDatabase.shared.detail(id: summary.id)

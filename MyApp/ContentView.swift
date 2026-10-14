@@ -11,6 +11,9 @@ struct ContentView: View {
                     Tab("Dances", systemImage: "figure.dance") {
                         NavigationStack { DanceSearchView() }
                     }
+                    Tab("Classes", systemImage: "list.bullet.clipboard") {
+                        NavigationStack { ClassPlansView() }
+                    }
                     Tab("Lists", systemImage: "magnifyingglass") {
                         NavigationStack { ListSearchView() }
                     }
@@ -32,5 +35,5 @@ struct ContentView: View {
 
 #Preview {
     ContentView()
-        .modelContainer(for: SavedList.self, inMemory: true)
+        .modelContainer(for: [SavedList.self, ClassPlan.self, ClassPlanItem.self], inMemory: true)
 }
