@@ -8,9 +8,22 @@ struct ListSearchView: View {
     @State private var isLoading = false
     @State private var errorMessage: String?
     @State private var searchTask: Task<Void, Never>?
+    @State private var selection: DanceListSummary?
 
     var body: some View {
-        List {
+        NavigationSplitView {
+            sidebar
+        } detail: {
+            if let selection {
+                DanceListDetailView(listID: selection.id, title: selection.name).id(selection.id)
+            } else {
+                ContentUnavailableView("Select a List", systemImage: "list.bullet")
+            }
+        }
+    }
+
+    private var sidebar: some View {
+        List(selection: $selection) {
             Section {
                 TextField("Owner (username)", text: $owner)
                     .autocorrectionDisabled()
@@ -34,7 +47,6 @@ struct ListSearchView: View {
         .navigationTitle("Find Lists")
         .searchable(text: $name, prompt: "List name")
         .overlay { if isLoading { ProgressView() } }
-        .navigationDestination(for: DanceListSummary.self) { DanceListDetailView(listID: $0.id, title: $0.name) }
         .onChange(of: name) { scheduleSearch() }
         .onChange(of: owner) { scheduleSearch() }
         .onChange(of: type) { scheduleSearch() }

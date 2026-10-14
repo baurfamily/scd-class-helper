@@ -7,9 +7,30 @@ struct ClassPlansView: View {
     @State private var showingNew = false
     @State private var newName = ""
     @State private var newDate = Date.now
+    @State private var selectedPlan: ClassPlan?
+    @State private var selectedDance: DanceSummary?
 
     var body: some View {
-        List {
+        NavigationSplitView {
+            sidebar
+        } content: {
+            if let selectedPlan {
+                ClassPlanView(plan: selectedPlan, selectedDance: $selectedDance).id(selectedPlan.persistentModelID)
+            } else {
+                ContentUnavailableView("Select a Class", systemImage: "list.bullet.clipboard")
+            }
+        } detail: {
+            if let selectedDance {
+                DanceDetailView(summary: selectedDance).id(selectedDance.id)
+            } else {
+                ContentUnavailableView("Select a Dance", systemImage: "figure.dance")
+            }
+        }
+        .onChange(of: selectedPlan) { selectedDance = nil }
+    }
+
+    private var sidebar: some View {
+        List(selection: $selectedPlan) {
             ForEach(plans) { plan in
                 NavigationLink(value: plan) {
                     VStack(alignment: .leading, spacing: 2) {
@@ -38,7 +59,6 @@ struct ClassPlansView: View {
                 ContentUnavailableView("No Classes Yet", systemImage: "list.bullet.clipboard", description: Text("Tap + to plan a class."))
             }
         }
-        .navigationDestination(for: ClassPlan.self) { ClassPlanView(plan: $0) }
         .sheet(isPresented: $showingNew) {
             NavigationStack {
                 Form {
@@ -66,13 +86,14 @@ struct ClassPlansView: View {
 
 struct ClassPlanView: View {
     @Bindable var plan: ClassPlan
+    @Binding var selectedDance: DanceSummary?
     @Environment(\.modelContext) private var modelContext
     @State private var showingDancePicker = false
     @State private var textEntry: ClassPlanItem.Kind?
     @State private var enteredText = ""
 
     var body: some View {
-        List {
+        List(selection: $selectedDance) {
             Section {
                 TextField("Name", text: $plan.name)
                 DatePicker("Date", selection: $plan.date, displayedComponents: .date)
@@ -130,15 +151,12 @@ private struct ItemView: View {
             Text(item.text).foregroundStyle(.secondary).italic()
         case .dance:
             if let summary = item.danceSummary {
-                NavigationLink {
-                    DanceDetailView(summary: summary)
-                } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(summary.displayName)
-                        Text([summary.type, summary.bars > 0 ? "\(summary.bars) bars" : ""].filter { !$0.isEmpty }.joined(separator: " · "))
-                            .font(.subheadline).foregroundStyle(.secondary)
-                    }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(summary.displayName)
+                    Text([summary.type, summary.bars > 0 ? "\(summary.bars) bars" : ""].filter { !$0.isEmpty }.joined(separator: " · "))
+                        .font(.subheadline).foregroundStyle(.secondary)
                 }
+                .tag(summary)
             }
         }
     }

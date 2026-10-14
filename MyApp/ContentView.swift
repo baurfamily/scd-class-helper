@@ -9,16 +9,16 @@ struct ContentView: View {
             if updater.state == .ready {
                 TabView {
                     Tab("Dances", systemImage: "figure.dance") {
-                        NavigationStack { DanceSearchView() }
+                        DanceSearchView()
                     }
                     Tab("Classes", systemImage: "list.bullet.clipboard") {
-                        NavigationStack { ClassPlansView() }
+                        ClassPlansView()
                     }
                     Tab("Lists", systemImage: "magnifyingglass") {
-                        NavigationStack { ListSearchView() }
+                        ListSearchView()
                     }
                     Tab("Saved", systemImage: "bookmark") {
-                        NavigationStack { SavedListsView() }
+                        SavedListsView()
                     }
                     Tab("Settings", systemImage: "gearshape") {
                         NavigationStack { DatabaseSettingsView() }

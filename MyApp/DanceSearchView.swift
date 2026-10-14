@@ -6,9 +6,22 @@ struct DanceSearchView: View {
     @State private var types: [String] = []
     @State private var results: [DanceSummary] = []
     @State private var errorMessage: String?
+    @State private var selection: DanceSummary?
 
     var body: some View {
-        List {
+        NavigationSplitView {
+            sidebar
+        } detail: {
+            if let selection {
+                DanceDetailView(summary: selection).id(selection.id)
+            } else {
+                ContentUnavailableView("Select a Dance", systemImage: "figure.dance")
+            }
+        }
+    }
+
+    private var sidebar: some View {
+        List(selection: $selection) {
             if let errorMessage {
                 Text(errorMessage).foregroundStyle(.red)
             } else if results.isEmpty {
@@ -33,7 +46,6 @@ struct DanceSearchView: View {
                 }
             }
         }
-        .navigationDestination(for: DanceSummary.self) { DanceDetailView(summary: $0) }
         .task { types = (try? await DanceDatabase.shared.danceTypes()) ?? [] }
         .task(id: SearchKey(text: text, type: type)) {
             // Debounce typing; the task is cancelled when the key changes.
