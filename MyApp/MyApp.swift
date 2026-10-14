@@ -6,6 +6,6 @@ import SwiftData
         WindowGroup {
             ContentView()
         }
-        .modelContainer(for: [SavedList.self, ClassPlan.self, ClassPlanItem.self])
+        .modelContainer(for: [SavedList.self, ClassPlan.self, ClassPlanItem.self, OwnedPublication.self])
     }
 }

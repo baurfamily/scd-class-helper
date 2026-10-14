@@ -12,6 +12,14 @@ nonisolated struct DanceSummary: Identifiable, Hashable {
     var displayName: String { name.movingTrailingArticleToFront }
 }
 
+nonisolated struct PublicationSummary: Identifiable, Hashable {
+    let id: Int
+    let name: String
+    let year: Int
+    let isRSCDS: Bool
+    let danceCount: Int
+}
+
 nonisolated struct DanceDetail {
     struct Crib: Identifiable {
         let id: Int
@@ -20,6 +28,7 @@ nonisolated struct DanceDetail {
     }
     struct Publication: Identifiable {
         let id: Int
+        let publicationID: Int
         let name: String
         let number: Int
         let page: Int
@@ -116,7 +125,7 @@ actor DanceDatabase {
         try query("SELECT name FROM dancetype WHERE dnctype ORDER BY name") { $0.string(0) }
     }
 
-    func search(text: String, type: String?, limit: Int = 200) throws -> [DanceSummary] {
+    func search(text: String, type: String?, publicationIDs: [Int]? = nil, limit: Int = 200) throws -> [DanceSummary] {
         var sql = Self.summarySelect + " WHERE 1 = 1"
         var binds: [String] = []
         let trimmed = text.trimmingCharacters(in: .whitespaces)
@@ -129,8 +138,48 @@ actor DanceDatabase {
             sql += " AND dt.name = ?"
             binds.append(type)
         }
+        if let publicationIDs {
+            // IDs are integers, so inlining them is safe.
+            let list = publicationIDs.map(String.init).joined(separator: ",")
+            sql += " AND d.id IN (SELECT dance_id FROM dancespublicationsmap WHERE publication_id IN (\(list)))"
+        }
         sql += " ORDER BY d.ucname LIMIT \(limit)"
         return try query(sql, binds: binds, map: Self.summary)
+    }
+
+    func searchPublications(text: String, ids: [Int]? = nil, limit: Int = 200) throws -> [PublicationSummary] {
+        var sql =
+            """
+            SELECT p.id, p.name, p.year, p.rscds,
+                   (SELECT COUNT(DISTINCT m.dance_id) FROM dancespublicationsmap m WHERE m.publication_id = p.id)
+            FROM publication p WHERE p.hasdances
+            """
+        var binds: [String] = []
+        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        if !trimmed.isEmpty {
+            sql += " AND (p.name LIKE ? OR p.shortname LIKE ?)"
+            binds += ["%\(trimmed)%", "%\(trimmed)%"]
+        }
+        if let ids {
+            sql += " AND p.id IN (\(ids.map(String.init).joined(separator: ",")))"
+        }
+        sql += " ORDER BY p.name LIMIT \(limit)"
+        return try query(sql, binds: binds) {
+            PublicationSummary(id: $0.int(0), name: $0.string(1), year: $0.int(2), isRSCDS: $0.int(3) != 0, danceCount: $0.int(4))
+        }
+    }
+
+    /// Dances in a publication, in book order.
+    func dances(inPublication id: Int) throws -> [DanceSummary] {
+        try query(
+            Self.summarySelect + """
+             JOIN (SELECT dance_id, MIN(number) AS number FROM dancespublicationsmap
+                   WHERE publication_id = ? GROUP BY dance_id) pm ON pm.dance_id = d.id
+             ORDER BY pm.number, d.ucname
+            """,
+            binds: [String(id)],
+            map: Self.summary
+        )
     }
 
     func detail(id: Int) throws -> DanceDetail? {
@@ -159,12 +208,12 @@ actor DanceDatabase {
 
         let publications = try query(
             """
-            SELECT m.id, p.name, m.number, m.page FROM dancespublicationsmap m
+            SELECT m.id, p.id, p.name, m.number, m.page FROM dancespublicationsmap m
             JOIN publication p ON p.id = m.publication_id
             WHERE m.dance_id = ? ORDER BY p.year, p.name
             """,
             binds: [String(id)]
-        ) { DanceDetail.Publication(id: $0.int(0), name: $0.string(1), number: $0.int(2), page: $0.int(3)) }
+        ) { DanceDetail.Publication(id: $0.int(0), publicationID: $0.int(1), name: $0.string(2), number: $0.int(3), page: $0.int(4)) }
 
         let recordings = try query(
             """

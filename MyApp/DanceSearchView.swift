@@ -1,4 +1,5 @@
 import SwiftUI
+import SwiftData
 
 struct DanceSearchView: View {
     @State private var text = ""
@@ -7,6 +8,8 @@ struct DanceSearchView: View {
     @State private var results: [DanceSummary] = []
     @State private var errorMessage: String?
     @State private var selection: DanceSummary?
+    @Query private var ownedBooks: [OwnedPublication]
+    @AppStorage("onlyMyBooks") private var onlyMyBooks = false
 
     var body: some View {
         NavigationSplitView {
@@ -40,6 +43,9 @@ struct DanceSearchView: View {
         .searchable(text: $text, prompt: "Dance name")
         .toolbar {
             ToolbarItem {
+                Toggle("My Books Only", systemImage: "books.vertical", isOn: $onlyMyBooks)
+            }
+            ToolbarItem {
                 Picker("Type", selection: $type) {
                     Text("Any Type").tag(String?.none)
                     ForEach(types, id: \.self) { Text($0).tag(Optional($0)) }
@@ -47,12 +53,12 @@ struct DanceSearchView: View {
             }
         }
         .task { types = (try? await DanceDatabase.shared.danceTypes()) ?? [] }
-        .task(id: SearchKey(text: text, type: type)) {
+        .task(id: SearchKey(text: text, type: type, publicationIDs: publicationFilter)) {
             // Debounce typing; the task is cancelled when the key changes.
             try? await Task.sleep(for: .milliseconds(250))
             guard !Task.isCancelled else { return }
             do {
-                results = try await DanceDatabase.shared.search(text: text, type: type)
+                results = try await DanceDatabase.shared.search(text: text, type: type, publicationIDs: publicationFilter)
                 errorMessage = nil
             } catch {
                 errorMessage = error.localizedDescription
@@ -60,9 +66,14 @@ struct DanceSearchView: View {
         }
     }
 
+    private var publicationFilter: [Int]? {
+        onlyMyBooks ? ownedBooks.map(\.publicationID) : nil
+    }
+
     private struct SearchKey: Hashable {
         let text: String
         let type: String?
+        let publicationIDs: [Int]?
     }
 
     private func subtitle(for dance: DanceSummary) -> String {
