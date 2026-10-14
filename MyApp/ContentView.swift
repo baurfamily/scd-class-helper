@@ -29,6 +29,7 @@ struct ContentView: View {
             }
         }
         .environment(updater)
+        .safeAreaInset(edge: .bottom, spacing: 0) { NowPlayingBar() }
         .task { await updater.start() }
     }
 }

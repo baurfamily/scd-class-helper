@@ -7,6 +7,7 @@ struct DanceDetailView: View {
     @Query(sort: \ClassPlan.date, order: .reverse) private var plans: [ClassPlan]
     @State private var detail: DanceDetail?
     @State private var errorMessage: String?
+    @State private var musicRecording: DanceDetail.DanceRecording?
 
     var body: some View {
         List {
@@ -38,10 +39,18 @@ struct DanceDetailView: View {
                 if !detail.recordings.isEmpty {
                     Section("Recordings") {
                         ForEach(detail.recordings) { recording in
-                            VStack(alignment: .leading) {
-                                Text(recording.name)
-                                Text([recording.artist, recording.album].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
-                                    .font(.subheadline).foregroundStyle(.secondary)
+                            Button {
+                                musicRecording = recording
+                            } label: {
+                                HStack {
+                                    VStack(alignment: .leading) {
+                                        Text(recording.name).foregroundStyle(.primary)
+                                        Text([recording.artist, recording.album].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
+                                            .font(.subheadline).foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    Image(systemName: "play.circle")
+                                }
                             }
                         }
                     }
@@ -56,6 +65,7 @@ struct DanceDetailView: View {
             }
         }
         .navigationTitle(summary.displayName)
+        .sheet(item: $musicRecording) { MusicMatchView(recording: $0) }
         .toolbar {
             ToolbarItem {
                 Menu("Add to Class", systemImage: "plus") {
