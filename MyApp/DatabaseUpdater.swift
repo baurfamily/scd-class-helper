@@ -34,7 +34,7 @@ final class DatabaseUpdater {
         let wasReady = state == .ready
         state = .downloading
         do {
-            let (tempURL, response) = try await URLSession.shared.download(from: Self.dumpURL)
+            let (tempURL, response) = try await fetchDump()
             defer { try? FileManager.default.removeItem(at: tempURL) }
             if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
                 throw URLError(.badServerResponse)
@@ -51,6 +51,33 @@ final class DatabaseUpdater {
     }
 
     private(set) var lastUpdateError: String?
+
+    /// Downloads the dump. Simulator debug builds share a copy on the Mac, so each
+    /// new simulator reuses it instead of hitting the server again.
+    private func fetchDump() async throws -> (URL, URLResponse) {
+        #if DEBUG && targetEnvironment(simulator)
+        if let hostHome = ProcessInfo.processInfo.environment["SIMULATOR_HOST_HOME"] {
+            let cacheDir = URL(filePath: hostHome).appending(path: "Library/Caches/SCDClassHelper", directoryHint: .isDirectory)
+            let cached = cacheDir.appending(path: "scddata-2.0.sql")
+            let maxAge: TimeInterval = 24 * 60 * 60
+
+            if let modified = try? cached.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,
+               Date.now.timeIntervalSince(modified) < maxAge {
+                // Copy so the caller can delete its "download" without removing the cache.
+                let copy = FileManager.default.temporaryDirectory.appending(path: "dump-\(UUID().uuidString).sql")
+                try FileManager.default.copyItem(at: cached, to: copy)
+                return (copy, URLResponse())
+            }
+
+            let result = try await URLSession.shared.download(from: Self.dumpURL)
+            try? FileManager.default.createDirectory(at: cacheDir, withIntermediateDirectories: true)
+            try? FileManager.default.removeItem(at: cached)
+            try? FileManager.default.copyItem(at: result.0, to: cached)
+            return result
+        }
+        #endif
+        return try await URLSession.shared.download(from: Self.dumpURL)
+    }
 
     private func refreshInfo() async {
         dumpVersion = try? await DanceDatabase.shared.dumpVersion()
