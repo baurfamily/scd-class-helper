@@ -1,0 +1,261 @@
+import Foundation
+import SQLite3
+
+nonisolated struct DanceSummary: Identifiable, Hashable {
+    let id: Int
+    let name: String
+    let type: String
+    let bars: Int
+    let shape: String
+    let devisor: String
+
+    var displayName: String { name.movingTrailingArticleToFront }
+}
+
+nonisolated struct DanceDetail {
+    struct Crib: Identifiable {
+        let id: Int
+        let source: String
+        let text: String
+    }
+    struct Publication: Identifiable {
+        let id: Int
+        let name: String
+        let number: Int
+        let page: Int
+    }
+    struct DanceRecording: Identifiable {
+        let id: Int
+        let name: String
+        let artist: String
+        let album: String?
+    }
+
+    let summary: DanceSummary
+    let devised: String?
+    let couples: String
+    let progression: String
+    let notes: String
+    let rscdsGrade: Int
+    let cribs: [Crib]
+    let publications: [Publication]
+    let recordings: [DanceRecording]
+}
+
+nonisolated enum DanceDatabaseError: LocalizedError {
+    case notInstalled
+    case sqlite(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .notInstalled: "The dance database hasn't been downloaded yet."
+        case .sqlite(let message): message
+        }
+    }
+}
+
+/// Read-only access to the local copy of the SCDDB dump.
+actor DanceDatabase {
+    static let shared = DanceDatabase()
+
+    static let fileURL: URL = {
+        let dir = URL.applicationSupportDirectory.appending(path: "SCDData", directoryHint: .isDirectory)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appending(path: "scddb.sqlite")
+    }()
+
+    private var db: OpaquePointer?
+
+    static var isInstalled: Bool { FileManager.default.fileExists(atPath: fileURL.path) }
+
+    // MARK: Import
+
+    /// Builds a fresh database from an SQL dump and swaps it in for the current one.
+    func importDump(at sqlURL: URL) throws {
+        close()
+        let tempURL = Self.fileURL.deletingLastPathComponent().appending(path: "import-\(UUID().uuidString).sqlite")
+        defer { try? FileManager.default.removeItem(at: tempURL) }
+
+        var handle: OpaquePointer?
+        guard sqlite3_open(tempURL.path, &handle) == SQLITE_OK else {
+            let message = handle.map { String(cString: sqlite3_errmsg($0)) } ?? "Couldn't create database"
+            sqlite3_close(handle)
+            throw DanceDatabaseError.sqlite(message)
+        }
+        let script = try String(contentsOf: sqlURL, encoding: .utf8)
+        var errorPointer: UnsafeMutablePointer<CChar>?
+        let result = sqlite3_exec(handle, script, nil, nil, &errorPointer)
+        if result != SQLITE_OK {
+            let message = errorPointer.map { String(cString: $0) } ?? "Import failed"
+            sqlite3_free(errorPointer)
+            sqlite3_close(handle)
+            throw DanceDatabaseError.sqlite(message)
+        }
+        sqlite3_exec(handle, "CREATE INDEX IF NOT EXISTS dance_ucname ON dance(ucname)", nil, nil, nil)
+        sqlite3_close(handle)
+
+        _ = try FileManager.default.replaceItemAt(Self.fileURL, withItemAt: tempURL)
+    }
+
+    func close() {
+        if let db { sqlite3_close(db) }
+        db = nil
+    }
+
+    // MARK: Queries
+
+    func dumpVersion() throws -> String? {
+        try query("SELECT value FROM metadata WHERE key = 'dump_version'") { $0.string(0) }.first
+    }
+
+    func danceCount() throws -> Int {
+        try query("SELECT COUNT(*) FROM dance") { $0.int(0) }.first ?? 0
+    }
+
+    func danceTypes() throws -> [String] {
+        try query("SELECT name FROM dancetype WHERE dnctype ORDER BY name") { $0.string(0) }
+    }
+
+    func search(text: String, type: String?, limit: Int = 200) throws -> [DanceSummary] {
+        var sql = Self.summarySelect + " WHERE 1 = 1"
+        var binds: [String] = []
+        let trimmed = text.trimmingCharacters(in: .whitespaces)
+        if !trimmed.isEmpty {
+            sql += " AND (d.ucname LIKE ? OR d.id IN (SELECT dance_id FROM dancealias WHERE ucname LIKE ?))"
+            let pattern = "%" + trimmed.uppercased() + "%"
+            binds += [pattern, pattern]
+        }
+        if let type {
+            sql += " AND dt.name = ?"
+            binds.append(type)
+        }
+        sql += " ORDER BY d.ucname LIMIT \(limit)"
+        return try query(sql, binds: binds, map: Self.summary)
+    }
+
+    func detail(id: Int) throws -> DanceDetail? {
+        guard let summary = try query(Self.summarySelect + " WHERE d.id = ?", binds: [String(id)], map: Self.summary).first else {
+            return nil
+        }
+        let extra = try query(
+            """
+            SELECT d.devised, COALESCE(c.name, ''), COALESCE(p.name, ''), d.notes, d.rscds_grade
+            FROM dance d
+            LEFT JOIN couples c ON c.id = d.couples_id
+            LEFT JOIN progression p ON p.id = d.progression_id
+            WHERE d.id = ?
+            """,
+            binds: [String(id)]
+        ) { ($0.optionalString(0), $0.string(1), $0.string(2), $0.string(3), $0.int(4)) }.first
+
+        let cribs = try query(
+            """
+            SELECT c.id, s.name, c.text FROM dancecrib c
+            JOIN dancecribsource s ON s.id = c.source_id
+            WHERE c.dance_id = ? ORDER BY c.reliability DESC, c.id
+            """,
+            binds: [String(id)]
+        ) { DanceDetail.Crib(id: $0.int(0), source: $0.string(1), text: $0.string(2)) }
+
+        let publications = try query(
+            """
+            SELECT m.id, p.name, m.number, m.page FROM dancespublicationsmap m
+            JOIN publication p ON p.id = m.publication_id
+            WHERE m.dance_id = ? ORDER BY p.year, p.name
+            """,
+            binds: [String(id)]
+        ) { DanceDetail.Publication(id: $0.int(0), name: $0.string(1), number: $0.int(2), page: $0.int(3)) }
+
+        let recordings = try query(
+            """
+            SELECT m.id, r.name, COALESCE(a.name, ''),
+                   (SELECT al.name FROM albumsrecordingsmap am JOIN album al ON al.id = am.album_id
+                    WHERE am.recording_id = r.id LIMIT 1)
+            FROM dancesrecordingsmap m
+            JOIN recording r ON r.id = m.recording_id
+            LEFT JOIN person a ON a.id = r.artist_id
+            WHERE m.dance_id = ? ORDER BY r.name
+            """,
+            binds: [String(id)]
+        ) { DanceDetail.DanceRecording(id: $0.int(0), name: $0.string(1), artist: $0.string(2), album: $0.optionalString(3)) }
+
+        return DanceDetail(
+            summary: summary,
+            devised: extra?.0,
+            couples: extra?.1 ?? "",
+            progression: extra?.2 ?? "",
+            notes: extra?.3 ?? "",
+            rscdsGrade: extra?.4 ?? 0,
+            cribs: cribs,
+            publications: publications,
+            recordings: recordings
+        )
+    }
+
+    // MARK: SQLite plumbing
+
+    private static let summarySelect =
+        """
+        SELECT d.id, d.name, dt.name, d.barsperrepeat, COALESCE(s.shortname, ''), COALESCE(p.name, '')
+        FROM dance d
+        JOIN dancetype dt ON dt.id = d.type_id
+        LEFT JOIN shape s ON s.id = d.shape_id
+        LEFT JOIN person p ON p.id = d.devisor_id
+        """
+
+    private static func summary(_ row: Row) -> DanceSummary {
+        DanceSummary(id: row.int(0), name: row.string(1), type: row.string(2), bars: row.int(3), shape: row.string(4), devisor: row.string(5))
+    }
+
+    private func open() throws -> OpaquePointer {
+        if let db { return db }
+        guard Self.isInstalled else { throw DanceDatabaseError.notInstalled }
+        var handle: OpaquePointer?
+        guard sqlite3_open_v2(Self.fileURL.path, &handle, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else {
+            let message = handle.map { String(cString: sqlite3_errmsg($0)) } ?? "Couldn't open database"
+            sqlite3_close(handle)
+            throw DanceDatabaseError.sqlite(message)
+        }
+        db = handle
+        return handle!
+    }
+
+    struct Row {
+        let statement: OpaquePointer
+
+        func int(_ column: Int32) -> Int { Int(sqlite3_column_int64(statement, column)) }
+        func string(_ column: Int32) -> String { optionalString(column) ?? "" }
+        func optionalString(_ column: Int32) -> String? {
+            sqlite3_column_text(statement, column).map { String(cString: $0) }
+        }
+    }
+
+    private func query<T>(_ sql: String, binds: [String] = [], map: (Row) -> T) throws -> [T] {
+        let db = try open()
+        var statement: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &statement, nil) == SQLITE_OK, let statement else {
+            throw DanceDatabaseError.sqlite(String(cString: sqlite3_errmsg(db)))
+        }
+        defer { sqlite3_finalize(statement) }
+
+        let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
+        for (index, value) in binds.enumerated() {
+            sqlite3_bind_text(statement, Int32(index + 1), value, -1, transient)
+        }
+        var results: [T] = []
+        while sqlite3_step(statement) == SQLITE_ROW {
+            results.append(map(Row(statement: statement)))
+        }
+        return results
+    }
+}
+
+extension String {
+    /// The database stores names like "Happy Meeting, The"; show "The Happy Meeting".
+    nonisolated var movingTrailingArticleToFront: String {
+        for article in ["The", "A", "An", "Le", "La", "Les", "Das", "Der", "Die"] where hasSuffix(", \(article)") {
+            return "\(article) " + dropLast(article.count + 2)
+        }
+        return self
+    }
+}

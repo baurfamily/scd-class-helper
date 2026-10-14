@@ -1,0 +1,10 @@
+xcuserdata/
+.DS_Store
+build/
+DerivedData/
+
+# Downloaded SCDDB data (fetched at first launch; never commit)
+*.sql
+*.sqlite
+*.db
+scddata*

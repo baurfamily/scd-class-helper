@@ -1,0 +1,72 @@
+import SwiftUI
+
+struct DanceDetailView: View {
+    let summary: DanceSummary
+
+    @State private var detail: DanceDetail?
+    @State private var errorMessage: String?
+
+    var body: some View {
+        List {
+            if let errorMessage {
+                Text(errorMessage).foregroundStyle(.red)
+            }
+            Section {
+                LabeledContent("Type", value: summary.type)
+                if summary.bars > 0 { LabeledContent("Bars", value: String(summary.bars)) }
+                if !summary.shape.isEmpty { LabeledContent("Formation", value: summary.shape) }
+                if let detail {
+                    if !detail.couples.isEmpty { LabeledContent("Couples", value: detail.couples) }
+                    if !detail.progression.isEmpty { LabeledContent("Progression", value: detail.progression) }
+                    if let devised = detail.devised { LabeledContent("Devised", value: devised) }
+                }
+                if !summary.devisor.isEmpty { LabeledContent("Devisor", value: summary.devisor) }
+            }
+            if let detail {
+                if !detail.notes.isEmpty {
+                    Section("Notes") { Text(detail.notes) }
+                }
+                if !detail.publications.isEmpty {
+                    Section("Published In") {
+                        ForEach(detail.publications) { publication in
+                            Text("\(publication.name)\(location(of: publication))")
+                        }
+                    }
+                }
+                if !detail.recordings.isEmpty {
+                    Section("Recordings") {
+                        ForEach(detail.recordings) { recording in
+                            VStack(alignment: .leading) {
+                                Text(recording.name)
+                                Text([recording.artist, recording.album].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
+                                    .font(.subheadline).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+                ForEach(detail.cribs) { crib in
+                    Section("Crib – \(crib.source)") {
+                        Text(crib.text).font(.callout)
+                    }
+                }
+            } else if errorMessage == nil {
+                ProgressView()
+            }
+        }
+        .navigationTitle(summary.displayName)
+        .task {
+            do {
+                detail = try await DanceDatabase.shared.detail(id: summary.id)
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    private func location(of publication: DanceDetail.Publication) -> String {
+        var parts: [String] = []
+        if publication.number > 0 { parts.append("#\(publication.number)") }
+        if publication.page > 0 { parts.append("p. \(publication.page)") }
+        return parts.isEmpty ? "" : " (" + parts.joined(separator: ", ") + ")"
+    }
+}

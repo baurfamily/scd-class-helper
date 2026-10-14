@@ -1,0 +1,60 @@
+import SwiftUI
+
+struct DanceSearchView: View {
+    @State private var text = ""
+    @State private var type: String?
+    @State private var types: [String] = []
+    @State private var results: [DanceSummary] = []
+    @State private var errorMessage: String?
+
+    var body: some View {
+        List {
+            if let errorMessage {
+                Text(errorMessage).foregroundStyle(.red)
+            } else if results.isEmpty {
+                Text("No dances found").foregroundStyle(.secondary)
+            }
+            ForEach(results) { dance in
+                NavigationLink(value: dance) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(dance.displayName).font(.headline)
+                        Text(subtitle(for: dance)).font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+        .navigationTitle("Dances")
+        .searchable(text: $text, prompt: "Dance name")
+        .toolbar {
+            ToolbarItem {
+                Picker("Type", selection: $type) {
+                    Text("Any Type").tag(String?.none)
+                    ForEach(types, id: \.self) { Text($0).tag(Optional($0)) }
+                }
+            }
+        }
+        .navigationDestination(for: DanceSummary.self) { DanceDetailView(summary: $0) }
+        .task { types = (try? await DanceDatabase.shared.danceTypes()) ?? [] }
+        .task(id: SearchKey(text: text, type: type)) {
+            // Debounce typing; the task is cancelled when the key changes.
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled else { return }
+            do {
+                results = try await DanceDatabase.shared.search(text: text, type: type)
+                errorMessage = nil
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    private struct SearchKey: Hashable {
+        let text: String
+        let type: String?
+    }
+
+    private func subtitle(for dance: DanceSummary) -> String {
+        let format = dance.bars > 0 ? "\(dance.shape.isEmpty ? "" : dance.shape + " ")\(dance.bars)" : dance.shape
+        return [dance.type, format, dance.devisor].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+}
