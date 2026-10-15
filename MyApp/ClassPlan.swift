@@ -2,19 +2,34 @@ import Foundation
 import SwiftData
 import SwiftUI
 
-/// A class the teacher is planning: an ordered list of dances, headings and notes.
+/// The kinds of list, matching the dance database.
+nonisolated enum ListKind: String, CaseIterable, Identifiable, Codable {
+    case function, `class`, informational, other, unknown
+
+    var id: String { rawValue }
+    var label: String { rawValue.capitalized }
+}
+
+/// A list the teacher is planning (usually a class): an ordered list of dances, headings and notes. is planning: an ordered list of dances, headings and notes.
 @Model
 final class ClassPlan {
     var name: String
     var date: Date
     var notes: String
     var createdAt: Date
+    var kindRaw: String = ListKind.class.rawValue
+
+    var kind: ListKind {
+        get { ListKind(rawValue: kindRaw) ?? .unknown }
+        set { kindRaw = newValue.rawValue }
+    }
 
     @Relationship(deleteRule: .cascade, inverse: \ClassPlanItem.plan)
     var items: [ClassPlanItem] = []
 
-    init(name: String, date: Date = .now, notes: String = "") {
+    init(name: String, date: Date = .now, notes: String = "", kind: ListKind = .class) {
         self.name = name
+        self.kindRaw = kind.rawValue
         self.date = date
         self.notes = notes
         self.createdAt = .now

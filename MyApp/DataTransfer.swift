@@ -28,6 +28,7 @@ nonisolated struct ExportFile: Codable {
         let date: Date
         let notes: String
         let items: [Item]
+        var kind: String?
     }
 
     var format = "scd-class-helper"
@@ -95,7 +96,7 @@ enum DataTransfer {
                     kind: item.kind.rawValue, text: item.text, danceID: item.danceID,
                     type: item.danceType, bars: item.danceBars, shape: item.danceShape, devisor: item.danceDevisor
                 )
-            })
+            }, kind: plan.kind.rawValue)
         }
         return file
     }
@@ -123,7 +124,8 @@ enum DataTransfer {
         }
 
         for exported in file.classes {
-            let plan = ClassPlan(name: CollectionStore.uniqueName(exported.name, existing: classNames), date: exported.date, notes: exported.notes)
+            let plan = ClassPlan(name: CollectionStore.uniqueName(exported.name, existing: classNames), date: exported.date, notes: exported.notes,
+                            kind: exported.kind.flatMap(ListKind.init(rawValue:)) ?? .class)
             classNames.append(plan.name)
             context.insert(plan)
             for item in exported.items {

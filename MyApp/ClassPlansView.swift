@@ -7,11 +7,18 @@ struct ClassPlansView: View {
     @State private var showingNew = false
     @State private var newName = ""
     @State private var newDate = Date.now
+    @State private var newKind: ListKind = .class
+    @State private var filterKind: ListKind?
     @State private var selectedPlan: ClassPlan?
     @State private var selectedDance: DanceSummary?
     @State private var showingImporter = false
     @State private var exportDocument: ExportDocument?
-    @State private var exportName = "Classes"
+    @State private var exportName = "Lists"
+
+    private var visiblePlans: [ClassPlan] {
+        guard let filterKind else { return plans }
+        return plans.filter { $0.kind == filterKind }
+    }
 
     var body: some View {
         NavigationSplitView {
@@ -20,7 +27,7 @@ struct ClassPlansView: View {
             if let selectedPlan {
                 ClassPlanView(plan: selectedPlan, selectedDance: $selectedDance).id(selectedPlan.persistentModelID)
             } else {
-                ContentUnavailableView("Select a Class", systemImage: "list.bullet.clipboard")
+                ContentUnavailableView("Select a List", systemImage: "list.bullet.clipboard")
             }
         } detail: {
             if let selectedDance {
@@ -34,31 +41,38 @@ struct ClassPlansView: View {
 
     private var sidebar: some View {
         List(selection: $selectedPlan) {
-            ForEach(plans) { plan in
+            if !plans.isEmpty {
+                Picker("Type", selection: $filterKind) {
+                    Text("All Types").tag(ListKind?.none)
+                    ForEach(ListKind.allCases) { Text($0.label).tag(Optional($0)) }
+                }
+            }
+            ForEach(visiblePlans) { plan in
                 NavigationLink(value: plan) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(plan.name).font(.headline)
-                        Text("\(plan.date.formatted(date: .abbreviated, time: .omitted)) · \(plan.items.count) items")
+                        Text("\(plan.kind.label) · \(plan.date.formatted(date: .abbreviated, time: .omitted)) · \(plan.items.count) items")
                             .font(.subheadline).foregroundStyle(.secondary)
                     }
                 }
                 .contextMenu {
-                    Button("Export Class…", systemImage: "square.and.arrow.up") {
+                    Button("Export List…", systemImage: "square.and.arrow.up") {
                         exportName = plan.name
                         exportDocument = ExportDocument(file: DataTransfer.makeFile(classes: [plan]))
                     }
                 }
             }
             .onDelete { offsets in
-                for index in offsets { modelContext.delete(plans[index]) }
+                let visible = visiblePlans
+                for index in offsets { modelContext.delete(visible[index]) }
             }
         }
-        .navigationTitle("Classes")
+        .navigationTitle("My Lists")
         .toolbar {
             ToolbarItem {
                 Menu("More", systemImage: "ellipsis.circle") {
-                    Button("Export All Classes…", systemImage: "square.and.arrow.up") {
-                        exportName = "Classes"
+                    Button("Export All Lists…", systemImage: "square.and.arrow.up") {
+                        exportName = "Lists"
                         exportDocument = ExportDocument(file: DataTransfer.makeFile(classes: plans))
                     }
                     .disabled(plans.isEmpty)
@@ -66,16 +80,20 @@ struct ClassPlansView: View {
                 }
             }
             ToolbarItem {
-                Button("New Class", systemImage: "plus") {
+                Button("New List", systemImage: "plus") {
                     newName = ""
                     newDate = .now
+                    newKind = .class
                     showingNew = true
                 }
             }
         }
         .overlay {
+            if !plans.isEmpty && visiblePlans.isEmpty {
+                ContentUnavailableView("No \(filterKind?.label ?? "") Lists", systemImage: "line.3.horizontal.decrease.circle")
+            }
             if plans.isEmpty {
-                ContentUnavailableView("No Classes Yet", systemImage: "list.bullet.clipboard", description: Text("Tap + to plan a class."))
+                ContentUnavailableView("No Lists Yet", systemImage: "list.bullet.clipboard", description: Text("Tap + to plan a class, function or other list."))
             }
         }
         .importDataFile(isPresented: $showingImporter)
@@ -84,9 +102,12 @@ struct ClassPlansView: View {
             NavigationStack {
                 Form {
                     TextField("Name", text: $newName)
+                    Picker("Type", selection: $newKind) {
+                        ForEach(ListKind.allCases) { Text($0.label).tag($0) }
+                    }
                     DatePicker("Date", selection: $newDate, displayedComponents: .date)
                 }
-                .navigationTitle("New Class")
+                .navigationTitle("New List")
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Cancel") { showingNew = false }
@@ -94,7 +115,8 @@ struct ClassPlansView: View {
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Create") {
                             let name = newName.trimmingCharacters(in: .whitespaces)
-                            modelContext.insert(ClassPlan(name: name.isEmpty ? "Class" : name, date: newDate))
+                            modelContext.insert(ClassPlan(name: name.isEmpty ? newKind.label : name, date: newDate, kind: newKind))
+                            if let filterKind, filterKind != newKind { self.filterKind = nil }
                             showingNew = false
                         }
                     }
@@ -112,11 +134,20 @@ struct ClassPlanView: View {
     @State private var showingDancePicker = false
     @State private var textEntry: ClassPlanItem.Kind?
     @State private var enteredText = ""
+    @Query(sort: \BookCollection.createdAt) private var collections: [BookCollection]
+    @State private var useAllBooks = false
+    @State private var needed: BooksNeeded?
+
+    private var active: BookCollection? { collections.first(where: \.isActive) }
+    private var planDances: [DanceSummary] { plan.sortedItems.compactMap(\.danceSummary) }
 
     var body: some View {
         List(selection: $selectedDance) {
             Section {
                 TextField("Name", text: $plan.name)
+                Picker("Type", selection: $plan.kind) {
+                    ForEach(ListKind.allCases) { Text($0.label).tag($0) }
+                }
                 DatePicker("Date", selection: $plan.date, displayedComponents: .date)
                 TextField("Notes", text: $plan.notes, axis: .vertical)
             }
@@ -127,6 +158,11 @@ struct ClassPlanView: View {
                 .onMove { plan.move(from: $0, to: $1) }
                 .onDelete { plan.delete(at: $0, in: modelContext) }
             }
+            booksNeededSections
+        }
+        .task(id: NeededKey(danceIDs: planDances.map(\.id), allowed: useAllBooks ? nil : active?.publicationIDs)) {
+            let allowed = useAllBooks ? nil : active?.publicationIDs
+            needed = try? await DanceDatabase.shared.booksNeeded(for: planDances, allowedBooks: allowed)
         }
         .navigationTitle(plan.name)
         .toolbar {
@@ -158,6 +194,60 @@ struct ClassPlanView: View {
             }
             Button("Cancel", role: .cancel) { enteredText = ""; textEntry = nil }
         }
+    }
+}
+
+extension ClassPlanView {
+    fileprivate struct NeededKey: Hashable {
+        let danceIDs: [Int]
+        let allowed: Set<Int>?
+    }
+
+    @ViewBuilder
+    fileprivate var booksNeededSections: some View {
+        if !planDances.isEmpty {
+            Section {
+                Picker("Books From", selection: $useAllBooks) {
+                    Text(active.map { "My Collection: \($0.name)" } ?? "My Collection").tag(false)
+                    Text("All Books").tag(true)
+                }
+                if let needed {
+                    ForEach(needed.books) { book in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(book.name).font(.headline)
+                            ForEach(book.entries) { entry in
+                                Text(entryText(entry)).font(.subheadline).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    if needed.books.isEmpty {
+                        Text("None of these dances are in the selected books.").foregroundStyle(.secondary)
+                    }
+                }
+            } header: {
+                Text("Books Needed")
+            }
+            if let needed, !needed.missing.isEmpty {
+                Section(useAllBooks ? "Not in Any Book" : "Not in My Collection") {
+                    ForEach(needed.missing) { missing in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(missing.danceName)
+                            if !missing.otherBooks.isEmpty {
+                                Text("In: " + missing.otherBooks.prefix(4).joined(separator: ", ") + (missing.otherBooks.count > 4 ? ", …" : ""))
+                                    .font(.subheadline).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    fileprivate func entryText(_ entry: BooksNeeded.Entry) -> String {
+        let location = [entry.number > 0 ? "No. \(entry.number)" : "", entry.page > 0 ? "p. \(entry.page)" : ""]
+            .filter { !$0.isEmpty }
+            .joined(separator: ", ")
+        return location.isEmpty ? entry.danceName : "\(entry.danceName) · \(location)"
     }
 }
 

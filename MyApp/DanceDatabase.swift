@@ -20,6 +20,20 @@ nonisolated struct PublicationSummary: Identifiable, Hashable {
     let danceCount: Int
 }
 
+nonisolated struct PublicationDetail {
+    let id: Int
+    let name: String
+    let shortName: String
+    let author: String
+    let year: Int
+    let isRSCDS: Bool
+    let hasTunes: Bool
+    let onPaper: Bool
+    let notes: String
+    let urls: [String]
+    let danceCount: Int
+}
+
 nonisolated struct DanceDetail {
     struct Crib: Identifiable {
         let id: Int
@@ -125,7 +139,7 @@ actor DanceDatabase {
         try query("SELECT name FROM dancetype WHERE dnctype ORDER BY name") { $0.string(0) }
     }
 
-    func search(text: String, type: String?, publicationIDs: [Int]? = nil, limit: Int = 200) throws -> [DanceSummary] {
+    func search(text: String, type: String?, publicationIDs: [Int]? = nil, limit: Int? = nil) throws -> [DanceSummary] {
         var sql = Self.summarySelect + " WHERE 1 = 1"
         var binds: [String] = []
         let trimmed = text.trimmingCharacters(in: .whitespaces)
@@ -143,11 +157,11 @@ actor DanceDatabase {
             let list = publicationIDs.map(String.init).joined(separator: ",")
             sql += " AND d.id IN (SELECT dance_id FROM dancespublicationsmap WHERE publication_id IN (\(list)))"
         }
-        sql += " ORDER BY d.ucname LIMIT \(limit)"
+        sql += " ORDER BY d.ucname" + (limit.map { " LIMIT \($0)" } ?? "")
         return try query(sql, binds: binds, map: Self.summary)
     }
 
-    func searchPublications(text: String, ids: [Int]? = nil, limit: Int = 200) throws -> [PublicationSummary] {
+    func searchPublications(text: String, ids: [Int]? = nil, limit: Int? = nil) throws -> [PublicationSummary] {
         var sql =
             """
             SELECT p.id, p.name, p.year, p.rscds,
@@ -163,10 +177,49 @@ actor DanceDatabase {
         if let ids {
             sql += " AND p.id IN (\(ids.map(String.init).joined(separator: ",")))"
         }
-        sql += " ORDER BY p.name LIMIT \(limit)"
+        sql += " ORDER BY p.name" + (limit.map { " LIMIT \($0)" } ?? "")
         return try query(sql, binds: binds) {
             PublicationSummary(id: $0.int(0), name: $0.string(1), year: $0.int(2), isRSCDS: $0.int(3) != 0, danceCount: $0.int(4))
         }
+    }
+
+    func publicationDetail(id: Int) throws -> PublicationDetail? {
+        let urls = try query(
+            "SELECT url FROM publicationurl WHERE publication_id = ? AND NOT invalid ORDER BY priority",
+            binds: [String(id)]
+        ) { $0.string(0) }
+        return try query(
+            """
+            SELECT p.id, p.name, p.shortname, COALESCE(pe.name, ''), p.year, p.rscds, p.hastunes, p.onpaper, p.notes,
+                   (SELECT COUNT(DISTINCT m.dance_id) FROM dancespublicationsmap m WHERE m.publication_id = p.id)
+            FROM publication p LEFT JOIN person pe ON pe.id = p.devisor_id
+            WHERE p.id = ?
+            """,
+            binds: [String(id)]
+        ) {
+            PublicationDetail(
+                id: $0.int(0), name: $0.string(1), shortName: $0.string(2), author: $0.string(3), year: $0.int(4),
+                isRSCDS: $0.int(5) != 0, hasTunes: $0.int(6) != 0, onPaper: $0.int(7) != 0, notes: $0.string(8),
+                urls: urls, danceCount: $0.int(9)
+            )
+        }.first
+    }
+
+    /// The smallest set of books containing the given dances; `allowedBooks` nil allows any book.
+    func booksNeeded(for dances: [DanceSummary], allowedBooks: Set<Int>?) throws -> BooksNeeded {
+        guard !dances.isEmpty else { return BooksNeeded() }
+        let list = Set(dances.map(\.id)).map(String.init).joined(separator: ",")
+        let entries = try query(
+            """
+            SELECT m.dance_id, p.id, p.name, MIN(m.number), MIN(m.page)
+            FROM dancespublicationsmap m JOIN publication p ON p.id = m.publication_id
+            WHERE m.dance_id IN (\(list))
+            GROUP BY m.dance_id, p.id
+            """
+        ) {
+            DancePublicationEntry(danceID: $0.int(0), publicationID: $0.int(1), publicationName: $0.string(2), number: $0.int(3), page: $0.int(4))
+        }
+        return BookPlanner.plan(dances: dances, entries: entries, allowedBooks: allowedBooks)
     }
 
     /// Finds a publication from an exported ID and title: the ID if the title agrees, else by title.

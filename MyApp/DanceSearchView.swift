@@ -40,6 +40,7 @@ struct DanceSearchView: View {
             }
         }
         .navigationTitle("Dances")
+        .navigationSubtitle("\(results.count.formatted()) dances")
         .searchable(text: $text, prompt: "Dance name")
         .toolbar {
             ToolbarItem {

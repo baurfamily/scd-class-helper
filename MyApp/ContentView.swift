@@ -9,16 +9,16 @@ struct ContentView: View {
         Group {
             if updater.state == .ready {
                 TabView {
-                    Tab("Dances", systemImage: "figure.dance") {
-                        DanceSearchView()
+                    Tab("My Lists", systemImage: "list.bullet.clipboard") {
+                        ClassPlansView()
                     }
                     Tab("Books", systemImage: "books.vertical") {
                         PublicationsView()
                     }
-                    Tab("Classes", systemImage: "list.bullet.clipboard") {
-                        ClassPlansView()
+                    Tab("Dances", systemImage: "figure.dance") {
+                        DanceSearchView()
                     }
-                    Tab("Lists", systemImage: "magnifyingglass") {
+                    Tab("Public Lists", systemImage: "magnifyingglass") {
                         ListSearchView()
                     }
                     Tab("Saved", systemImage: "bookmark") {
@@ -28,6 +28,7 @@ struct ContentView: View {
                         NavigationStack { DatabaseSettingsView() }
                     }
                 }
+                .tabViewStyle(.sidebarAdaptable)
             } else {
                 DatabaseGateView()
             }

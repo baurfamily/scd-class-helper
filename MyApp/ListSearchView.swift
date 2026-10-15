@@ -44,7 +44,7 @@ struct ListSearchView: View {
                 }
             }
         }
-        .navigationTitle("Find Lists")
+        .navigationTitle("Public Lists")
         .searchable(text: $name, prompt: "List name")
         .overlay { if isLoading { ProgressView() } }
         .onChange(of: name) { scheduleSearch() }
