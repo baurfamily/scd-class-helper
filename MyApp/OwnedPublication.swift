@@ -1,7 +1,8 @@
 import Foundation
 import SwiftData
 
-/// A book (publication) the user owns; used to filter dances to those they can teach from.
+/// Legacy single owned-books list. Kept only so existing data can be migrated
+/// into a `BookCollection` (see `CollectionStore.prepare`).
 @Model
 final class OwnedPublication {
     @Attribute(.unique) var publicationID: Int

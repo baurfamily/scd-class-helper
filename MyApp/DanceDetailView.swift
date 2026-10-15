@@ -5,7 +5,7 @@ struct DanceDetailView: View {
     let summary: DanceSummary
 
     @Query(sort: \ClassPlan.date, order: .reverse) private var plans: [ClassPlan]
-    @Query private var ownedBooks: [OwnedPublication]
+    @Query(filter: #Predicate<BookCollection> { $0.isActive }) private var activeCollections: [BookCollection]
     @State private var detail: DanceDetail?
     @State private var errorMessage: String?
     @State private var musicRecording: DanceDetail.DanceRecording?
@@ -34,7 +34,7 @@ struct DanceDetailView: View {
                     Section("Published In") {
                         ForEach(detail.publications) { publication in
                             Label("\(publication.name)\(location(of: publication))",
-                                  systemImage: ownedBooks.contains { $0.publicationID == publication.publicationID } ? "checkmark.circle.fill" : "book.closed")
+                                  systemImage: activeCollections.first?.contains(publication.publicationID) == true ? "checkmark.circle.fill" : "book.closed")
                         }
                     }
                 }

@@ -169,6 +169,22 @@ actor DanceDatabase {
         }
     }
 
+    /// Finds a publication from an exported ID and title: the ID if the title agrees, else by title.
+    func resolvePublication(id: Int, name: String) throws -> (id: Int, name: String)? {
+        let byID = try query("SELECT id, name FROM publication WHERE id = ?", binds: [String(id)]) { ($0.int(0), $0.string(1)) }.first
+        if let byID, byID.1.caseInsensitiveCompare(name) == .orderedSame { return byID }
+        return try query("SELECT id, name FROM publication WHERE name = ? COLLATE NOCASE LIMIT 1", binds: [name]) { ($0.int(0), $0.string(1)) }.first
+    }
+
+    /// Finds a dance from an exported ID and name: the ID if the name agrees, else by exact name.
+    func resolveDance(id: Int?, name: String) throws -> DanceSummary? {
+        if let id, let found = try query(Self.summarySelect + " WHERE d.id = ?", binds: [String(id)], map: Self.summary).first,
+           found.name.caseInsensitiveCompare(name) == .orderedSame {
+            return found
+        }
+        return try query(Self.summarySelect + " WHERE d.ucname = ? ORDER BY d.id LIMIT 1", binds: [name.uppercased()], map: Self.summary).first
+    }
+
     /// Dances in a publication, in book order.
     func dances(inPublication id: Int) throws -> [DanceSummary] {
         try query(

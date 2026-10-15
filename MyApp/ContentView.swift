@@ -3,6 +3,7 @@ import SwiftData
 
 struct ContentView: View {
     @State private var updater = DatabaseUpdater()
+    @Environment(\.modelContext) private var modelContext
 
     var body: some View {
         Group {
@@ -33,11 +34,14 @@ struct ContentView: View {
         }
         .environment(updater)
         .safeAreaInset(edge: .bottom, spacing: 0) { NowPlayingBar() }
-        .task { await updater.start() }
+        .task {
+            CollectionStore.prepare(modelContext)
+            await updater.start()
+        }
     }
 }
 
 #Preview {
     ContentView()
-        .modelContainer(for: [SavedList.self, ClassPlan.self, ClassPlanItem.self, OwnedPublication.self], inMemory: true)
+        .modelContainer(for: [SavedList.self, ClassPlan.self, ClassPlanItem.self, OwnedPublication.self, BookCollection.self, CollectionBook.self], inMemory: true)
 }

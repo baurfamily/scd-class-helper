@@ -8,7 +8,7 @@ struct DanceSearchView: View {
     @State private var results: [DanceSummary] = []
     @State private var errorMessage: String?
     @State private var selection: DanceSummary?
-    @Query private var ownedBooks: [OwnedPublication]
+    @Query(filter: #Predicate<BookCollection> { $0.isActive }) private var activeCollections: [BookCollection]
     @AppStorage("onlyMyBooks") private var onlyMyBooks = false
 
     var body: some View {
@@ -67,7 +67,7 @@ struct DanceSearchView: View {
     }
 
     private var publicationFilter: [Int]? {
-        onlyMyBooks ? ownedBooks.map(\.publicationID) : nil
+        onlyMyBooks ? activeCollections.first.map { $0.publicationIDs.sorted() } ?? [] : nil
     }
 
     private struct SearchKey: Hashable {

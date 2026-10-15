@@ -9,6 +9,9 @@ struct ClassPlansView: View {
     @State private var newDate = Date.now
     @State private var selectedPlan: ClassPlan?
     @State private var selectedDance: DanceSummary?
+    @State private var showingImporter = false
+    @State private var exportDocument: ExportDocument?
+    @State private var exportName = "Classes"
 
     var body: some View {
         NavigationSplitView {
@@ -39,6 +42,12 @@ struct ClassPlansView: View {
                             .font(.subheadline).foregroundStyle(.secondary)
                     }
                 }
+                .contextMenu {
+                    Button("Export Class…", systemImage: "square.and.arrow.up") {
+                        exportName = plan.name
+                        exportDocument = ExportDocument(file: DataTransfer.makeFile(classes: [plan]))
+                    }
+                }
             }
             .onDelete { offsets in
                 for index in offsets { modelContext.delete(plans[index]) }
@@ -46,6 +55,16 @@ struct ClassPlansView: View {
         }
         .navigationTitle("Classes")
         .toolbar {
+            ToolbarItem {
+                Menu("More", systemImage: "ellipsis.circle") {
+                    Button("Export All Classes…", systemImage: "square.and.arrow.up") {
+                        exportName = "Classes"
+                        exportDocument = ExportDocument(file: DataTransfer.makeFile(classes: plans))
+                    }
+                    .disabled(plans.isEmpty)
+                    Button("Import…", systemImage: "square.and.arrow.down") { showingImporter = true }
+                }
+            }
             ToolbarItem {
                 Button("New Class", systemImage: "plus") {
                     newName = ""
@@ -59,6 +78,8 @@ struct ClassPlansView: View {
                 ContentUnavailableView("No Classes Yet", systemImage: "list.bullet.clipboard", description: Text("Tap + to plan a class."))
             }
         }
+        .importDataFile(isPresented: $showingImporter)
+        .exportDataFile(document: $exportDocument, filename: exportName)
         .sheet(isPresented: $showingNew) {
             NavigationStack {
                 Form {
