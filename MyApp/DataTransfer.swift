@@ -88,7 +88,7 @@ enum DataTransfer {
     static func makeFile(collections: [BookCollection] = [], classes: [ClassPlan] = []) -> ExportFile {
         var file = ExportFile()
         file.collections = collections.map { collection in
-            .init(name: collection.name, books: collection.books.sorted { $0.name < $1.name }.map { .init(id: $0.publicationID, name: $0.name) })
+            .init(name: collection.name, books: collection.bookList.sorted { $0.name < $1.name }.map { .init(id: $0.publicationID, name: $0.name) })
         }
         file.classes = classes.map { plan in
             .init(name: plan.name, date: plan.date, notes: plan.notes, items: plan.sortedItems.map { item in
@@ -115,7 +115,7 @@ enum DataTransfer {
             for book in exported.books {
                 if let match = try? await DanceDatabase.shared.resolvePublication(id: book.id, name: book.name) {
                     if !collection.contains(match.id) {
-                        collection.books.append(CollectionBook(publicationID: match.id, name: match.name))
+                        collection.books = collection.bookList + [CollectionBook(publicationID: match.id, name: match.name)]
                     }
                 } else {
                     unmatchedBooks += 1

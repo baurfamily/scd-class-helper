@@ -20,7 +20,14 @@ final class DatabaseUpdater {
     private(set) var dumpVersion: String?
     private(set) var danceCount = 0
     /// Where the current copy came from, for display in Settings.
-    private(set) var source: String?
+    /// Where the installed copy came from; remembered across launches.
+    private(set) var source: String? = UserDefaults.standard.string(forKey: "databaseSource") {
+        didSet { UserDefaults.standard.set(source, forKey: "databaseSource") }
+    }
+    /// Result of the last "Update Now", e.g. that the copy was already current.
+    private(set) var updateStatus: String?
+    /// Why the shared copy wasn't used on the last update, if it wasn't.
+    private(set) var sharedCopyNote: String?
 
     func start() async {
         guard state == .checking else { return }
@@ -34,18 +41,31 @@ final class DatabaseUpdater {
 
     func update() async {
         let wasReady = state == .ready
+        updateStatus = nil
         state = .downloading
         switch await updateFromSharedCopy() {
         case .installed:
             source = "Shared copy"
+            updateStatus = "Updated from the shared copy."
             await refreshInfo()
             state = .ready
             return
         case .upToDate:
             lastUpdateError = nil
+            updateStatus = "Already up to date with the shared copy."
             state = .ready
             return
         case .unavailable:
+            #if DEBUG
+            // Keep test builds off the volunteers' server. Opt in with the
+            // `allowServerDownload` user default when a real download is needed.
+            if !UserDefaults.standard.bool(forKey: "allowServerDownload") {
+                let message = (sharedCopyNote ?? "The shared copy isn't available.") + "\nServer downloads are turned off in debug builds."
+                lastUpdateError = message
+                state = wasReady ? .ready : .failed(message)
+                return
+            }
+            #endif
             break
         }
         do {
@@ -57,6 +77,7 @@ final class DatabaseUpdater {
             state = .importing
             try await DanceDatabase.shared.importDump(at: tempURL)
             source = "Strathspey server"
+            updateStatus = "Updated from the Strathspey server."
             lastUpdateError = nil
             await refreshInfo()
             state = .ready
@@ -73,9 +94,26 @@ final class DatabaseUpdater {
 
     /// Prefers the shared copy in CloudKit; anything that goes wrong falls back to the server.
     private func updateFromSharedCopy() async -> SharedResult {
-        guard SharedSnapshot.isAvailable,
-              let info = try? await SharedSnapshot.latest(),
-              !SharedSnapshot.isStale(info.version) else { return .unavailable }
+        sharedCopyNote = nil
+        guard SharedSnapshot.isAvailable else {
+            sharedCopyNote = "Not signed in to iCloud on this device."
+            return .unavailable
+        }
+        let info: SharedSnapshot.Info
+        do {
+            guard let latest = try await SharedSnapshot.latest() else {
+                sharedCopyNote = "No shared copy has been published yet."
+                return .unavailable
+            }
+            info = latest
+        } catch {
+            sharedCopyNote = "Couldn't reach the shared copy: \(error.localizedDescription)"
+            return .unavailable
+        }
+        guard !SharedSnapshot.isStale(info.version) else {
+            sharedCopyNote = "The shared copy (\(info.version)) is out of date."
+            return .unavailable
+        }
 
         let local = try? await DanceDatabase.shared.dumpVersion()
         if let local, local >= info.version { return .upToDate }
@@ -87,6 +125,7 @@ final class DatabaseUpdater {
             try await DanceDatabase.shared.installSnapshot(at: file, expectedVersion: info.version)
             return .installed
         } catch {
+            sharedCopyNote = "Couldn't use the shared copy: \(error.localizedDescription)"
             return .unavailable
         }
     }

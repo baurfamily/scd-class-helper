@@ -201,7 +201,7 @@ struct PublicationsView: View {
         guard let active else { return }
         let copy = BookCollection(name: CollectionStore.uniqueName("\(active.name) copy", existing: collections.map(\.name)))
         modelContext.insert(copy)
-        for book in active.books { copy.books.append(CollectionBook(publicationID: book.publicationID, name: book.name)) }
+        copy.books = active.bookList.map { CollectionBook(publicationID: $0.publicationID, name: $0.name) }
         CollectionStore.activate(copy, among: collections + [copy])
     }
 

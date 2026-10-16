@@ -9,7 +9,9 @@ final class BookCollection {
     var createdAt: Date = Date.now
 
     @Relationship(deleteRule: .cascade, inverse: \CollectionBook.collection)
-    var books: [CollectionBook] = []
+    // CloudKit requires relationships to be optional; use `bookList` for the non-optional view.
+    var books: [CollectionBook]? = []
+    var bookList: [CollectionBook] { books ?? [] }
 
     init(name: String, isActive: Bool = false) {
         self.name = name
@@ -17,17 +19,17 @@ final class BookCollection {
         self.createdAt = .now
     }
 
-    var publicationIDs: Set<Int> { Set(books.map(\.publicationID)) }
+    var publicationIDs: Set<Int> { Set(bookList.map(\.publicationID)) }
 
     func contains(_ publicationID: Int) -> Bool {
-        books.contains { $0.publicationID == publicationID }
+        bookList.contains { $0.publicationID == publicationID }
     }
 
     func toggle(publicationID: Int, name: String, in context: ModelContext) {
-        if let existing = books.first(where: { $0.publicationID == publicationID }) {
+        if let existing = bookList.first(where: { $0.publicationID == publicationID }) {
             context.delete(existing)
         } else {
-            books.append(CollectionBook(publicationID: publicationID, name: name))
+            books = bookList + [CollectionBook(publicationID: publicationID, name: name)]
         }
     }
 }
@@ -60,7 +62,7 @@ enum CollectionStore {
             }
             for old in legacy {
                 if !collection.contains(old.publicationID) {
-                    collection.books.append(CollectionBook(publicationID: old.publicationID, name: old.name))
+                    collection.books = collection.bookList + [CollectionBook(publicationID: old.publicationID, name: old.name)]
                 }
                 context.delete(old)
             }

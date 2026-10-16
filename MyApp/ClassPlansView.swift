@@ -51,7 +51,7 @@ struct ClassPlansView: View {
                 NavigationLink(value: plan) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(plan.name).font(.headline)
-                        Text("\(plan.kind.label) · \(plan.date.formatted(date: .abbreviated, time: .omitted)) · \(plan.items.count) items")
+                        Text("\(plan.kind.label) · \(plan.date.formatted(date: .abbreviated, time: .omitted)) · \(plan.itemList.count) items")
                             .font(.subheadline).foregroundStyle(.secondary)
                     }
                 }

@@ -13,6 +13,12 @@ struct DatabaseSettingsView: View {
                 if let source = updater.source {
                     LabeledContent("Downloaded from", value: source)
                 }
+                if let status = updater.updateStatus {
+                    Text(status).font(.footnote).foregroundStyle(.secondary)
+                }
+                if let note = updater.sharedCopyNote, updater.source == "Strathspey server" {
+                    Text(note).font(.footnote).foregroundStyle(.secondary)
+                }
                 Button("Update Now", systemImage: "arrow.down.circle") {
                     Task { await updater.update() }
                 }
@@ -20,7 +26,7 @@ struct DatabaseSettingsView: View {
                 if updater.state == .downloading { ProgressView("Downloading…") }
                 if updater.state == .importing { ProgressView("Importing…") }
                 if let error = updater.lastUpdateError {
-                    Text("Last update failed: \(error)").foregroundStyle(.red)
+                    Text("Last update failed: \(error)").foregroundStyle(.red).textSelection(.enabled)
                 }
             }
             Section("Attribution") {

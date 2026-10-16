@@ -25,7 +25,9 @@ final class ClassPlan {
     }
 
     @Relationship(deleteRule: .cascade, inverse: \ClassPlanItem.plan)
-    var items: [ClassPlanItem] = []
+    // CloudKit requires relationships to be optional; use `itemList` for the non-optional view.
+    var items: [ClassPlanItem]? = []
+    var itemList: [ClassPlanItem] { items ?? [] }
 
     init(name: String, date: Date = .now, notes: String = "", kind: ListKind = .class) {
         self.name = name
@@ -35,11 +37,11 @@ final class ClassPlan {
         self.createdAt = .now
     }
 
-    var sortedItems: [ClassPlanItem] { items.sorted { $0.order < $1.order } }
+    var sortedItems: [ClassPlanItem] { itemList.sorted { $0.order < $1.order } }
 
     func append(_ item: ClassPlanItem) {
-        item.order = (items.map(\.order).max() ?? -1) + 1
-        items.append(item)
+        item.order = (itemList.map(\.order).max() ?? -1) + 1
+        items = itemList + [item]
     }
 
     func move(from source: IndexSet, to destination: Int) {

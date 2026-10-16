@@ -5,7 +5,8 @@
 # Usage: TEAM_ID=XXXXXXXXXX CONTAINER_ID=iCloud.your.container \
 #        Scripts/publish-snapshot.sh [path/to/scddata-2.0.sql] [development|production]
 #
-# Needs a CloudKit management token saved with `xcrun cktool save-token`.
+# Needs a CloudKit *user* token (writing records acts as you) saved with `xcrun cktool save-token`.
+# Importing the schema (`cktool import-schema`) uses a management token instead.
 # Pass a local dump to avoid downloading it from the Strathspey server again.
 set -euo pipefail
 
@@ -23,7 +24,8 @@ if [[ -z "$DUMP" ]]; then
 fi
 
 db="$work/snapshot.sqlite"
-sqlite3 "$db" < "$DUMP"
+# The dump runs "-- START METADATA" into the inserts on one line; split it so they aren't commented out.
+perl -pe 's/-- START METADATA/-- START METADATA\n/' "$DUMP" | sqlite3 "$db"
 sqlite3 "$db" "CREATE INDEX IF NOT EXISTS dance_ucname ON dance(ucname);"
 
 version="$(sqlite3 "$db" "SELECT value FROM metadata WHERE key = 'dump_version';")"

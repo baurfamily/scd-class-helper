@@ -105,7 +105,10 @@ actor DanceDatabase {
             sqlite3_close(handle)
             throw DanceDatabaseError.sqlite(message)
         }
+        // The dump runs "-- START METADATA" straight into the metadata inserts, which would
+        // otherwise be read as part of the comment and skipped.
         let script = try String(contentsOf: sqlURL, encoding: .utf8)
+            .replacingOccurrences(of: "-- START METADATA", with: "-- START METADATA\n")
         var errorPointer: UnsafeMutablePointer<CChar>?
         let result = sqlite3_exec(handle, script, nil, nil, &errorPointer)
         if result != SQLITE_OK {

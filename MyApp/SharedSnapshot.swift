@@ -23,7 +23,7 @@ enum SharedSnapshot {
 
     /// The newest published snapshot, without downloading its file.
     static func latest() async throws -> Info? {
-        let query = CKQuery(recordType: recordType, predicate: NSPredicate(format: "version > %@", "0"))
+        let query = CKQuery(recordType: recordType, predicate: NSPredicate(value: true))
         query.sortDescriptors = [NSSortDescriptor(key: "version", ascending: false)]
         let (results, _) = try await database.records(matching: query, desiredKeys: ["version", "danceCount"], resultsLimit: 1)
         guard let record = try results.first?.1.get(), let version = record["version"] as? String else { return nil }
