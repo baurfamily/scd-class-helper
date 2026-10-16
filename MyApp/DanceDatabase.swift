@@ -120,6 +120,35 @@ actor DanceDatabase {
         _ = try FileManager.default.replaceItemAt(Self.fileURL, withItemAt: tempURL)
     }
 
+    /// Installs a ready-made database file after checking it looks like a real dance database
+    /// of the expected version.
+    func installSnapshot(at url: URL, expectedVersion: String) throws {
+        close()
+        let tempURL = Self.fileURL.deletingLastPathComponent().appending(path: "snapshot-\(UUID().uuidString).sqlite")
+        defer { try? FileManager.default.removeItem(at: tempURL) }
+        try FileManager.default.copyItem(at: url, to: tempURL)
+
+        var handle: OpaquePointer?
+        guard sqlite3_open_v2(tempURL.path, &handle, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else {
+            sqlite3_close(handle)
+            throw DanceDatabaseError.sqlite("The shared database couldn't be opened")
+        }
+        func scalar(_ sql: String) -> String? {
+            var statement: OpaquePointer?
+            guard sqlite3_prepare_v2(handle, sql, -1, &statement, nil) == SQLITE_OK else { return nil }
+            defer { sqlite3_finalize(statement) }
+            guard sqlite3_step(statement) == SQLITE_ROW, let text = sqlite3_column_text(statement, 0) else { return nil }
+            return String(cString: text)
+        }
+        let version = scalar("SELECT value FROM metadata WHERE key = 'dump_version'")
+        let dances = Int(scalar("SELECT COUNT(*) FROM dance") ?? "") ?? 0
+        sqlite3_close(handle)
+        guard version == expectedVersion, dances > 1000 else {
+            throw DanceDatabaseError.sqlite("The shared database didn't pass validation")
+        }
+        _ = try FileManager.default.replaceItemAt(Self.fileURL, withItemAt: tempURL)
+    }
+
     func close() {
         if let db { sqlite3_close(db) }
         db = nil

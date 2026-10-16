@@ -4,9 +4,9 @@ import SwiftData
 /// A named set of owned books. Exactly one collection is active at a time.
 @Model
 final class BookCollection {
-    var name: String
-    var isActive: Bool
-    var createdAt: Date
+    var name: String = ""
+    var isActive: Bool = false
+    var createdAt: Date = Date.now
 
     @Relationship(deleteRule: .cascade, inverse: \CollectionBook.collection)
     var books: [CollectionBook] = []
@@ -34,8 +34,8 @@ final class BookCollection {
 
 @Model
 final class CollectionBook {
-    var publicationID: Int
-    var name: String
+    var publicationID: Int = 0
+    var name: String = ""
     var collection: BookCollection?
 
     init(publicationID: Int, name: String) {

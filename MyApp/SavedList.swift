@@ -4,13 +4,14 @@ import SwiftData
 /// A dance list saved locally for class use. Keeps the full API JSON so it works offline.
 @Model
 final class SavedList {
-    @Attribute(.unique) var listID: Int
-    var name: String
-    var owner: String
-    var type: String
+    // CloudKit sync needs defaults on every property and no unique constraints.
+    var listID: Int = 0
+    var name: String = ""
+    var owner: String = ""
+    var type: String = ""
     var date: String?
-    var savedAt: Date
-    var detailData: Data
+    var savedAt: Date = Date.now
+    var detailData: Data = Data()
 
     init(list: DanceList, detailData: Data) {
         self.listID = list.id

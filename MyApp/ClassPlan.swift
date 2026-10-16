@@ -13,10 +13,10 @@ nonisolated enum ListKind: String, CaseIterable, Identifiable, Codable {
 /// A list the teacher is planning (usually a class): an ordered list of dances, headings and notes. is planning: an ordered list of dances, headings and notes.
 @Model
 final class ClassPlan {
-    var name: String
-    var date: Date
-    var notes: String
-    var createdAt: Date
+    var name: String = ""
+    var date: Date = Date.now
+    var notes: String = ""
+    var createdAt: Date = Date.now
     var kindRaw: String = ListKind.class.rawValue
 
     var kind: ListKind {
@@ -62,17 +62,17 @@ final class ClassPlanItem {
         case dance, heading, note
     }
 
-    var kind: Kind
-    var order: Int
-    var text: String
+    var kind: Kind = Kind.note
+    var order: Int = 0
+    var text: String = ""
     var plan: ClassPlan?
 
     // Snapshot of the dance, so the plan still reads well if the database changes.
     var danceID: Int?
-    var danceType: String
-    var danceBars: Int
-    var danceShape: String
-    var danceDevisor: String
+    var danceType: String = ""
+    var danceBars: Int = 0
+    var danceShape: String = ""
+    var danceDevisor: String = ""
 
     init(kind: Kind, text: String, order: Int = 0) {
         self.kind = kind

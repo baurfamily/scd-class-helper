@@ -19,6 +19,8 @@ final class DatabaseUpdater {
     private(set) var state: State = .checking
     private(set) var dumpVersion: String?
     private(set) var danceCount = 0
+    /// Where the current copy came from, for display in Settings.
+    private(set) var source: String?
 
     func start() async {
         guard state == .checking else { return }
@@ -33,6 +35,19 @@ final class DatabaseUpdater {
     func update() async {
         let wasReady = state == .ready
         state = .downloading
+        switch await updateFromSharedCopy() {
+        case .installed:
+            source = "Shared copy"
+            await refreshInfo()
+            state = .ready
+            return
+        case .upToDate:
+            lastUpdateError = nil
+            state = .ready
+            return
+        case .unavailable:
+            break
+        }
         do {
             let (tempURL, response) = try await fetchDump()
             defer { try? FileManager.default.removeItem(at: tempURL) }
@@ -41,6 +56,8 @@ final class DatabaseUpdater {
             }
             state = .importing
             try await DanceDatabase.shared.importDump(at: tempURL)
+            source = "Strathspey server"
+            lastUpdateError = nil
             await refreshInfo()
             state = .ready
         } catch {
@@ -51,6 +68,28 @@ final class DatabaseUpdater {
     }
 
     private(set) var lastUpdateError: String?
+
+    private enum SharedResult { case installed, upToDate, unavailable }
+
+    /// Prefers the shared copy in CloudKit; anything that goes wrong falls back to the server.
+    private func updateFromSharedCopy() async -> SharedResult {
+        guard SharedSnapshot.isAvailable,
+              let info = try? await SharedSnapshot.latest(),
+              !SharedSnapshot.isStale(info.version) else { return .unavailable }
+
+        let local = try? await DanceDatabase.shared.dumpVersion()
+        if let local, local >= info.version { return .upToDate }
+
+        do {
+            let file = try await SharedSnapshot.download(info)
+            defer { try? FileManager.default.removeItem(at: file) }
+            state = .importing
+            try await DanceDatabase.shared.installSnapshot(at: file, expectedVersion: info.version)
+            return .installed
+        } catch {
+            return .unavailable
+        }
+    }
 
     /// Downloads the dump. Simulator debug builds share a copy on the Mac, so each
     /// new simulator reuses it instead of hitting the server again.

@@ -10,6 +10,9 @@ struct DatabaseSettingsView: View {
                     LabeledContent("Data from", value: formatted(version))
                 }
                 LabeledContent("Dances", value: updater.danceCount.formatted())
+                if let source = updater.source {
+                    LabeledContent("Downloaded from", value: source)
+                }
                 Button("Update Now", systemImage: "arrow.down.circle") {
                     Task { await updater.update() }
                 }

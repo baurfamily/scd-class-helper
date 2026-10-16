@@ -9,6 +9,7 @@
 /* Begin PBXFileReference section */
 		000000000000000000000120 /* SCD Class Helper.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "SCD Class Helper.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		3F129125307F344400206C72 /* SCD-Class-Helper-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = "SCD-Class-Helper-Info.plist"; sourceTree = "<group>"; };
+		3F1291323081D3F300206C72 /* SCD Class Helper.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "SCD Class Helper.entitlements"; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -31,6 +32,7 @@
 		000000000000000000000001 = {
 			isa = PBXGroup;
 			children = (
+				3F1291323081D3F300206C72 /* SCD Class Helper.entitlements */,
 				3F129125307F344400206C72 /* SCD-Class-Helper-Info.plist */,
 				000000000000000000000010 /* MyApp */,
 				000000000000000000000020 /* Products */,
@@ -252,6 +254,7 @@
 		000000000000000111000000 /* Debug configuration for PBXNativeTarget "SCD Class Helper" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "SCD Class Helper.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = EHM929N34N;
@@ -302,6 +305,7 @@
 		000000000000000112000000 /* Release configuration for PBXNativeTarget "SCD Class Helper" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = "SCD Class Helper.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = EHM929N34N;
