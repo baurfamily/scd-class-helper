@@ -8,6 +8,21 @@ nonisolated enum ListKind: String, CaseIterable, Identifiable, Codable {
 
     var id: String { rawValue }
     var label: String { rawValue.capitalized }
+
+    var symbol: String {
+        switch self {
+        case .class: "graduationcap"
+        case .function: "party.popper"
+        case .informational: "info.circle"
+        case .other: "tag"
+        case .unknown: "questionmark.circle"
+        }
+    }
+
+    /// Maps the API's list type string (e.g. "Class") to a kind.
+    init(apiType: String) {
+        self = ListKind(rawValue: apiType.lowercased()) ?? .unknown
+    }
 }
 
 /// A list the teacher is planning (usually a class): an ordered list of dances, headings and notes. is planning: an ordered list of dances, headings and notes.

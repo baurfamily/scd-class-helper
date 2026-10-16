@@ -21,9 +21,6 @@ struct ContentView: View {
                     Tab("Public Lists", systemImage: "magnifyingglass") {
                         ListSearchView()
                     }
-                    Tab("Saved", systemImage: "bookmark") {
-                        SavedListsView()
-                    }
                     Tab("Settings", systemImage: "gearshape") {
                         NavigationStack { DatabaseSettingsView() }
                     }

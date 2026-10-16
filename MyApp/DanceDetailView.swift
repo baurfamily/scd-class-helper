@@ -16,15 +16,16 @@ struct DanceDetailView: View {
                 Text(errorMessage).foregroundStyle(.red)
             }
             Section {
-                LabeledContent("Type", value: summary.type)
-                if summary.bars > 0 { LabeledContent("Bars", value: String(summary.bars)) }
-                if !summary.shape.isEmpty { LabeledContent("Formation", value: summary.shape) }
+                let shown = detail?.summary ?? summary
+                if !shown.type.isEmpty { LabeledContent("Type", value: shown.type) }
+                if shown.bars > 0 { LabeledContent("Bars", value: String(shown.bars)) }
+                if !shown.shape.isEmpty { LabeledContent("Formation", value: shown.shape) }
                 if let detail {
                     if !detail.couples.isEmpty { LabeledContent("Couples", value: detail.couples) }
                     if !detail.progression.isEmpty { LabeledContent("Progression", value: detail.progression) }
                     if let devised = detail.devised { LabeledContent("Devised", value: devised) }
                 }
-                if !summary.devisor.isEmpty { LabeledContent("Devisor", value: summary.devisor) }
+                if !(detail?.summary ?? summary).devisor.isEmpty { LabeledContent("Devisor", value: (detail?.summary ?? summary).devisor) }
             }
             if let detail {
                 if !detail.notes.isEmpty {

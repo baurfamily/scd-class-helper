@@ -6,6 +6,7 @@ struct DanceListDetailView: View {
     let listID: Int
     let title: String
     var saved: SavedList?
+    var selectedDance: Binding<DanceSummary?>?
 
     @Environment(\.modelContext) private var modelContext
     @Query private var savedMatches: [SavedList]
@@ -13,11 +14,13 @@ struct DanceListDetailView: View {
     @State private var list: DanceList?
     @State private var rawData: Data?
     @State private var errorMessage: String?
+    @State private var refreshError: String?
 
-    init(listID: Int, title: String, saved: SavedList? = nil) {
+    init(listID: Int, title: String, saved: SavedList? = nil, selectedDance: Binding<DanceSummary?>? = nil) {
         self.listID = listID
         self.title = title
         self.saved = saved
+        self.selectedDance = selectedDance
         _savedMatches = Query(filter: #Predicate<SavedList> { $0.listID == listID })
     }
 
@@ -43,17 +46,36 @@ struct DanceListDetailView: View {
             }
         }
         .task { await load() }
+        .refreshable { await refresh() }
     }
 
     private func content(for list: DanceList) -> some View {
-        List {
-            if let notes = list.notes, !notes.isEmpty {
-                Section("Notes") { Text(notes.decodingHTMLEntities) }
+        let selection = selectedDance ?? .constant(nil)
+        return List(selection: selection) {
+            if let refreshError {
+                Text(refreshError).foregroundStyle(.red)
+            }
+            Section {
+                ListHeader(
+                    subtitle: [ListKind(apiType: list.type).label, list.date, list.owner.isEmpty ? nil : "by \(list.owner)"]
+                        .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "),
+                    notes: list.notes ?? ""
+                )
             }
             Section {
                 ForEach(list.listItems) { item in
-                    ItemRow(item: item)
+                    if selectedDance != nil, let summary = item.danceSummary {
+                        ItemRow(item: item, showsChevron: true).tag(summary)
+                    } else {
+                        ItemRow(item: item)
+                    }
                 }
+            } header: {
+                Text("Dances")
+            }
+            .listRowBackground(Color.accentColor.opacity(0.1))
+            if selectedDance != nil {
+                BooksNeededSections(dances: list.listItems.compactMap(\.danceSummary))
             }
         }
     }
@@ -73,6 +95,22 @@ struct DanceListDetailView: View {
         }
     }
 
+    /// Pull to refresh: re-fetches a saved list from the server and updates the local copy.
+    private func refresh() async {
+        guard let saved else { return }
+        do {
+            let data = try await StrathspeyClient.shared.listData(id: listID)
+            let fresh = try JSONDecoder().decode(DanceList.self, from: data)
+            saved.update(list: fresh, detailData: data)
+            list = fresh
+            rawData = data
+            errorMessage = nil
+            refreshError = nil
+        } catch {
+            refreshError = "Couldn't refresh: \(error.localizedDescription)"
+        }
+    }
+
     private func toggleSaved() {
         if let existingSave {
             modelContext.delete(existingSave)
@@ -82,10 +120,30 @@ struct DanceListDetailView: View {
     }
 }
 
+extension DanceListItem {
+    /// A database-lookup handle for dance items; nil for headings and other items.
+    nonisolated var danceSummary: DanceSummary? {
+        guard kind == .dance, let dance else { return nil }
+        return DanceSummary(id: dance.id, name: dance.name, type: dance.type ?? "", bars: 0, shape: "", devisor: "")
+    }
+}
+
 struct ItemRow: View {
     let item: DanceListItem
+    var showsChevron = false
 
     var body: some View {
+        HStack {
+            content
+            if showsChevron {
+                Spacer()
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var content: some View {
         switch item.kind {
         case .heading:
             Text(item.title).font(.headline)

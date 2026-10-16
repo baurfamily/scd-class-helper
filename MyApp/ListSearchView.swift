@@ -8,6 +8,7 @@ struct ListSearchView: View {
     @State private var isLoading = false
     @State private var errorMessage: String?
     @State private var searchTask: Task<Void, Never>?
+    @State private var hasSearched = false
     @State private var selection: DanceListSummary?
 
     var body: some View {
@@ -24,41 +25,44 @@ struct ListSearchView: View {
 
     private var sidebar: some View {
         List(selection: $selection) {
-            Section {
+            Section("Search") {
+                TextField("List name", text: $name)
+                    .onSubmit { runSearch() }
                 TextField("Owner (username)", text: $owner)
                     .autocorrectionDisabled()
+                    #if os(iOS)
+                    .textInputAutocapitalization(.never)
+                    #endif
+                    .onSubmit { runSearch() }
                 Picker("Type", selection: $type) {
                     ForEach(DanceListType.allCases) { Text($0.label).tag($0) }
                 }
+                Button("Search", systemImage: "magnifyingglass") { runSearch() }
+                    .disabled(isLoading)
             }
-            Section {
-                if let errorMessage {
-                    Text(errorMessage).foregroundStyle(.red)
-                } else if results.isEmpty && !isLoading {
-                    Text("No lists found").foregroundStyle(.secondary)
-                }
-                ForEach(results) { summary in
-                    NavigationLink(value: summary) {
-                        ListRow(summary: summary)
+            if hasSearched {
+                Section("Results") {
+                    if let errorMessage {
+                        Text(errorMessage).foregroundStyle(.red)
+                    } else if results.isEmpty && !isLoading {
+                        Text("No lists found").foregroundStyle(.secondary)
+                    }
+                    ForEach(results) { summary in
+                        NavigationLink(value: summary) {
+                            ListRow(summary: summary)
+                        }
                     }
                 }
             }
         }
         .navigationTitle("Public Lists")
-        .searchable(text: $name, prompt: "List name")
         .overlay { if isLoading { ProgressView() } }
-        .onChange(of: name) { scheduleSearch() }
-        .onChange(of: owner) { scheduleSearch() }
-        .onChange(of: type) { scheduleSearch() }
-        .task { await search() }
     }
 
-    /// Debounced so we don't hit the server on every keystroke.
-    private func scheduleSearch() {
+    private func runSearch() {
         searchTask?.cancel()
         searchTask = Task {
-            try? await Task.sleep(for: .milliseconds(400))
-            guard !Task.isCancelled else { return }
+            hasSearched = true
             await search()
         }
     }

@@ -23,7 +23,21 @@ final class SavedList {
         self.detailData = detailData
     }
 
+    /// Replaces the stored copy with a freshly fetched one.
+    func update(list: DanceList, detailData: Data) {
+        name = list.name
+        owner = list.owner
+        type = list.type
+        date = list.date
+        self.detailData = detailData
+    }
+
     var detail: DanceList? {
         try? JSONDecoder().decode(DanceList.self, from: detailData)
+    }
+
+    /// Number of entries in the list.
+    var itemCount: Int {
+        detail?.listItems.count ?? 0
     }
 }
