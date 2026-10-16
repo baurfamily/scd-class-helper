@@ -23,7 +23,8 @@ enum MyListEntry: Hashable, Identifiable {
     var sortDate: Date {
         switch self {
         case .plan(let plan): plan.date
-        case .saved(let saved): saved.savedAt
+        case .saved(let saved):
+            saved.date.flatMap { try? Date($0, strategy: .iso8601.year().month().day()) } ?? saved.savedAt
         }
     }
 }
@@ -44,8 +45,19 @@ struct ClassPlansView: View {
     @State private var exportName = "Lists"
 
     private var entries: [MyListEntry] {
-        (plans.map(MyListEntry.plan) + savedLists.map(MyListEntry.saved))
-            .sorted { $0.sortDate > $1.sortDate }
+        plans.map(MyListEntry.plan) + savedLists.map(MyListEntry.saved)
+    }
+
+    /// Soonest first.
+    private var upcomingEntries: [MyListEntry] {
+        let today = Calendar.current.startOfDay(for: .now)
+        return visibleEntries.filter { $0.sortDate >= today }.sorted { $0.sortDate < $1.sortDate }
+    }
+
+    /// Most recent first.
+    private var pastEntries: [MyListEntry] {
+        let today = Calendar.current.startOfDay(for: .now)
+        return visibleEntries.filter { $0.sortDate < today }.sorted { $0.sortDate > $1.sortDate }
     }
 
     private var visibleEntries: [MyListEntry] {
@@ -61,7 +73,7 @@ struct ClassPlansView: View {
             case .plan(let plan):
                 ClassPlanView(plan: plan, selectedDance: $selectedDance).id(plan.persistentModelID)
             case .saved(let saved):
-                DanceListDetailView(listID: saved.listID, title: saved.name, saved: saved, selectedDance: $selectedDance).id(saved.persistentModelID)
+                DanceListDetailView(listID: saved.listID, title: saved.name, saved: saved, selectedDance: $selectedDance, onDuplicate: { selection = .plan($0) }).id(saved.persistentModelID)
             case nil:
                 ContentUnavailableView("Select a List", systemImage: "list.bullet.clipboard")
             }
@@ -73,6 +85,43 @@ struct ClassPlansView: View {
             }
         }
         .onChange(of: selection) { selectedDance = nil }
+    }
+
+    @ViewBuilder
+    private func entrySection(_ title: String, entries: [MyListEntry]) -> some View {
+        if !entries.isEmpty {
+            Section(title) {
+                ForEach(entries) { entry in
+                    NavigationLink(value: entry) {
+                        row(for: entry)
+                    }
+                    .contextMenu {
+                        switch entry {
+                        case .plan(let plan):
+                            Button("Export List…", systemImage: "square.and.arrow.up") {
+                                exportName = plan.name
+                                exportDocument = ExportDocument(file: DataTransfer.makeFile(classes: [plan]))
+                            }
+                        case .saved(let saved):
+                            Button("Duplicate as My List", systemImage: "doc.on.doc") {
+                                guard let detail = saved.detail else { return }
+                                let plan = ClassPlan(copying: detail)
+                                modelContext.insert(plan)
+                                selection = .plan(plan)
+                            }
+                        }
+                    }
+                }
+                .onDelete { offsets in
+                    for index in offsets {
+                        switch entries[index] {
+                        case .plan(let plan): modelContext.delete(plan)
+                        case .saved(let saved): modelContext.delete(saved)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private func row(for entry: MyListEntry) -> some View {
@@ -111,28 +160,8 @@ struct ClassPlansView: View {
                     ForEach(ListKind.allCases) { Text($0.label).tag(Optional($0)) }
                 }
             }
-            ForEach(visibleEntries) { entry in
-                NavigationLink(value: entry) {
-                    row(for: entry)
-                }
-                .contextMenu {
-                    if case .plan(let plan) = entry {
-                        Button("Export List…", systemImage: "square.and.arrow.up") {
-                            exportName = plan.name
-                            exportDocument = ExportDocument(file: DataTransfer.makeFile(classes: [plan]))
-                        }
-                    }
-                }
-            }
-            .onDelete { offsets in
-                let visible = visibleEntries
-                for index in offsets {
-                    switch visible[index] {
-                    case .plan(let plan): modelContext.delete(plan)
-                    case .saved(let saved): modelContext.delete(saved)
-                    }
-                }
-            }
+            entrySection("Upcoming", entries: upcomingEntries)
+            entrySection("Past", entries: pastEntries)
         }
         .navigationTitle("My Lists")
         .toolbar {
@@ -198,7 +227,7 @@ struct ClassPlanView: View {
     @Bindable var plan: ClassPlan
     @Binding var selectedDance: DanceSummary?
     @Environment(\.modelContext) private var modelContext
-    @State private var showingDancePicker = false
+    @State private var pickerKind: ClassPlanItem.Kind?
     @State private var editingDetails = false
     private var showsForm: Bool { editingDetails }
     @State private var textEntry: ClassPlanItem.Kind?
@@ -232,7 +261,9 @@ struct ClassPlanView: View {
                 Text("Dances")
             }
             .listRowBackground(Color.accentColor.opacity(0.1))
-            BooksNeededSections(dances: planDances)
+            if !showsForm {
+                BooksNeededSections(dances: planDances)
+            }
         }
         #if os(iOS)
         .environment(\.editMode, .constant(editingDetails ? .active : .inactive))
@@ -244,16 +275,18 @@ struct ClassPlanView: View {
             }
             ToolbarItem {
                 Menu("Add", systemImage: "plus") {
-                    Button("Dance", systemImage: "figure.dance") { showingDancePicker = true }
-                    Button("Heading", systemImage: "textformat") { textEntry = .heading }
-                    Button("Note", systemImage: "note.text") { textEntry = .note }
+                    ForEach(ClassPlanItem.Kind.addMenu) { kind in
+                        Button(kind.label, systemImage: kind.symbol) {
+                            if kind.hasDance { pickerKind = kind } else { textEntry = kind }
+                        }
+                    }
                 }
             }
         }
-        .sheet(isPresented: $showingDancePicker) {
-            DancePickerView { plan.append(ClassPlanItem(dance: $0)) }
+        .sheet(item: $pickerKind) { kind in
+            DancePickerView { plan.append(ClassPlanItem(dance: $0, kind: kind)) }
         }
-        .alert(textEntry == .heading ? "New Heading" : "New Note", isPresented: Binding(
+        .alert("New \(textEntry?.label ?? "Item")", isPresented: Binding(
             get: { textEntry != nil },
             set: { if !$0 { textEntry = nil } }
         )) {
@@ -363,12 +396,16 @@ private struct ItemView: View {
             Text(item.text).font(.headline)
         case .note:
             Text(item.text).foregroundStyle(.secondary).italic()
-        case .dance:
+        case .step, .formation, .programme:
+            Label(item.text, systemImage: item.kind.symbol)
+
+        case .dance, .extra:
             if let summary = item.danceSummary {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(summary.displayName)
-                        Text([summary.type, summary.bars > 0 ? "\(summary.bars) bars" : ""].filter { !$0.isEmpty }.joined(separator: " · "))
+                        Text(summary.displayName).font(.headline)
+                        Text(([item.kind == .extra ? "Extra" : ""] + [summary.type, summary.bars > 0 ? "\(summary.bars) bars" : ""])
+                            .filter { !$0.isEmpty }.joined(separator: " · "))
                             .font(.subheadline).foregroundStyle(.secondary)
                     }
                     Spacer()

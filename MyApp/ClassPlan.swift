@@ -52,6 +52,30 @@ final class ClassPlan {
         self.createdAt = .now
     }
 
+    /// An editable local copy of a public list.
+    convenience init(copying list: DanceList) {
+        let date = list.date.flatMap { try? Date($0, strategy: .iso8601.year().month().day()) } ?? .now
+        self.init(name: list.name.decodingHTMLEntities, date: date,
+                  notes: (list.notes ?? "").decodingHTMLEntities, kind: ListKind(apiType: list.type))
+        for item in list.listItems {
+            if let summary = item.danceSummary {
+                append(ClassPlanItem(dance: summary, kind: item.kind == .extra ? .extra : .dance))
+            } else if !item.title.isEmpty {
+                let kind: ClassPlanItem.Kind = switch item.kind {
+                case .heading: .heading
+                case .step: .step
+                case .formation: .formation
+                case .programme: .programme
+                default: .note
+                }
+                append(ClassPlanItem(kind: kind, text: item.title))
+            }
+            if let notes = item.notes, !notes.isEmpty {
+                append(ClassPlanItem(kind: .note, text: notes.decodingHTMLEntities))
+            }
+        }
+    }
+
     var sortedItems: [ClassPlanItem] { itemList.sorted { $0.order < $1.order } }
 
     func append(_ item: ClassPlanItem) {
@@ -75,8 +99,40 @@ final class ClassPlan {
 
 @Model
 final class ClassPlanItem {
-    enum Kind: String, Codable {
-        case dance, heading, note
+    enum Kind: String, Codable, CaseIterable, Identifiable {
+        case dance, heading, note, extra, step, formation, programme
+
+        var id: String { rawValue }
+
+        /// Order shown in the Add menu.
+        static let addMenu: [Kind] = [.dance, .extra, .step, .formation, .programme, .heading, .note]
+
+        /// Items that point at a dance in the database.
+        var hasDance: Bool { self == .dance || self == .extra }
+
+        var label: String {
+            switch self {
+            case .dance: "Dance"
+            case .heading: "Heading"
+            case .note: "Note"
+            case .extra: "Extra Dance"
+            case .step: "Step Practice"
+            case .formation: "Formation Practice"
+            case .programme: "Programme Item"
+            }
+        }
+
+        var symbol: String {
+            switch self {
+            case .dance: "figure.dance"
+            case .heading: "textformat"
+            case .note: "note.text"
+            case .extra: "plus.circle"
+            case .step: "shoeprints.fill"
+            case .formation: "square.grid.2x2"
+            case .programme: "theatermasks"
+            }
+        }
     }
 
     var kind: Kind = Kind.note
@@ -101,8 +157,8 @@ final class ClassPlanItem {
         self.danceDevisor = ""
     }
 
-    convenience init(dance: DanceSummary) {
-        self.init(kind: .dance, text: dance.name)
+    convenience init(dance: DanceSummary, kind: Kind = .dance) {
+        self.init(kind: kind, text: dance.name)
         danceID = dance.id
         danceType = dance.type
         danceBars = dance.bars
@@ -111,7 +167,7 @@ final class ClassPlanItem {
     }
 
     var danceSummary: DanceSummary? {
-        guard kind == .dance, let danceID else { return nil }
+        guard kind.hasDance, let danceID else { return nil }
         return DanceSummary(id: danceID, name: text, type: danceType, bars: danceBars, shape: danceShape, devisor: danceDevisor)
     }
 }

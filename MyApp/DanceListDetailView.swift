@@ -7,6 +7,7 @@ struct DanceListDetailView: View {
     let title: String
     var saved: SavedList?
     var selectedDance: Binding<DanceSummary?>?
+    var onDuplicate: ((ClassPlan) -> Void)?
 
     @Environment(\.modelContext) private var modelContext
     @Query private var savedMatches: [SavedList]
@@ -16,11 +17,12 @@ struct DanceListDetailView: View {
     @State private var errorMessage: String?
     @State private var refreshError: String?
 
-    init(listID: Int, title: String, saved: SavedList? = nil, selectedDance: Binding<DanceSummary?>? = nil) {
+    init(listID: Int, title: String, saved: SavedList? = nil, selectedDance: Binding<DanceSummary?>? = nil, onDuplicate: ((ClassPlan) -> Void)? = nil) {
         self.listID = listID
         self.title = title
         self.saved = saved
         self.selectedDance = selectedDance
+        self.onDuplicate = onDuplicate
         _savedMatches = Query(filter: #Predicate<SavedList> { $0.listID == listID })
     }
 
@@ -38,6 +40,16 @@ struct DanceListDetailView: View {
         }
         .navigationTitle(title.decodingHTMLEntities)
         .toolbar {
+            if let onDuplicate, let list {
+                ToolbarItem {
+                    Button("Duplicate", systemImage: "doc.on.doc") {
+                        let plan = ClassPlan(copying: list)
+                        modelContext.insert(plan)
+                        onDuplicate(plan)
+                    }
+                    .help("Make an editable copy in My Lists")
+                }
+            }
             ToolbarItem {
                 Button(existingSave == nil ? "Save" : "Saved", systemImage: existingSave == nil ? "bookmark" : "bookmark.fill") {
                     toggleSaved()
@@ -123,7 +135,7 @@ struct DanceListDetailView: View {
 extension DanceListItem {
     /// A database-lookup handle for dance items; nil for headings and other items.
     nonisolated var danceSummary: DanceSummary? {
-        guard kind == .dance, let dance else { return nil }
+        guard kind == .dance || kind == .extra, let dance else { return nil }
         return DanceSummary(id: dance.id, name: dance.name, type: dance.type ?? "", bars: 0, shape: "", devisor: "")
     }
 }
@@ -149,7 +161,7 @@ struct ItemRow: View {
             Text(item.title).font(.headline)
         case .dance, .extra:
             VStack(alignment: .leading, spacing: 2) {
-                Text(item.title)
+                Text(item.title).font(.headline)
                 if let detail = danceDetail { Text(detail).font(.subheadline).foregroundStyle(.secondary) }
                 if let recording = item.recordings.first {
                     Label(recordingText(recording), systemImage: "music.note")

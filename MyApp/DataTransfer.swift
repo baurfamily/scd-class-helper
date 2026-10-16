@@ -130,9 +130,9 @@ enum DataTransfer {
             context.insert(plan)
             for item in exported.items {
                 guard let kind = ClassPlanItem.Kind(rawValue: item.kind) else { continue }
-                if kind == .dance {
+                if kind.hasDance {
                     if let dance = try? await DanceDatabase.shared.resolveDance(id: item.danceID, name: item.text) {
-                        plan.append(ClassPlanItem(dance: dance))
+                        plan.append(ClassPlanItem(dance: dance, kind: kind))
                     } else {
                         unmatchedDances += 1
                         plan.append(ClassPlanItem(kind: .note, text: "Not found: \(item.text)"))
