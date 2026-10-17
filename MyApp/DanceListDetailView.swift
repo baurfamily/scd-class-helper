@@ -87,7 +87,7 @@ struct DanceListDetailView: View {
             }
             .listRowBackground(Color.accentColor.opacity(0.1))
             if selectedDance != nil {
-                BooksNeededSections(dances: list.listItems.compactMap(\.danceSummary))
+                BooksNeededLink(dances: list.listItems.compactMap(\.danceSummary))
             }
         }
     }

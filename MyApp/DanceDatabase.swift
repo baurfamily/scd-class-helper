@@ -44,6 +44,7 @@ nonisolated struct DanceDetail {
         let id: Int
         let publicationID: Int
         let name: String
+        let shortName: String
         let number: Int
         let page: Int
     }
@@ -60,6 +61,8 @@ nonisolated struct DanceDetail {
     let progression: String
     let notes: String
     let rscdsGrade: Int
+    let formations: [String]
+    let steps: [String]
     let cribs: [Crib]
     let publications: [Publication]
     let recordings: [DanceRecording]
@@ -309,12 +312,32 @@ actor DanceDatabase {
 
         let publications = try query(
             """
-            SELECT m.id, p.id, p.name, m.number, m.page FROM dancespublicationsmap m
+            SELECT m.id, p.id, p.name, p.shortname, m.number, m.page FROM dancespublicationsmap m
             JOIN publication p ON p.id = m.publication_id
             WHERE m.dance_id = ? ORDER BY p.year, p.name
             """,
             binds: [String(id)]
-        ) { DanceDetail.Publication(id: $0.int(0), publicationID: $0.int(1), name: $0.string(2), number: $0.int(3), page: $0.int(4)) }
+        ) { DanceDetail.Publication(id: $0.int(0), publicationID: $0.int(1), name: $0.string(2), shortName: $0.string(3), number: $0.int(4), page: $0.int(5)) }
+
+        let formationNames = try query(
+            """
+            SELECT f.name FROM dancesformationsmap m
+            JOIN formation f ON f.id = m.formation_id
+            WHERE m.dance_id = ? ORDER BY m.number, m.instancenum
+            """,
+            binds: [String(id)]
+        ) { $0.string(0) }
+        var seenFormations = Set<String>()
+        let formations = formationNames.filter { seenFormations.insert($0).inserted }
+
+        let steps = try query(
+            """
+            SELECT s.name FROM dancesstepsmap m
+            JOIN step s ON s.id = m.step_id
+            WHERE m.dance_id = ? ORDER BY s.name
+            """,
+            binds: [String(id)]
+        ) { $0.string(0) }
 
         let recordings = try query(
             """
@@ -336,6 +359,8 @@ actor DanceDatabase {
             progression: extra?.2 ?? "",
             notes: extra?.3 ?? "",
             rscdsGrade: extra?.4 ?? 0,
+            formations: formations,
+            steps: steps,
             cribs: cribs,
             publications: publications,
             recordings: recordings

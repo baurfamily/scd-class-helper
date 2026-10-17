@@ -71,9 +71,15 @@ struct ClassPlansView: View {
         } content: {
             switch selection {
             case .plan(let plan):
-                ClassPlanView(plan: plan, selectedDance: $selectedDance).id(plan.persistentModelID)
+                NavigationStack {
+                    ClassPlanView(plan: plan, selectedDance: $selectedDance)
+                }
+                .id(plan.persistentModelID)
             case .saved(let saved):
-                DanceListDetailView(listID: saved.listID, title: saved.name, saved: saved, selectedDance: $selectedDance, onDuplicate: { selection = .plan($0) }).id(saved.persistentModelID)
+                NavigationStack {
+                    DanceListDetailView(listID: saved.listID, title: saved.name, saved: saved, selectedDance: $selectedDance, onDuplicate: { selection = .plan($0) })
+                }
+                .id(saved.persistentModelID)
             case nil:
                 ContentUnavailableView("Select a List", systemImage: "list.bullet.clipboard")
             }
@@ -262,7 +268,7 @@ struct ClassPlanView: View {
             }
             .listRowBackground(Color.accentColor.opacity(0.1))
             if !showsForm {
-                BooksNeededSections(dances: planDances)
+                BooksNeededLink(dances: planDances)
             }
         }
         #if os(iOS)
@@ -303,8 +309,45 @@ struct ClassPlanView: View {
     }
 }
 
+/// A section with a row that opens the books needed for a set of dances.
+struct BooksNeededLink: View {
+    let dances: [DanceSummary]
+
+    @Query(sort: \BookCollection.createdAt) private var collections: [BookCollection]
+    @State private var needed: BooksNeeded?
+
+    private var allowed: Set<Int>? { collections.first(where: \.isActive)?.publicationIDs }
+
+    private var summary: String? {
+        guard let needed else { return nil }
+        var text = needed.books.count == 1 ? "1 book" : "\(needed.books.count) books"
+        if !needed.missing.isEmpty { text += " · \(needed.missing.count) not in my collection" }
+        return text
+    }
+
+    var body: some View {
+        if !dances.isEmpty {
+            Section("Books") {
+                NavigationLink {
+                    BooksNeededDetail(dances: dances)
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Books Needed").font(.headline)
+                        if let summary {
+                            Text(summary).font(.subheadline).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            }
+            .task(id: BooksNeededDetail.NeededKey(danceIDs: dances.map(\.id), allowed: allowed)) {
+                needed = try? await DanceDatabase.shared.booksNeeded(for: dances, allowedBooks: allowed)
+            }
+        }
+    }
+}
+
 /// Which books cover a set of dances, for either a personal or a saved list.
-struct BooksNeededSections: View {
+struct BooksNeededDetail: View {
     let dances: [DanceSummary]
 
     @Query(sort: \BookCollection.createdAt) private var collections: [BookCollection]
@@ -314,7 +357,8 @@ struct BooksNeededSections: View {
     private var active: BookCollection? { collections.first(where: \.isActive) }
 
     var body: some View {
-        content
+        List { content }
+            .navigationTitle("Books Needed")
             .task(id: NeededKey(danceIDs: dances.map(\.id), allowed: useAllBooks ? nil : active?.publicationIDs)) {
                 let allowed = useAllBooks ? nil : active?.publicationIDs
                 needed = try? await DanceDatabase.shared.booksNeeded(for: dances, allowedBooks: allowed)
@@ -334,6 +378,8 @@ struct BooksNeededSections: View {
                     Text(active.map { "My Collection: \($0.name)" } ?? "My Collection").tag(false)
                     Text("All Books").tag(true)
                 }
+            }
+            Section {
                 if let needed {
                     ForEach(needed.books) { book in
                         VStack(alignment: .leading, spacing: 4) {
