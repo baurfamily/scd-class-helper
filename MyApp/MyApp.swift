@@ -16,6 +16,17 @@ import SwiftData
 enum PersonalData {
     static let container: ModelContainer = {
         let schema = Schema([SavedList.self, ClassPlan.self, ClassPlanItem.self, OwnedPublication.self, BookCollection.self, CollectionBook.self])
+        #if DEBUG
+        if TestMode.isUITesting {
+            do {
+                let container = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none))
+                TestFixture.seedPersonalData(container.mainContext)
+                return container
+            } catch {
+                fatalError("Could not create the test data store: \(error)")
+            }
+        }
+        #endif
         do {
             // `.automatic` syncs when the app has a CloudKit container, and stays local otherwise.
             return try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, cloudKitDatabase: .automatic))

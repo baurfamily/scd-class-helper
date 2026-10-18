@@ -40,6 +40,9 @@ actor DiagramStore {
     }
 
     private func load(_ diagram: DanceDetail.Diagram) async -> Data? {
+        #if DEBUG
+        if TestMode.isUITesting { return TestFixture.diagramPNG }
+        #endif
         let file = directory.appending(path: "\(diagram.danceID).png")
         if let cached = try? Data(contentsOf: file),
            let modified = try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate,

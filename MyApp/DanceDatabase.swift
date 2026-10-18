@@ -163,24 +163,31 @@ nonisolated enum DanceDatabaseError: LocalizedError {
 
 /// Read-only access to the local copy of the SCDDB dump.
 actor DanceDatabase {
-    static let shared = DanceDatabase()
+    static let shared = DanceDatabase(fileURL: defaultFileURL)
 
-    static let fileURL: URL = {
-        let dir = URL.applicationSupportDirectory.appending(path: "SCDData", directoryHint: .isDirectory)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appending(path: "scddb.sqlite")
+    static let defaultFileURL: URL = {
+        let folder = TestMode.isUITesting ? "SCDDataUITest" : "SCDData"
+        return URL.applicationSupportDirectory.appending(path: folder, directoryHint: .isDirectory).appending(path: "scddb.sqlite")
     }()
+
+    /// Where the database file lives; tests point this at a temporary file.
+    nonisolated let fileURL: URL
+
+    init(fileURL: URL) {
+        self.fileURL = fileURL
+        try? FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+    }
 
     private var db: OpaquePointer?
 
-    static var isInstalled: Bool { FileManager.default.fileExists(atPath: fileURL.path) }
+    nonisolated var isInstalled: Bool { FileManager.default.fileExists(atPath: fileURL.path) }
 
     // MARK: Import
 
     /// Builds a fresh database from an SQL dump and swaps it in for the current one.
     func importDump(at sqlURL: URL) throws {
         close()
-        let tempURL = Self.fileURL.deletingLastPathComponent().appending(path: "import-\(UUID().uuidString).sqlite")
+        let tempURL = fileURL.deletingLastPathComponent().appending(path: "import-\(UUID().uuidString).sqlite")
         defer { try? FileManager.default.removeItem(at: tempURL) }
 
         var handle: OpaquePointer?
@@ -204,14 +211,14 @@ actor DanceDatabase {
         sqlite3_exec(handle, "CREATE INDEX IF NOT EXISTS dance_ucname ON dance(ucname)", nil, nil, nil)
         sqlite3_close(handle)
 
-        _ = try FileManager.default.replaceItemAt(Self.fileURL, withItemAt: tempURL)
+        _ = try FileManager.default.replaceItemAt(fileURL, withItemAt: tempURL)
     }
 
     /// Installs a ready-made database file after checking it looks like a real dance database
     /// of the expected version.
     func installSnapshot(at url: URL, expectedVersion: String) throws {
         close()
-        let tempURL = Self.fileURL.deletingLastPathComponent().appending(path: "snapshot-\(UUID().uuidString).sqlite")
+        let tempURL = fileURL.deletingLastPathComponent().appending(path: "snapshot-\(UUID().uuidString).sqlite")
         defer { try? FileManager.default.removeItem(at: tempURL) }
         try FileManager.default.copyItem(at: url, to: tempURL)
 
@@ -233,7 +240,7 @@ actor DanceDatabase {
         guard version == expectedVersion, dances > 1000 else {
             throw DanceDatabaseError.sqlite("The shared database didn't pass validation")
         }
-        _ = try FileManager.default.replaceItemAt(Self.fileURL, withItemAt: tempURL)
+        _ = try FileManager.default.replaceItemAt(fileURL, withItemAt: tempURL)
     }
 
     func close() {
@@ -505,9 +512,9 @@ actor DanceDatabase {
 
     private func open() throws -> OpaquePointer {
         if let db { return db }
-        guard Self.isInstalled else { throw DanceDatabaseError.notInstalled }
+        guard isInstalled else { throw DanceDatabaseError.notInstalled }
         var handle: OpaquePointer?
-        guard sqlite3_open_v2(Self.fileURL.path, &handle, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else {
+        guard sqlite3_open_v2(fileURL.path, &handle, SQLITE_OPEN_READONLY, nil) == SQLITE_OK else {
             let message = handle.map { String(cString: sqlite3_errmsg($0)) } ?? "Couldn't open database"
             sqlite3_close(handle)
             throw DanceDatabaseError.sqlite(message)

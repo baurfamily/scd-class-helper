@@ -31,7 +31,19 @@ final class DatabaseUpdater {
 
     func start() async {
         guard state == .checking else { return }
-        if DanceDatabase.isInstalled {
+        #if DEBUG
+        if TestMode.isUITesting {
+            do {
+                try await TestFixture.install(into: DanceDatabase.shared)
+                await refreshInfo()
+                state = .ready
+            } catch {
+                state = .failed(error.localizedDescription)
+            }
+            return
+        }
+        #endif
+        if DanceDatabase.shared.isInstalled {
             await refreshInfo()
             state = .ready
         } else {
