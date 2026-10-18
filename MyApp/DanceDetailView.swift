@@ -37,6 +37,7 @@ struct DanceDetailView: View {
             }
             summarySection
             if let detail {
+                intensitySection(detail)
                 if !detail.notes.isEmpty {
                     Section {
                         DisclosureGroup(isExpanded: $notesExpanded) {
@@ -161,6 +162,25 @@ struct DanceDetailView: View {
                 detail = try await DanceDatabase.shared.detail(id: summary.id)
             } catch {
                 errorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func intensitySection(_ detail: DanceDetail) -> some View {
+        let text = IntensitySummary.text(perTurn: detail.intensityPerTurn, wholeDance: detail.intensity)
+        if !text.isEmpty {
+            Section {
+                if let profile = IntensityProfile(detail.intensityBars) {
+                    NavigationLink {
+                        IntensityView(title: summary.displayName, bars: shown.bars, profile: profile,
+                                      perTurn: detail.intensityPerTurn, wholeDance: detail.intensity)
+                    } label: {
+                        LabeledContent("Intensity", value: text)
+                    }
+                } else {
+                    LabeledContent("Intensity", value: text)
+                }
             }
         }
     }

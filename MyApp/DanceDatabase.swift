@@ -73,6 +73,9 @@ nonisolated struct DanceDetail {
     let progression: String
     let notes: String
     let rscdsGrade: Int
+    let intensity: Int
+    let intensityPerTurn: Int
+    let intensityBars: String
     let formations: [String]
     let steps: [String]
     let cribs: [Crib]
@@ -306,14 +309,14 @@ actor DanceDatabase {
         }
         let extra = try query(
             """
-            SELECT d.devised, COALESCE(c.name, ''), COALESCE(p.name, ''), d.notes, d.rscds_grade
+            SELECT d.devised, COALESCE(c.name, ''), COALESCE(p.name, ''), d.notes, d.rscds_grade, d.intensity, d.intensity_per_turn, d.intensity_bars
             FROM dance d
             LEFT JOIN couples c ON c.id = d.couples_id
             LEFT JOIN progression p ON p.id = d.progression_id
             WHERE d.id = ?
             """,
             binds: [String(id)]
-        ) { ($0.optionalString(0), $0.string(1), $0.string(2), $0.string(3), $0.int(4)) }.first
+        ) { ($0.optionalString(0), $0.string(1), $0.string(2), $0.string(3), $0.int(4), $0.int(5), $0.int(6), $0.string(7)) }.first
 
         let cribs = try query(
             """
@@ -392,6 +395,9 @@ actor DanceDatabase {
             progression: extra?.2 ?? "",
             notes: extra?.3 ?? "",
             rscdsGrade: extra?.4 ?? 0,
+            intensity: extra?.5 ?? -1,
+            intensityPerTurn: extra?.6 ?? -1,
+            intensityBars: extra?.7 ?? "",
             formations: formations,
             steps: steps,
             cribs: cribs,
