@@ -11,11 +11,59 @@ nonisolated struct DanceSummary: Identifiable, Hashable {
 
     var displayName: String { name.movingTrailingArticleToFront }
 
-    /// Short dance type letter: R, J, S and so on.
-    var typeCode: String { type == "(unknown)" ? "" : String(type.prefix(1)).uppercased() }
+    var kind: DanceKind { DanceKind(type) }
+
+    /// R, J or S for the big three; other types are spelled out (e.g. "Step", "Waltz").
+    var typeCode: String { kind.label }
 
     /// e.g. "Findlays' Jig, The (J)".
     var titleWithType: String { typeCode.isEmpty ? displayName : "\(displayName) (\(typeCode))" }
+}
+
+/// A dance's type, read from either a database name ("Strathspey") or an API code ("S32").
+nonisolated enum DanceKind: Equatable {
+    case reel, jig, strathspey, medley
+    case other(String)
+    case unknown
+
+    init(_ type: String) {
+        let lower = type.lowercased()
+        if lower.contains(" or ") || lower.contains("(unknown)") { self = .unknown; return }
+        let names: [(String, DanceKind)] = [
+            ("reel", .reel), ("jig", .jig), ("strathspey", .strathspey), ("medley", .medley),
+            ("hornpipe", .other("Hornpipe")), ("waltz", .other("Waltz")), ("march", .other("March")),
+            ("step", .other("Step")), ("quadrille", .other("Quadrille")), ("polka", .other("Polka")),
+            ("minuet", .other("Minuet")), ("3/4", .other("3/4")), ("listening", .other("Listening")),
+        ]
+        if let match = names.first(where: { lower.hasPrefix($0.0) }) { self = match.1; return }
+
+        // API codes: a letter then the bar count, e.g. "R32".
+        guard let letter = type.first, type.dropFirst().allSatisfy(\.isNumber) else { self = .unknown; return }
+        switch letter {
+        case "R": self = .reel
+        case "J": self = .jig
+        case "S": self = .strathspey
+        case "M": self = .medley
+        case "W": self = .other("Waltz")
+        case "h": self = .other("Step")
+        case "Q": self = .other("Quadrille")
+        case "X": self = .other("March")
+        case "P": self = .other("Polka")
+        case "L": self = .other("Listening")
+        default: self = .unknown
+        }
+    }
+
+    var label: String {
+        switch self {
+        case .reel: "R"
+        case .jig: "J"
+        case .strathspey: "S"
+        case .medley: "Medley"
+        case .other(let name): name
+        case .unknown: ""
+        }
+    }
 }
 
 nonisolated struct PublicationSummary: Identifiable, Hashable {
@@ -73,6 +121,15 @@ nonisolated struct DanceDetail {
         let url: URL
     }
 
+    /// A diagram image for the dance, hosted by Strathspey.
+    struct Diagram {
+        let danceID: Int
+        let aspectRatio: Double
+
+        /// Rendered PNG, 900 px wide.
+        var pngURL: URL? { URL(string: "https://my.strathspey.org/dd/diagram/kr/\(danceID)/?f=png&w=900") }
+    }
+
     let summary: DanceSummary
     let devised: String?
     let couples: String
@@ -87,6 +144,7 @@ nonisolated struct DanceDetail {
     let cribs: [Crib]
     let publications: [Publication]
     let recordings: [DanceRecording]
+    let diagram: Diagram?
     let videos: [Video]
     let links: [Link]
 }
@@ -309,6 +367,16 @@ actor DanceDatabase {
         )
     }
 
+    /// Diagrams for many dances at once, without loading everything else about them.
+    func diagrams(forDanceIDs ids: [Int]) throws -> [Int: DanceDetail.Diagram] {
+        guard !ids.isEmpty else { return [:] }
+        let list = ids.map(String.init).joined(separator: ",")
+        let rows = try query("SELECT dance_id, aspect_ratio FROM dancediagram WHERE dance_id IN (\(list)) ORDER BY reliability, id") {
+            DanceDetail.Diagram(danceID: $0.int(0), aspectRatio: $0.double(1))
+        }
+        return Dictionary(rows.map { ($0.danceID, $0) }, uniquingKeysWith: { _, best in best })
+    }
+
     func detail(id: Int) throws -> DanceDetail? {
         guard let summary = try query(Self.summarySelect + " WHERE d.id = ?", binds: [String(id)], map: Self.summary).first else {
             return nil
@@ -375,6 +443,11 @@ actor DanceDatabase {
             binds: [String(id)]
         ) { DanceDetail.DanceRecording(id: $0.int(0), name: $0.string(1), artist: $0.string(2), album: $0.optionalString(3)) }
 
+        let diagram = try query(
+            "SELECT aspect_ratio FROM dancediagram WHERE dance_id = ? ORDER BY reliability DESC, id LIMIT 1",
+            binds: [String(id)]
+        ) { DanceDetail.Diagram(danceID: id, aspectRatio: $0.double(0)) }.first
+
         let videos: [DanceDetail.Video] = try query(
             """
             SELECT id, source, external, comment, credit, editors_pick, number FROM dancevideo
@@ -409,6 +482,7 @@ actor DanceDatabase {
             cribs: cribs,
             publications: publications,
             recordings: recordings,
+            diagram: diagram,
             videos: videos,
             links: links
         )
@@ -446,6 +520,7 @@ actor DanceDatabase {
         let statement: OpaquePointer
 
         func int(_ column: Int32) -> Int { Int(sqlite3_column_int64(statement, column)) }
+        func double(_ column: Int32) -> Double { sqlite3_column_double(statement, column) }
         func string(_ column: Int32) -> String { optionalString(column) ?? "" }
         func optionalString(_ column: Int32) -> String? {
             sqlite3_column_text(statement, column).map { String(cString: $0) }

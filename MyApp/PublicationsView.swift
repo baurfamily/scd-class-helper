@@ -298,6 +298,7 @@ private struct BookDancesView: View {
                         Text([dance.type, dance.bars > 0 ? "\(dance.bars) bars" : ""].filter { !$0.isEmpty }.joined(separator: " · "))
                             .font(.subheadline).foregroundStyle(.secondary)
                     }
+                    .danceTypeStripe(dance)
                     .tag(dance)
                 }
             }

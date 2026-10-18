@@ -281,7 +281,7 @@ struct ClassPlanView: View {
             }
             .listRowBackground(Color.accentColor.opacity(0.1))
             if !showsForm {
-                BooksNeededLink(dances: planDances)
+                SummariesSection(listName: plan.name, items: plan.sortedItems.enumerated().map { $1.summaryItem(id: $0) })
             }
         }
         #if os(iOS)
@@ -318,43 +318,6 @@ struct ClassPlanView: View {
                 textEntry = nil
             }
             Button("Cancel", role: .cancel) { enteredText = ""; textEntry = nil }
-        }
-    }
-}
-
-/// A section with a row that opens the books needed for a set of dances.
-struct BooksNeededLink: View {
-    let dances: [DanceSummary]
-
-    @Query(sort: \BookCollection.createdAt) private var collections: [BookCollection]
-    @State private var needed: BooksNeeded?
-
-    private var allowed: Set<Int>? { collections.first(where: \.isActive)?.publicationIDs }
-
-    private var summary: String? {
-        guard let needed else { return nil }
-        var text = needed.books.count == 1 ? "1 book" : "\(needed.books.count) books"
-        if !needed.missing.isEmpty { text += " · \(needed.missing.count) not in my collection" }
-        return text
-    }
-
-    var body: some View {
-        if !dances.isEmpty {
-            Section("Books") {
-                NavigationLink {
-                    BooksNeededDetail(dances: dances)
-                } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Books Needed").font(.headline)
-                        if let summary {
-                            Text(summary).font(.subheadline).foregroundStyle(.secondary)
-                        }
-                    }
-                }
-            }
-            .task(id: BooksNeededDetail.NeededKey(danceIDs: dances.map(\.id), allowed: allowed)) {
-                needed = try? await DanceDatabase.shared.booksNeeded(for: dances, allowedBooks: allowed)
-            }
         }
     }
 }
@@ -467,6 +430,7 @@ private struct ItemView: View {
                             .filter { !$0.isEmpty }.joined(separator: " · "))
                             .font(.subheadline).foregroundStyle(.secondary)
                     }
+                    .danceTypeStripe(summary)
                     Spacer()
                     Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
                 }
@@ -498,6 +462,7 @@ struct DancePickerView: View {
                             Text([dance.type, dance.bars > 0 ? "\(dance.bars) bars" : "", dance.devisor].filter { !$0.isEmpty }.joined(separator: " · "))
                                 .font(.subheadline).foregroundStyle(.secondary)
                         }
+                        .danceTypeStripe(dance)
                         Spacer()
                         if added.contains(dance.id) { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green) }
                     }

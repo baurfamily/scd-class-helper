@@ -87,7 +87,7 @@ struct DanceListDetailView: View {
             }
             .listRowBackground(Color.accentColor.opacity(0.1))
             if selectedDance != nil {
-                BooksNeededLink(dances: list.listItems.compactMap(\.danceSummary))
+                SummariesSection(listName: title, items: list.listItems.enumerated().map { $1.summaryItem(id: $0) })
             }
         }
     }
@@ -146,7 +146,11 @@ struct ItemRow: View {
 
     var body: some View {
         HStack {
-            content
+            if let dance = item.danceSummary, item.kind == .dance || item.kind == .extra {
+                content.danceTypeStripe(dance)
+            } else {
+                content
+            }
             if showsChevron {
                 Spacer()
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)

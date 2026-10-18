@@ -27,6 +27,7 @@ struct DanceDetailView: View {
         case info
         case intensity
         case crib(Int)
+        case diagram
     }
 
     /// The dances in the list this one was opened from, in order, for stepping between them.
@@ -78,6 +79,14 @@ struct DanceDetailView: View {
             if let detail {
                 ForEach(Array(detail.cribs.enumerated()), id: \.element.id) { index, crib in
                     CribSection(crib: crib, bars: shown.bars, startsExpanded: index == 0) { page = .crib(index) }
+                }
+                if detail.diagram != nil {
+                    Section("Diagram") {
+                        DiagramImageView(image: model.diagramImage, failed: model.diagramFailed)
+                            .contentShape(Rectangle())
+                            .onTapGesture { page = .diagram }
+                        Text("Diagram: Keith Rose").font(.caption2).foregroundStyle(.secondary)
+                    }
                 }
                 if !detail.videos.isEmpty {
                     Section("Videos") {
@@ -261,7 +270,7 @@ struct DanceDetailView: View {
         let couples = detail.flatMap { $0.couples.firstMatch(of: #/^(\d+)\s*couple/#)?.output.1 }.map { "\($0)C" }
         var parts: [String] = []
         if abbreviated {
-            parts.append(String(type.prefix(1)) + (shown.bars > 0 ? String(shown.bars) : ""))
+            parts.append(shown.typeCode + (shown.bars > 0 ? String(shown.bars) : ""))
         } else {
             if !type.isEmpty { parts.append(type) }
             if shown.bars > 0 { parts.append("\(shown.bars)B") }
@@ -269,6 +278,7 @@ struct DanceDetailView: View {
         if let couples { parts.append(couples) }
         if !shown.shape.isEmpty { parts.append(shown.shape) }
         return Text(parts.joined(separator: " ")).font(.headline).lineLimit(1)
+            .foregroundStyle(shown.typeColor ?? .primary)
     }
 
     @ViewBuilder
@@ -498,6 +508,8 @@ final class DanceDetailModel {
     var summary: DanceSummary
     var detail: DanceDetail?
     var errorMessage: String?
+    var diagramImage: PlatformImage?
+    var diagramFailed = false
     var siblings: [DanceSummary] = []
     var onStep: ((DanceSummary) -> Void)?
     var startedID: Int?
@@ -512,11 +524,19 @@ final class DanceDetailModel {
         summary = dance
         detail = nil
         errorMessage = nil
+        diagramImage = nil
+        diagramFailed = false
         loadTask?.cancel()
         loadTask = Task {
             do {
                 let loaded = try await DanceDatabase.shared.detail(id: dance.id)
-                if !Task.isCancelled { detail = loaded }
+                if Task.isCancelled { return }
+                detail = loaded
+                if let diagram = loaded?.diagram {
+                    let data = await DiagramStore.shared.imageData(for: diagram)
+                    if Task.isCancelled { return }
+                    if let image = data.flatMap({ PlatformImage(data: $0) }) { diagramImage = image } else { diagramFailed = true }
+                }
             } catch {
                 if !Task.isCancelled { errorMessage = error.localizedDescription }
             }
@@ -572,6 +592,12 @@ private struct DancePageView: View {
                     } else {
                         missing("No Intensity Data", systemImage: "chart.bar")
                     }
+                } else {
+                    ProgressView().navigationTitle(summary.titleWithType)
+                }
+            case .diagram:
+                if let detail = model.detail {
+                    FullScreenDiagramView(title: summary.titleWithType, diagram: detail.diagram, preloaded: model.diagramImage)
                 } else {
                     ProgressView().navigationTitle(summary.titleWithType)
                 }

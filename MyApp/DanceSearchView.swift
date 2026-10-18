@@ -39,6 +39,7 @@ struct DanceSearchView: View {
                         Text(dance.displayName).font(.headline)
                         Text(subtitle(for: dance)).font(.subheadline).foregroundStyle(.secondary)
                     }
+                    .danceTypeStripe(dance)
                 }
             }
         }
