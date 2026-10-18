@@ -17,6 +17,8 @@ struct DanceDetailView: View {
     @State private var musicRecording: DanceDetail.DanceRecording?
     @State private var notesExpanded = false
     @State private var showAllPublications = false
+    @State private var showAllRecordings = false
+    @State private var showAllVideos = false
     /// Owned by the host so the open page survives the detail view being rebuilt for another dance.
     @Binding var page: Page?
 
@@ -60,11 +62,11 @@ struct DanceDetailView: View {
             if let errorMessage {
                 Text(errorMessage).foregroundStyle(.red)
             }
-            summarySection
-            if let detail {
-                intensitySection(detail)
-                if !detail.notes.isEmpty {
-                    Section {
+            Section {
+                summaryRow
+                if let detail {
+                    intensityRow(detail)
+                    if !detail.notes.isEmpty {
                         DisclosureGroup(isExpanded: $notesExpanded) {
                             Text(detail.notes)
                         } label: {
@@ -72,31 +74,14 @@ struct DanceDetailView: View {
                         }
                     }
                 }
+            }
+            if let detail {
                 ForEach(Array(detail.cribs.enumerated()), id: \.element.id) { index, crib in
                     CribSection(crib: crib, bars: shown.bars, startsExpanded: index == 0) { page = .crib(index) }
                 }
-                if !detail.recordings.isEmpty {
-                    Section("Recordings") {
-                        ForEach(detail.recordings) { recording in
-                            Button {
-                                musicRecording = recording
-                            } label: {
-                                HStack {
-                                    VStack(alignment: .leading) {
-                                        Text(recording.name).foregroundStyle(.primary)
-                                        Text([recording.artist, recording.album].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
-                                            .font(.subheadline).foregroundStyle(.secondary)
-                                    }
-                                    Spacer()
-                                    Image(systemName: "play.circle")
-                                }
-                            }
-                        }
-                    }
-                }
                 if !detail.videos.isEmpty {
                     Section("Videos") {
-                        ForEach(detail.videos) { video in
+                        ForEach(limited(detail.videos, showAll: showAllVideos)) { video in
                             HStack {
                                 Button {
                                     playingVideo = video
@@ -124,6 +109,31 @@ struct DanceDetailView: View {
                                 }
                                 .buttonStyle(.borderless)
                             }
+                        }
+                        if detail.videos.count > Self.collapseThreshold {
+                            expandToggle(isExpanded: $showAllVideos, total: detail.videos.count, noun: "Videos")
+                        }
+                    }
+                }
+                if !detail.recordings.isEmpty {
+                    Section("Recordings") {
+                        ForEach(limited(detail.recordings, showAll: showAllRecordings)) { recording in
+                            Button {
+                                musicRecording = recording
+                            } label: {
+                                HStack {
+                                    VStack(alignment: .leading) {
+                                        Text(recording.name).foregroundStyle(.primary)
+                                        Text([recording.artist, recording.album].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
+                                            .font(.subheadline).foregroundStyle(.secondary)
+                                    }
+                                    Spacer()
+                                    Image(systemName: "play.circle")
+                                }
+                            }
+                        }
+                        if detail.recordings.count > Self.collapseThreshold {
+                            expandToggle(isExpanded: $showAllRecordings, total: detail.recordings.count, noun: "Recordings")
                         }
                     }
                 }
@@ -188,6 +198,8 @@ struct DanceDetailView: View {
             describedVideo = nil
             notesExpanded = false
             showAllPublications = false
+            showAllRecordings = false
+            showAllVideos = false
         }
         .task(id: start.id) {
             // On iPhone the host's selection isn't touched while stepping, since changing it rebuilds the pushed detail.
@@ -200,52 +212,47 @@ struct DanceDetailView: View {
     }
 
     @ViewBuilder
-    private func intensitySection(_ detail: DanceDetail) -> some View {
+    private func intensityRow(_ detail: DanceDetail) -> some View {
         let text = IntensitySummary.text(perTurn: detail.intensityPerTurn, wholeDance: detail.intensity)
         if !text.isEmpty {
-            Section {
-                if IntensityProfile(detail.intensityBars) != nil {
-                    Button {
-                        page = .intensity
-                    } label: {
-                        HStack {
-                            LabeledContent("Intensity", value: text)
-                            Image(systemName: "chevron.right")
-                                .font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
-                        }
-                        .contentShape(Rectangle())
+            if IntensityProfile(detail.intensityBars) != nil {
+                Button {
+                    page = .intensity
+                } label: {
+                    HStack {
+                        LabeledContent("Intensity", value: text)
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
                     }
-                    .buttonStyle(.plain)
-                } else {
-                    LabeledContent("Intensity", value: text)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+            } else {
+                LabeledContent("Intensity", value: text)
             }
         }
     }
 
-    @ViewBuilder
-    private var summarySection: some View {
-        Section {
-            Button {
-                page = .info
-            } label: {
-                HStack(spacing: 16) {
-                    ViewThatFits(in: .horizontal) {
-                        descriptionText(abbreviated: false)
-                        descriptionText(abbreviated: true)
-                    }
-                    Spacer()
-                    if let primaryPublication {
-                        Text(primaryPublication.shortName.isEmpty ? primaryPublication.name : primaryPublication.shortName)
-                            .foregroundStyle(.secondary).lineLimit(1)
-                    }
-                    Image(systemName: "chevron.right")
-                        .font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+    private var summaryRow: some View {
+        Button {
+            page = .info
+        } label: {
+            HStack(spacing: 16) {
+                ViewThatFits(in: .horizontal) {
+                    descriptionText(abbreviated: false)
+                    descriptionText(abbreviated: true)
                 }
-                .contentShape(Rectangle())
+                Spacer()
+                if let primaryPublication {
+                    Text(primaryPublication.shortName.isEmpty ? primaryPublication.name : primaryPublication.shortName)
+                        .foregroundStyle(.secondary).lineLimit(1)
+                }
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
             }
-            .buttonStyle(.plain)
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
     }
 
     /// e.g. "Strathspey 32B 3C L4", or "S32 3C L4" when space is tight.
@@ -280,6 +287,20 @@ struct DanceDetailView: View {
                     }
                 }
             }
+        }
+    }
+
+    /// Lists up to this many show in full; longer ones collapse to `collapsedCount`.
+    private static let collapseThreshold = 5
+    private static let collapsedCount = 3
+
+    private func limited<T>(_ items: [T], showAll: Bool) -> [T] {
+        showAll || items.count <= Self.collapseThreshold ? items : Array(items.prefix(Self.collapsedCount))
+    }
+
+    private func expandToggle(isExpanded: Binding<Bool>, total: Int, noun: String) -> some View {
+        Button(isExpanded.wrappedValue ? "Show Fewer \(noun)" : "Show All \(total) \(noun)") {
+            withAnimation { isExpanded.wrappedValue.toggle() }
         }
     }
 
