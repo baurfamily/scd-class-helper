@@ -13,6 +13,12 @@ nonisolated struct IntensityProfile: Equatable {
     }
 
     var couples: Int { phrases.first?.count ?? 0 }
+    /// Share of the dance's bars in which the given couple is active, as a rounded percentage.
+    func percent(couple: Int, bars: Int) -> Int {
+        let phraseBars = bars > 0 ? max(1, bars / phrases.count) : 8
+        let active = phrases.reduce(0) { $0 + (couple < $1.count ? min($1[couple], phraseBars) : 0) }
+        return Int((Double(active) / Double(phrases.count * phraseBars) * 100).rounded())
+    }
     var maxValue: Int { max(8, phrases.flatMap { $0 }.max() ?? 8) }
 }
 
@@ -36,11 +42,65 @@ struct IntensityView: View {
     let perTurn: Int
     let wholeDance: Int
 
+    @State private var selectedCouple = 0
+    @State private var selectedTotal = 0
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Text(IntensitySummary.text(perTurn: perTurn, wholeDance: wholeDance)).font(.headline)
+        GeometryReader { proxy in
+            let landscape = proxy.size.width > proxy.size.height
+            Group {
+                if landscape {
+                    HStack(alignment: .top, spacing: 24) {
+                        percentages(vertical: true)
+                            .frame(width: 170)
+                        chartArea
+                    }
+                } else {
+                    VStack(alignment: .leading, spacing: 16) {
+                        percentages(vertical: false)
+                        chartArea
+                    }
+                }
+            }
+            .padding()
+        }
+        .navigationTitle("Intensity")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+    }
+
+    private var totals: [(title: String, percent: Int)] {
+        var result: [(title: String, percent: Int)] = []
+        if perTurn >= 0 { result.append(("1st turn", perTurn)) }
+        if wholeDance >= 0 { result.append(("Whole dance", wholeDance)) }
+        return result
+    }
+
+    private func percentages(vertical: Bool) -> some View {
+        let layout = vertical ? AnyLayout(VStackLayout(spacing: 12)) : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
+            PercentageCard(
+                compact: vertical,
+                title: "\(CoupleColor.name(selectedCouple)) couple",
+                percent: profile.percent(couple: selectedCouple, bars: bars),
+                tint: CoupleColor.color(selectedCouple),
+                cycles: profile.couples > 1
+            )
+            .onTapGesture { selectedCouple = (selectedCouple + 1) % profile.couples }
+            if !totals.isEmpty {
+                let total = totals[selectedTotal % totals.count]
+                PercentageCard(compact: vertical, title: total.title, percent: total.percent, cycles: totals.count > 1)
+                    .onTapGesture { selectedTotal = (selectedTotal + 1) % totals.count }
+            }
+        }
+        .frame(height: vertical ? nil : 150)
+    }
+
+    private var chartArea: some View {
+        VStack(alignment: .leading, spacing: 12) {
             IsometricIntensityChart(bars: bars, profile: profile)
-                .frame(maxWidth: .infinity, minHeight: 280, maxHeight: 460)
+                .frame(maxWidth: .infinity, minHeight: 240, maxHeight: .infinity)
             HStack(spacing: 16) {
                 ForEach(0..<profile.couples, id: \.self) { couple in
                     Label(CoupleColor.name(couple), systemImage: "square.fill")
@@ -51,11 +111,68 @@ struct IntensityView: View {
             Text("Height is how many bars each couple is active in a phrase.")
                 .font(.caption).foregroundStyle(.secondary)
         }
-        .padding()
-        .navigationTitle("Intensity")
-        #if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
-        #endif
+    }
+}
+
+/// A titled donut with the percentage in its centre.
+private struct PercentageCard: View {
+    /// Compact cards put the title on the left, rotated, and the donut on the right.
+    let compact: Bool
+    let title: String
+    let percent: Int
+    var tint: Color = .primary
+    var cycles = false
+
+    private var titleLabel: some View {
+        HStack(spacing: 4) {
+            Text(title).lineLimit(compact ? 2 : 1).minimumScaleFactor(0.6).multilineTextAlignment(.center)
+            if cycles { Image(systemName: "arrow.triangle.2.circlepath") }
+        }
+        .font((compact ? Font.footnote : Font.subheadline).weight(.semibold)).foregroundStyle(.secondary)
+    }
+
+    private var donut: some View {
+        GeometryReader { proxy in
+            let side = min(proxy.size.width, proxy.size.height)
+            ZStack {
+                Circle().stroke(tint.opacity(0.15), lineWidth: side * 0.11)
+                Circle()
+                    .trim(from: 0, to: CGFloat(min(max(percent, 0), 100)) / 100)
+                    .stroke(tint, style: StrokeStyle(lineWidth: side * 0.11, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                Text("\(percent)%").font(.system(size: side * 0.26, weight: .bold)).monospacedDigit()
+            }
+            .frame(width: side, height: side)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .frame(maxWidth: compact ? .infinity : 110, maxHeight: compact ? .infinity : 110)
+    }
+
+    var body: some View {
+        Group {
+            if compact {
+                HStack(spacing: 4) {
+                    // Rotated title is laid out to the card's height so it wraps instead of overflowing.
+                    Color.clear.frame(width: 34)
+                        .overlay(GeometryReader { proxy in
+                            titleLabel
+                                .frame(width: proxy.size.height, height: proxy.size.width)
+                                .rotationEffect(.degrees(-90))
+                                .position(x: proxy.size.width / 2, y: proxy.size.height / 2)
+                        })
+                    donut
+                }
+            } else {
+                VStack(spacing: 6) {
+                    titleLabel
+                    donut
+                }
+            }
+        }
+        .padding(compact ? 6 : 10)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentShape(RoundedRectangle(cornerRadius: 12))
+        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12))
     }
 }
 
