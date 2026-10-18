@@ -35,7 +35,7 @@ nonisolated struct PublicationDetail {
 }
 
 nonisolated struct DanceDetail {
-    struct Crib: Identifiable {
+    struct Crib: Identifiable, Hashable {
         let id: Int
         let source: String
         let text: String
@@ -55,6 +55,18 @@ nonisolated struct DanceDetail {
         let album: String?
     }
 
+    struct Video: Identifiable, Hashable {
+        let id: Int
+        let url: URL
+        let title: String
+        let credit: String
+        let isEditorsPick: Bool
+    }
+    struct Link: Identifiable {
+        let id: Int
+        let url: URL
+    }
+
     let summary: DanceSummary
     let devised: String?
     let couples: String
@@ -66,6 +78,8 @@ nonisolated struct DanceDetail {
     let cribs: [Crib]
     let publications: [Publication]
     let recordings: [DanceRecording]
+    let videos: [Video]
+    let links: [Link]
 }
 
 nonisolated enum DanceDatabaseError: LocalizedError {
@@ -352,6 +366,25 @@ actor DanceDatabase {
             binds: [String(id)]
         ) { DanceDetail.DanceRecording(id: $0.int(0), name: $0.string(1), artist: $0.string(2), album: $0.optionalString(3)) }
 
+        let videos: [DanceDetail.Video] = try query(
+            """
+            SELECT id, source, external, comment, credit, editors_pick, number FROM dancevideo
+            WHERE dance_id = ? AND published = 1 AND external != '' AND source IN ('Y', 'V')
+            ORDER BY editors_pick DESC, quality, number
+            """,
+            binds: [String(id)]
+        ) { row in
+            let code = row.string(2)
+            let base = row.string(1) == "V" ? "https://vimeo.com/" : "https://www.youtube.com/watch?v="
+            guard let url = URL(string: base + code) else { return nil }
+            return DanceDetail.Video(id: row.int(0), url: url, title: row.string(4), credit: row.string(3), isEditorsPick: row.int(5) != 0)
+        }.compactMap { $0 }
+
+        let links: [DanceDetail.Link] = try query(
+            "SELECT id, url FROM danceurl WHERE dance_id = ? AND invalid = 0 ORDER BY priority, id",
+            binds: [String(id)]
+        ) { row in URL(string: row.string(1)).map { DanceDetail.Link(id: row.int(0), url: $0) } }.compactMap { $0 }
+
         return DanceDetail(
             summary: summary,
             devised: extra?.0,
@@ -363,7 +396,9 @@ actor DanceDatabase {
             steps: steps,
             cribs: cribs,
             publications: publications,
-            recordings: recordings
+            recordings: recordings,
+            videos: videos,
+            links: links
         )
     }
 

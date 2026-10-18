@@ -85,7 +85,7 @@ struct ClassPlansView: View {
             }
         } detail: {
             if let selectedDance {
-                DanceDetailView(summary: selectedDance).id(selectedDance.id)
+                NavigationStack { DanceDetailView(summary: selectedDance) }.id(selectedDance.id)
             } else {
                 ContentUnavailableView("Select a Dance", systemImage: "figure.dance")
             }

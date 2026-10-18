@@ -16,7 +16,7 @@ struct DanceSearchView: View {
             sidebar
         } detail: {
             if let selection {
-                DanceDetailView(summary: selection).id(selection.id)
+                NavigationStack { DanceDetailView(summary: selection) }.id(selection.id)
             } else {
                 ContentUnavailableView("Select a Dance", systemImage: "figure.dance")
             }

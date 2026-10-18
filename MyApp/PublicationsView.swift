@@ -45,7 +45,7 @@ struct PublicationsView: View {
             if let selectedBook {
                 Group {
                     if let selectedDance {
-                        DanceDetailView(summary: selectedDance).id(selectedDance.id)
+                        NavigationStack { DanceDetailView(summary: selectedDance) }.id(selectedDance.id)
                     } else {
                         BookInfoView(book: selectedBook).id(selectedBook.id)
                     }

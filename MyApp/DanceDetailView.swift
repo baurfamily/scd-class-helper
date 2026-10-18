@@ -1,4 +1,5 @@
 import SwiftUI
+import WebKit
 import SwiftData
 
 struct DanceDetailView: View {
@@ -12,6 +13,7 @@ struct DanceDetailView: View {
     @State private var summaryExpanded = false
     @State private var notesExpanded = false
     @State private var showAllPublications = false
+    @State private var fullScreenCrib: DanceDetail.Crib?
 
     private var shown: DanceSummary { detail?.summary ?? summary }
     private var active: BookCollection? { activeCollections.first }
@@ -24,6 +26,9 @@ struct DanceDetailView: View {
     private var primaryPublication: DanceDetail.Publication? {
         detail?.publications.first(where: inActive) ?? detail?.publications.first
     }
+
+    @State private var playingVideo: DanceDetail.Video?
+    @State private var describedVideo: DanceDetail.Video?
 
     var body: some View {
         List {
@@ -42,7 +47,7 @@ struct DanceDetailView: View {
                     }
                 }
                 ForEach(Array(detail.cribs.enumerated()), id: \.element.id) { index, crib in
-                    CribSection(crib: crib, bars: shown.bars, startsExpanded: index == 0)
+                    CribSection(crib: crib, bars: shown.bars, startsExpanded: index == 0) { fullScreenCrib = crib }
                 }
                 if !detail.recordings.isEmpty {
                     Section("Recordings") {
@@ -63,12 +68,81 @@ struct DanceDetailView: View {
                         }
                     }
                 }
+                if !detail.videos.isEmpty {
+                    Section("Videos") {
+                        ForEach(detail.videos) { video in
+                            HStack {
+                                Button {
+                                    playingVideo = video
+                                } label: {
+                                    HStack {
+                                        Image(systemName: "play.rectangle.fill")
+                                        VStack(alignment: .leading) {
+                                            Text(video.title.isEmpty ? "Video" : video.title).foregroundStyle(.primary).lineLimit(1)
+                                            if !video.credit.isEmpty {
+                                                Text(video.credit).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                                            }
+                                        }
+                                        Spacer(minLength: 0)
+                                    }
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .contextMenu {
+                                    if !video.credit.isEmpty {
+                                        Button("Show Full Description", systemImage: "text.alignleft") { describedVideo = video }
+                                    }
+                                }
+                                Link(destination: video.url) {
+                                    Image(systemName: "arrow.up.right.square")
+                                }
+                                .buttonStyle(.borderless)
+                            }
+                        }
+                    }
+                }
+                if !detail.links.isEmpty {
+                    Section("Links") {
+                        ForEach(detail.links) { link in
+                            Link(destination: link.url) {
+                                HStack {
+                                    Text(link.url.host() ?? link.url.absoluteString).lineLimit(1)
+                                    Spacer()
+                                    Image(systemName: "arrow.up.right.square")
+                                }
+                            }
+                        }
+                    }
+                }
                 publicationsSection(detail)
             } else if errorMessage == nil {
                 ProgressView()
             }
         }
         .navigationTitle(summary.displayName)
+        .sheet(item: $describedVideo) { video in
+            NavigationStack {
+                ScrollView {
+                    Text(video.credit).padding().frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .navigationTitle(video.title.isEmpty ? "Video" : video.title)
+                #if os(iOS)
+                .navigationBarTitleDisplayMode(.inline)
+                #endif
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done") { describedVideo = nil }
+                    }
+                }
+            }
+            .presentationDetents([.medium, .large])
+        }
+        .navigationDestination(item: $playingVideo) { video in
+            VideoPlayerView(video: video)
+        }
+        .navigationDestination(item: $fullScreenCrib) { crib in
+            FullScreenCribView(title: summary.displayName, crib: crib, bars: shown.bars)
+        }
         .sheet(item: $musicRecording) { MusicMatchView(recording: $0) }
         .toolbar {
             ToolbarItem {
@@ -185,6 +259,7 @@ private struct CribSection: View {
     let crib: DanceDetail.Crib
     let bars: Int
     let startsExpanded: Bool
+    let onOpen: () -> Void
 
     @State private var expanded: Bool?
 
@@ -206,6 +281,8 @@ private struct CribSection: View {
                                 }
                             }
                         }
+                        .contentShape(Rectangle())
+                        .onTapGesture(perform: onOpen)
                         .listRowBackground(row.id.isMultiple(of: 2) ? Color.clear : Color.secondary.opacity(0.1))
                     }
                     if !parsed.footnote.isEmpty {
@@ -213,6 +290,8 @@ private struct CribSection: View {
                     }
                 } else {
                     Text(crib.text).font(.callout)
+                        .contentShape(Rectangle())
+                        .onTapGesture(perform: onOpen)
                 }
             }
         } header: {
@@ -222,6 +301,9 @@ private struct CribSection: View {
                 HStack {
                     Text("Crib – \(crib.source)")
                     Spacer()
+                    Button("Full Screen", systemImage: "arrow.up.left.and.arrow.down.right", action: onOpen)
+                        .labelStyle(.iconOnly)
+                        .buttonStyle(.borderless)
                     Image(systemName: "chevron.right")
                         .rotationEffect(.degrees(isExpanded ? 90 : 0))
                 }
@@ -229,5 +311,84 @@ private struct CribSection: View {
             }
             .buttonStyle(.plain)
         }
+    }
+}
+
+/// A crib filling the screen, in the largest text that fits without scrolling.
+private struct FullScreenCribView: View {
+    let title: String
+    let crib: DanceDetail.Crib
+    let bars: Int
+
+    private var parsed: ParsedCrib? { ParsedCrib(text: crib.text, totalBars: bars) }
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            content(size: 56)
+            content(size: 46)
+            content(size: 38)
+            content(size: 32)
+            content(size: 27)
+            content(size: 23)
+            content(size: 20)
+            content(size: 17)
+            content(size: 15)
+            ScrollView { content(size: 14) }
+        }
+        .navigationTitle(title)
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
+        #endif
+    }
+
+    @ViewBuilder
+    private func content(size: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: size * 0.4) {
+            if let parsed {
+                ForEach(parsed.rows) { row in
+                    HStack(alignment: .firstTextBaseline, spacing: size * 0.6) {
+                        Text(row.bars)
+                            .font(.system(size: size, weight: .semibold).monospacedDigit())
+                            .frame(width: size * 3.6, alignment: .leading)
+                        VStack(alignment: .leading, spacing: size * 0.2) {
+                            ForEach(Array(row.lines.enumerated()), id: \.offset) { _, line in
+                                Text(line).font(.system(size: size))
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .padding(.vertical, size * 0.15)
+                    .padding(.horizontal, size * 0.3)
+                    .background(row.id.isMultiple(of: 2) ? Color.clear : Color.secondary.opacity(0.1), in: .rect(cornerRadius: 6))
+                }
+                if !parsed.footnote.isEmpty {
+                    Text(parsed.footnote).font(.system(size: size * 0.6)).foregroundStyle(.secondary)
+                }
+            } else {
+                Text(crib.text).font(.system(size: size))
+            }
+        }
+        .padding()
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+}
+
+private struct VideoPlayerView: View {
+    let video: DanceDetail.Video
+
+    var body: some View {
+        WebView(url: video.url)
+            .navigationTitle(video.title.isEmpty ? "Video" : video.title)
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem {
+                    Link(destination: video.url) {
+                        Label("Open in Browser", systemImage: "arrow.up.right.square")
+                    }
+                }
+            }
     }
 }
