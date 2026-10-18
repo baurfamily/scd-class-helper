@@ -64,7 +64,10 @@ struct IntensityView: View {
             }
             .padding()
         }
-        .navigationTitle("Intensity")
+        // A scroll view gives the first load the same top inset as later ones.
+        .containerRelativeFrame([.horizontal, .vertical])
+        .scrollWrapped()
+        .navigationTitle(title)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
@@ -301,5 +304,11 @@ enum IntensitySummary {
         if perTurn >= 0 { parts.append("\(perTurn)% (1 turn)") }
         if wholeDance >= 0 { parts.append("\(wholeDance)% (whole dance)") }
         return parts.joined(separator: ", ")
+    }
+}
+
+private extension View {
+    func scrollWrapped() -> some View {
+        ScrollView { self }
     }
 }

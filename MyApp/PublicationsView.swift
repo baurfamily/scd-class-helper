@@ -18,6 +18,8 @@ struct PublicationsView: View {
     @State private var uncoveredCount = 0
     @State private var selectedBook: PublicationSummary?
     @State private var selectedDance: DanceSummary?
+    @State private var bookDances: [DanceSummary] = []
+    @State private var detailPage: DanceDetailView.Page?
     @State private var nameEntry: NameEntry?
     @State private var enteredName = ""
     @State private var showingImporter = false
@@ -36,6 +38,7 @@ struct PublicationsView: View {
                     book: selectedBook,
                     isOwned: ownedIDs.contains(selectedBook.id),
                     selectedDance: $selectedDance,
+                    dances: $bookDances,
                     toggleOwned: { requestToggle(selectedBook) }
                 ).id(selectedBook.id)
             } else {
@@ -45,7 +48,9 @@ struct PublicationsView: View {
             if let selectedBook {
                 Group {
                     if let selectedDance {
-                        NavigationStack { DanceDetailView(summary: selectedDance) }.id(selectedDance.id)
+                        NavigationStack {
+                            DanceDetailView(summary: selectedDance, page: $detailPage, siblings: bookDances, onSelect: { self.selectedDance = $0 })
+                        }
                     } else {
                         BookInfoView(book: selectedBook).id(selectedBook.id)
                     }
@@ -63,6 +68,7 @@ struct PublicationsView: View {
             }
         }
         .onChange(of: selectedBook) { selectedDance = nil }
+        .onChange(of: selectedDance) { if selectedDance == nil { detailPage = nil } }
     }
 
     private var sidebar: some View {
@@ -272,9 +278,9 @@ private struct BookDancesView: View {
     let book: PublicationSummary
     let isOwned: Bool
     @Binding var selectedDance: DanceSummary?
+    @Binding var dances: [DanceSummary]
     let toggleOwned: () -> Void
     @Environment(\.horizontalSizeClass) private var sizeClass
-    @State private var dances: [DanceSummary] = []
     @State private var detail: PublicationDetail?
 
     /// On iPhone the detail column isn't shown alongside, so the book info goes above the dances.

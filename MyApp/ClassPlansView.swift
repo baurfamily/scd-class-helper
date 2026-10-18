@@ -40,9 +40,19 @@ struct ClassPlansView: View {
     @Query(sort: \SavedList.savedAt, order: .reverse) private var savedLists: [SavedList]
     @State private var selection: MyListEntry?
     @State private var selectedDance: DanceSummary?
+    @State private var detailPage: DanceDetailView.Page?
     @State private var showingImporter = false
     @State private var exportDocument: ExportDocument?
     @State private var exportName = "Lists"
+
+    /// The dances of the open list, in order, for stepping between them.
+    private var orderedDances: [DanceSummary] {
+        switch selection {
+        case .plan(let plan): plan.sortedItems.compactMap(\.danceSummary)
+        case .saved(let saved): saved.detail?.listItems.compactMap(\.danceSummary) ?? []
+        case nil: []
+        }
+    }
 
     private var entries: [MyListEntry] {
         plans.map(MyListEntry.plan) + savedLists.map(MyListEntry.saved)
@@ -85,12 +95,15 @@ struct ClassPlansView: View {
             }
         } detail: {
             if let selectedDance {
-                NavigationStack { DanceDetailView(summary: selectedDance) }.id(selectedDance.id)
+                NavigationStack {
+                    DanceDetailView(summary: selectedDance, page: $detailPage, siblings: orderedDances, onSelect: { self.selectedDance = $0 })
+                }
             } else {
                 ContentUnavailableView("Select a Dance", systemImage: "figure.dance")
             }
         }
         .onChange(of: selection) { selectedDance = nil }
+        .onChange(of: selectedDance) { if selectedDance == nil { detailPage = nil } }
     }
 
     @ViewBuilder

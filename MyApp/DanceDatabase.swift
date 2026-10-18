@@ -10,6 +10,12 @@ nonisolated struct DanceSummary: Identifiable, Hashable {
     let devisor: String
 
     var displayName: String { name.movingTrailingArticleToFront }
+
+    /// Short dance type letter: R, J, S and so on.
+    var typeCode: String { type == "(unknown)" ? "" : String(type.prefix(1)).uppercased() }
+
+    /// e.g. "Findlays' Jig, The (J)".
+    var titleWithType: String { typeCode.isEmpty ? displayName : "\(displayName) (\(typeCode))" }
 }
 
 nonisolated struct PublicationSummary: Identifiable, Hashable {

@@ -8,6 +8,7 @@ struct DanceSearchView: View {
     @State private var results: [DanceSummary] = []
     @State private var errorMessage: String?
     @State private var selection: DanceSummary?
+    @State private var detailPage: DanceDetailView.Page?
     @Query(filter: #Predicate<BookCollection> { $0.isActive }) private var activeCollections: [BookCollection]
     @AppStorage("onlyMyBooks") private var onlyMyBooks = false
 
@@ -16,7 +17,9 @@ struct DanceSearchView: View {
             sidebar
         } detail: {
             if let selection {
-                NavigationStack { DanceDetailView(summary: selection) }.id(selection.id)
+                NavigationStack {
+                    DanceDetailView(summary: selection, page: $detailPage, siblings: results, onSelect: { self.selection = $0 })
+                }
             } else {
                 ContentUnavailableView("Select a Dance", systemImage: "figure.dance")
             }

@@ -3,17 +3,42 @@ import WebKit
 import SwiftData
 
 struct DanceDetailView: View {
-    let summary: DanceSummary
+    /// The dance this view was opened for; stepping between dances is tracked by `model`.
+    private let start: DanceSummary
+    @State private var model: DanceDetailModel
+    @Environment(\.horizontalSizeClass) private var sizeClass
+
+    private var summary: DanceSummary { model.summary }
+    private var detail: DanceDetail? { model.detail }
+    private var errorMessage: String? { model.errorMessage }
 
     @Query(sort: \ClassPlan.date, order: .reverse) private var plans: [ClassPlan]
     @Query(filter: #Predicate<BookCollection> { $0.isActive }) private var activeCollections: [BookCollection]
-    @State private var detail: DanceDetail?
-    @State private var errorMessage: String?
     @State private var musicRecording: DanceDetail.DanceRecording?
-    @State private var summaryExpanded = false
     @State private var notesExpanded = false
     @State private var showAllPublications = false
-    @State private var fullScreenCrib: DanceDetail.Crib?
+    /// Owned by the host so the open page survives the detail view being rebuilt for another dance.
+    @Binding var page: Page?
+
+    /// Pushed pages; kept by value so the same page stays open while stepping to another dance.
+    enum Page: Hashable {
+        case info
+        case intensity
+        case crib(Int)
+    }
+
+    /// The dances in the list this one was opened from, in order, for stepping between them.
+    private let siblings: [DanceSummary]
+    private let onSelect: ((DanceSummary) -> Void)?
+
+    init(summary: DanceSummary, page: Binding<Page?>, siblings: [DanceSummary] = [], onSelect: ((DanceSummary) -> Void)? = nil) {
+        start = summary
+        _model = State(initialValue: DanceDetailModel(summary: summary))
+        _page = page
+        self.siblings = siblings
+        self.onSelect = onSelect
+    }
+
 
     private var shown: DanceSummary { detail?.summary ?? summary }
     private var active: BookCollection? { activeCollections.first }
@@ -48,7 +73,7 @@ struct DanceDetailView: View {
                     }
                 }
                 ForEach(Array(detail.cribs.enumerated()), id: \.element.id) { index, crib in
-                    CribSection(crib: crib, bars: shown.bars, startsExpanded: index == 0) { fullScreenCrib = crib }
+                    CribSection(crib: crib, bars: shown.bars, startsExpanded: index == 0) { page = .crib(index) }
                 }
                 if !detail.recordings.isEmpty {
                     Section("Recordings") {
@@ -120,7 +145,7 @@ struct DanceDetailView: View {
                 ProgressView()
             }
         }
-        .navigationTitle(summary.displayName)
+        .navigationTitle(summary.titleWithType)
         .sheet(item: $describedVideo) { video in
             NavigationStack {
                 ScrollView {
@@ -140,12 +165,12 @@ struct DanceDetailView: View {
         }
         .navigationDestination(item: $playingVideo) { video in
             VideoPlayerView(video: video)
+                .toolbar { DanceStepperToolbar(model: model) }
         }
-        .navigationDestination(item: $fullScreenCrib) { crib in
-            FullScreenCribView(title: summary.displayName, crib: crib, bars: shown.bars)
-        }
+        .navigationDestination(item: $page) { DancePageView(model: model, page: $0) }
         .sheet(item: $musicRecording) { MusicMatchView(recording: $0) }
         .toolbar {
+            DanceStepperToolbar(model: model)
             ToolbarItem {
                 Menu("Add to Class", systemImage: "plus") {
                     if plans.isEmpty {
@@ -157,12 +182,20 @@ struct DanceDetailView: View {
                 }
             }
         }
-        .task {
-            do {
-                detail = try await DanceDatabase.shared.detail(id: summary.id)
-            } catch {
-                errorMessage = error.localizedDescription
+        .onChange(of: siblings, initial: true) { model.siblings = siblings }
+        .onChange(of: summary.id) {
+            playingVideo = nil
+            describedVideo = nil
+            notesExpanded = false
+            showAllPublications = false
+        }
+        .task(id: start.id) {
+            // On iPhone the host's selection isn't touched while stepping, since changing it rebuilds the pushed detail.
+            model.onStep = { dance in
+                if sizeClass != .compact { onSelect?(dance) }
             }
+            // Runs again when returning from a pushed page, so only load on first appearance.
+            if model.startedID != start.id { model.startedID = start.id; model.show(start) }
         }
     }
 
@@ -171,13 +204,18 @@ struct DanceDetailView: View {
         let text = IntensitySummary.text(perTurn: detail.intensityPerTurn, wholeDance: detail.intensity)
         if !text.isEmpty {
             Section {
-                if let profile = IntensityProfile(detail.intensityBars) {
-                    NavigationLink {
-                        IntensityView(title: summary.displayName, bars: shown.bars, profile: profile,
-                                      perTurn: detail.intensityPerTurn, wholeDance: detail.intensity)
+                if IntensityProfile(detail.intensityBars) != nil {
+                    Button {
+                        page = .intensity
                     } label: {
-                        LabeledContent("Intensity", value: text)
+                        HStack {
+                            LabeledContent("Intensity", value: text)
+                            Image(systemName: "chevron.right")
+                                .font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+                        }
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
                 } else {
                     LabeledContent("Intensity", value: text)
                 }
@@ -189,7 +227,7 @@ struct DanceDetailView: View {
     private var summarySection: some View {
         Section {
             Button {
-                withAnimation { summaryExpanded.toggle() }
+                page = .info
             } label: {
                 HStack(spacing: 16) {
                     ViewThatFits(in: .horizontal) {
@@ -203,24 +241,10 @@ struct DanceDetailView: View {
                     }
                     Image(systemName: "chevron.right")
                         .font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
-                        .rotationEffect(.degrees(summaryExpanded ? 90 : 0))
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            if summaryExpanded {
-                if shown.bars > 0 { LabeledContent("Bars", value: String(shown.bars)) }
-                if let detail {
-                    if !detail.couples.isEmpty { LabeledContent("Couples", value: detail.couples) }
-                    if !detail.progression.isEmpty { LabeledContent("Progression", value: detail.progression) }
-                    if let devised = detail.devised { LabeledContent("Devised", value: devised) }
-                }
-                if !shown.devisor.isEmpty { LabeledContent("Devisor", value: shown.devisor) }
-                if let detail {
-                    if !detail.formations.isEmpty { listedRow("Formations", detail.formations) }
-                    if !detail.steps.isEmpty { listedRow("Steps", detail.steps) }
-                }
-            }
         }
     }
 
@@ -238,13 +262,6 @@ struct DanceDetailView: View {
         if let couples { parts.append(couples) }
         if !shown.shape.isEmpty { parts.append(shown.shape) }
         return Text(parts.joined(separator: " ")).font(.headline).lineLimit(1)
-    }
-
-    private func listedRow(_ title: String, _ values: [String]) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).foregroundStyle(.secondary)
-            ForEach(values, id: \.self) { Text($0) }
-        }
     }
 
     @ViewBuilder
@@ -410,5 +427,153 @@ private struct VideoPlayerView: View {
                     }
                 }
             }
+    }
+}
+
+/// The dance's descriptive fields, shown on their own page.
+private struct DanceInfoView: View {
+    let summary: DanceSummary
+    let detail: DanceDetail?
+
+    var body: some View {
+        List {
+            if summary.bars > 0 { LabeledContent("Bars", value: String(summary.bars)) }
+            if let detail {
+                if !detail.couples.isEmpty { LabeledContent("Couples", value: detail.couples) }
+                if !detail.progression.isEmpty { LabeledContent("Progression", value: detail.progression) }
+                if let devised = detail.devised { LabeledContent("Devised", value: devised) }
+            }
+            if !summary.devisor.isEmpty { LabeledContent("Devisor", value: summary.devisor) }
+            if let detail {
+                if !detail.formations.isEmpty { listedRow("Formations", detail.formations) }
+                if !detail.steps.isEmpty { listedRow("Steps", detail.steps) }
+            } else {
+                ProgressView()
+            }
+        }
+        .navigationTitle(summary.titleWithType)
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+    }
+
+    private func listedRow(_ title: String, _ values: [String]) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).foregroundStyle(.secondary)
+            ForEach(values, id: \.self) { Text($0) }
+        }
+    }
+}
+
+private extension Array {
+    subscript(safe index: Int) -> Element? {
+        indices.contains(index) ? self[index] : nil
+    }
+}
+
+/// Shared with pushed pages, which don't reliably re-run their destination closure when the dance changes.
+@Observable
+final class DanceDetailModel {
+    var summary: DanceSummary
+    var detail: DanceDetail?
+    var errorMessage: String?
+    var siblings: [DanceSummary] = []
+    var onStep: ((DanceSummary) -> Void)?
+    var startedID: Int?
+    private var loadTask: Task<Void, Never>?
+
+    init(summary: DanceSummary) {
+        self.summary = summary
+    }
+
+    /// Switches to a dance and loads its details; independent of any view's lifecycle.
+    func show(_ dance: DanceSummary) {
+        summary = dance
+        detail = nil
+        errorMessage = nil
+        loadTask?.cancel()
+        loadTask = Task {
+            do {
+                let loaded = try await DanceDatabase.shared.detail(id: dance.id)
+                if !Task.isCancelled { detail = loaded }
+            } catch {
+                if !Task.isCancelled { errorMessage = error.localizedDescription }
+            }
+        }
+    }
+
+    var shown: DanceSummary { detail?.summary ?? summary }
+
+    var orderedSiblings: [DanceSummary] {
+        var seen = Set<Int>()
+        return siblings.filter { seen.insert($0.id).inserted }
+    }
+    var index: Int? { orderedSiblings.firstIndex(where: { $0.id == summary.id }) }
+
+    /// Reads the current position when called, since toolbar buttons can hold stale values.
+    func move(by offset: Int) {
+        let ordered = orderedSiblings
+        guard let index, ordered.indices.contains(index + offset) else { return }
+        let dance = ordered[index + offset]
+        show(dance)
+        onStep?(dance)
+    }
+}
+
+private struct DanceStepperToolbar: ToolbarContent {
+    let model: DanceDetailModel
+
+    var body: some ToolbarContent {
+        ToolbarItemGroup {
+            Button("Previous Dance", systemImage: "chevron.up") { model.move(by: -1) }
+                .disabled(model.index == nil || model.index == 0)
+            Button("Next Dance", systemImage: "chevron.down") { model.move(by: 1) }
+                .disabled(model.index == nil || model.index == model.orderedSiblings.count - 1)
+        }
+    }
+}
+
+private struct DancePageView: View {
+    let model: DanceDetailModel
+    let page: DanceDetailView.Page
+
+    var body: some View {
+        let summary = model.summary
+        Group {
+            switch page {
+            case .info:
+                DanceInfoView(summary: model.shown, detail: model.detail)
+            case .intensity:
+                if let detail = model.detail {
+                    if let profile = IntensityProfile(detail.intensityBars) {
+                        IntensityView(title: summary.titleWithType, bars: model.shown.bars, profile: profile,
+                                      perTurn: detail.intensityPerTurn, wholeDance: detail.intensity)
+                    } else {
+                        missing("No Intensity Data", systemImage: "chart.bar")
+                    }
+                } else {
+                    ProgressView().navigationTitle(summary.titleWithType)
+                }
+            case .crib(let index):
+                if let detail = model.detail {
+                    if let crib = detail.cribs[safe: index] {
+                        FullScreenCribView(title: summary.titleWithType, crib: crib, bars: model.shown.bars)
+                    } else {
+                        missing(index == 0 ? "No Crib" : "No Crib \(index + 1)", systemImage: "text.alignleft")
+                    }
+                } else {
+                    ProgressView().navigationTitle(summary.titleWithType)
+                }
+            }
+        }
+        .toolbar { DanceStepperToolbar(model: model) }
+    }
+
+    private func missing(_ title: String, systemImage: String) -> some View {
+        ContentUnavailableView(title, systemImage: systemImage, description: Text("This dance doesn't have any."))
+            .navigationTitle(model.summary.titleWithType)
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
     }
 }
