@@ -1,0 +1,76 @@
+# SCD Class Helper
+
+A SwiftUI app (macOS, iPad, iPhone) for Scottish Country Dance teachers to search dances, plan classes and dance lists, and prepare printable summaries; usable by anyone in the community who would like to lookup dances or track lists, though!
+
+## Features
+
+- Search a local copy of the Strathspey Scottish Country Dance Database (dances, crib, formations, intensity, videos, recordings, publications).
+- Track the books and collections you own, and see which dances are in them.
+- Plan classes and dance lists (dances plus headings, notes, breaks, steps, formations and programme items).
+- Browse public lists from the Strathspey Lists API and save copies.
+- Summaries per list: cribs, diagrams, intensity, and books needed. Each can be shared or printed as a PDF.
+- Match recordings to Apple Music and play them in the app.
+- Dance types are color coded: green jigs, red reels/hornpipes, blue strathspeys, purple medleys, orange waltzes/marches.
+
+## Building
+
+Open `SCD Class Helper.xcodeproj` in Xcode and run the `MyApp` scheme (macOS, iPad or iPhone). Command line:
+
+```sh
+xcodebuild -project "SCD Class Helper.xcodeproj" -scheme MyApp -destination 'platform=macOS' build
+xcodebuild -project "SCD Class Helper.xcodeproj" -scheme MyApp -destination 'generic/platform=iOS Simulator' build
+```
+
+You will need your own signing team, and your own iCloud container and MusicKit capability if you want those features. In debug builds the app does not download from the Strathspey server unless you opt in:
+
+```sh
+defaults write net.baurhome.SCDClassHelper allowServerDownload -bool YES
+```
+
+## Other sites and services
+
+This app is a client of community-run resources. Please be considerate of them; the app caches aggressively to keep requests low.
+
+| Service | What is fetched | When |
+|---|---|---|
+| `media.strathspey.org/scddata/scddata-2.0.sql` | The Strathspey database dump, converted to a local SQLite file. | On first run, and on update checks. Skipped if a recent shared snapshot is available (see iCloud). |
+| `my.strathspey.org/dd/api/lists/v1/list` | Public dance lists ([Lists API docs](https://my.strathspey.org/docs/db/lists-api/)). | When you search or open public lists. |
+| `my.strathspey.org/dd/diagram/kr/{id}` | Dance diagram PNG images. | When you view a diagram. Cached on disk for 30 days. |
+| YouTube / Vimeo | Video links from the database open in an in-app web view. | Only when you open a video. |
+| Apple Music (MusicKit) | Catalog search and playback for recordings. | Only after you grant Music access. |
+
+Diagrams are not in the database dump, so they are loaded on demand from Strathspey and are not redistributed by this project.
+
+## Data stored and iCloud
+
+**On device (never leaves it):**
+
+- The local dance database and downloaded dump (`Library/Caches/SCDClassHelper`).
+- Cached diagram images (cache directory).
+- Settings and preferences.
+
+**Synced via your private iCloud (CloudKit, SwiftData), if you are signed in:**
+
+- Class plans and their items.
+- Saved lists (including a copy of the list data).
+- Owned publications and book collections.
+
+This data is stored in your private CloudKit database; the developer cannot see it. Without iCloud it stays on the device only.
+
+**Public CloudKit database (read-only to the app):** a pre-built copy of the dance database ("shared snapshot") so new installs do not each download from Strathspey. The app only reads it, and sends no personal data. The schema is in `CloudKit/schema.ckdb`, and `Scripts/publish-snapshot.sh` is the maintainer's tool for publishing snapshots.
+
+**Apple Music:** the app uses MusicKit with your permission. It stores no Apple Music account data.
+
+There are no analytics, ads, or accounts, and no data is sent to anyone other than the services listed above.
+
+## Acknowledgements
+
+- **[The Strathspey Server / Scottish Country Dance Database](https://my.strathspey.org/)** and its volunteers, for the dance data, lists API and video/recording information. This project is unofficial and not affiliated with or endorsed by them.
+- **Keith Rose**, creator of the dance diagrams shown in the app.
+- The **Royal Scottish Country Dance Society (RSCDS)**, whose dance and teaching traditions this app supports. Not affiliated.
+- Dance cribs and data remain the property of their respective authors and publishers.
+- Apple's SwiftUI, SwiftData, CloudKit and MusicKit frameworks.
+
+## License
+
+Not yet specified. Add a `LICENSE` file before publishing.
