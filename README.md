@@ -27,6 +27,20 @@ You will need your own signing team, and your own iCloud container and MusicKit 
 defaults write net.baurhome.SCDClassHelper allowServerDownload -bool YES
 ```
 
+## Testing
+
+Unit tests (Swift Testing) and UI tests (XCUITest) run from the `MyApp` scheme. Currently they target iPhone; Mac and iPad have not been covered yet.
+
+```sh
+xcodebuild -project "SCD Class Helper.xcodeproj" -scheme MyApp \
+  -destination 'platform=iOS Simulator,name=iPhone 17' \
+  -parallel-testing-enabled NO test
+```
+
+Use `-only-testing:"SCD Class HelperTests"` or `-only-testing:"SCD Class Helper UI Tests"` to run one target.
+
+The UI tests launch the app with `-UITesting` (debug builds only). In that mode the app uses a small built-in fixture database and a seeded in-memory personal store, with no network access, no iCloud and no writes to your real data. The fixture lives in `MyApp/TestSupport.swift` and is also used by the unit tests.
+
 ## Other sites and services
 
 This app is a client of community-run resources. Please be considerate of them; the app caches aggressively to keep requests low.
