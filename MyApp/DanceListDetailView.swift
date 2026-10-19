@@ -13,6 +13,7 @@ struct DanceListDetailView: View {
     @Query private var savedMatches: [SavedList]
     @Query private var subscriptions: [ListSubscription]
     @State private var subscribeOwner: String?
+    @State private var exportDocument: ExportDocument?
 
     @State private var list: DanceList?
     @State private var rawData: Data?
@@ -42,6 +43,14 @@ struct DanceListDetailView: View {
         }
         .navigationTitle(title.decodingHTMLEntities)
         .toolbar {
+            if let list {
+                ToolbarItem {
+                    Button("Save to File", systemImage: "square.and.arrow.down") {
+                        exportDocument = ExportDocument(file: DataTransfer.makeFile(list: list))
+                    }
+                    .help("Save this list as a file")
+                }
+            }
             if let onDuplicate, let list {
                 ToolbarItem {
                     Button("Duplicate", systemImage: "doc.on.doc") {
@@ -68,6 +77,7 @@ struct DanceListDetailView: View {
         .task { await load() }
         .refreshable { await refresh() }
         .subscribeFlow(owner: $subscribeOwner)
+        .exportDataFile(document: $exportDocument, filename: title.decodingHTMLEntities)
     }
 
     private func isSubscribed(to owner: String) -> Bool {
@@ -79,6 +89,16 @@ struct DanceListDetailView: View {
         return List(selection: selection) {
             if let refreshError {
                 Text(refreshError).foregroundStyle(.red)
+            }
+            if selectedDance == nil {
+                Section {
+                    Label(existingSave == nil
+                          ? "To get list summaries and dance details, bookmark this list, then open it from My Lists."
+                          : "This list is saved. Open it from My Lists to get list summaries and dance details.",
+                          systemImage: "info.circle")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
             }
             Section {
                 ListHeader(

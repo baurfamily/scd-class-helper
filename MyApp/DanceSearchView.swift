@@ -3,8 +3,8 @@ import SwiftData
 
 struct DanceSearchView: View {
     @State private var text = ""
-    @State private var type: String?
-    @State private var types: [String] = []
+    @State private var filter = DanceFilter()
+    @State private var options = DanceFilterOptions()
     @State private var results: [DanceSummary] = []
     @State private var errorMessage: String?
     @State private var selection: DanceSummary?
@@ -51,19 +51,36 @@ struct DanceSearchView: View {
                 Toggle("My Books Only", systemImage: "books.vertical", isOn: $onlyMyBooks)
             }
             ToolbarItem {
-                Picker("Type", selection: $type) {
-                    Text("Any Type").tag(String?.none)
-                    ForEach(types, id: \.self) { Text($0).tag(Optional($0)) }
+                FilterMenu(isActive: filter.isActive) {
+                    FilterSubmenu(title: "Type", selection: $filter.type, valueLabel: { $0 }) {
+                        ForEach(options.types, id: \.self) { Text($0).tag(Optional($0)) }
+                    }
+                    FilterSubmenu(title: "Formation", selection: $filter.formation, valueLabel: { $0 }) {
+                        ForEach(options.formations, id: \.self) { Text($0).tag(Optional($0)) }
+                    }
+                    FilterSubmenu(title: "Set Type", selection: $filter.shape, valueLabel: { $0 }) {
+                        ForEach(options.shapes, id: \.self) { Text($0).tag(Optional($0)) }
+                    }
+                    FilterSubmenu(title: "Intensity", selection: $filter.intensity, valueLabel: { $0.label }) {
+                        ForEach(IntensityLevel.allCases) { Text($0.label).tag(Optional($0)) }
+                    }
+                    FilterSubmenu(title: "Bars", selection: $filter.bars, valueLabel: { String($0) }) {
+                        ForEach(options.bars, id: \.self) { Text(String($0)).tag(Optional($0)) }
+                    }
+                    if filter.isActive {
+                        Divider()
+                        Button("Clear Filters", systemImage: "xmark.circle") { filter = DanceFilter() }
+                    }
                 }
             }
         }
-        .task { types = (try? await DanceDatabase.shared.danceTypes()) ?? [] }
-        .task(id: SearchKey(text: text, type: type, publicationIDs: publicationFilter)) {
+        .task { options = (try? await DanceDatabase.shared.filterOptions()) ?? DanceFilterOptions() }
+        .task(id: SearchKey(text: text, filter: filter, publicationIDs: publicationFilter)) {
             // Debounce typing; the task is cancelled when the key changes.
             try? await Task.sleep(for: .milliseconds(250))
             guard !Task.isCancelled else { return }
             do {
-                results = try await DanceDatabase.shared.search(text: text, type: type, publicationIDs: publicationFilter)
+                results = try await DanceDatabase.shared.search(text: text, filter: filter, publicationIDs: publicationFilter)
                 errorMessage = nil
             } catch {
                 errorMessage = error.localizedDescription
@@ -77,7 +94,7 @@ struct DanceSearchView: View {
 
     private struct SearchKey: Hashable {
         let text: String
-        let type: String?
+        let filter: DanceFilter
         let publicationIDs: [Int]?
     }
 

@@ -83,6 +83,23 @@ struct PersonalDataTests {
         #expect(plan.sortedItems[1].danceSummary?.kind == .reel)
     }
 
+    @Test func sharingPublicListMakesImportableFile() throws {
+        let json = """
+        {"id": 5, "name": "Friday &amp; Class", "owner": "me", "type": "Class", "date": "2025-03-14", "notes": null,
+         "time_base": null, "items": [
+          {"id": 2, "number": 1, "type": "D", "description": null, "notes": null,
+           "dance": {"id": 10, "name": "Alpha Reel", "displayname": "Alpha Reel", "type": "R32", "set": null, "source": null},
+           "scratch": false, "time": 0, "recordings": []}
+        ]}
+        """
+        let list = try JSONDecoder().decode(DanceList.self, from: Data(json.utf8))
+        let shared = DataTransfer.makeFile(list: list)
+        #expect(shared.classes.first?.name == "Friday & Class")
+        let decoded = try ExportCoding.decode(try ExportCoding.encode(shared))
+        #expect(decoded.classes.count == 1)
+        #expect(decoded.classes[0].items.map(\.danceID) == [10])
+    }
+
     @Test func listKindFromAPIType() {
         #expect(ListKind(apiType: "Class") == .class)
         #expect(ListKind(apiType: "Function") == .function)

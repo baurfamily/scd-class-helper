@@ -41,17 +41,19 @@ struct ClassPlansView: View {
     @State private var newDate = Date.now
     @State private var newKind: ListKind = .class
     @State private var filterKind: ListKind?
+    @State private var searchText = ""
     @Query(sort: \SavedList.savedAt, order: .reverse) private var savedLists: [SavedList]
     @Query(filter: #Predicate<SubscribedList> { !$0.isDismissed }) private var subscribedLists: [SubscribedList]
     @State private var selection: MyListEntry?
     @State private var selectedDance: DanceSummary?
     @State private var detailPage: DanceDetailView.Page?
     @State private var showingImporter = false
+    @State private var importAfterNew = false
+    @State private var exportDocument: ExportDocument?
+    @State private var exportName = "List"
     #if os(iOS)
     @State private var showingSettings = false
     #endif
-    @State private var exportDocument: ExportDocument?
-    @State private var exportName = "Lists"
 
     /// The dances of the open list, in order, for stepping between them.
     private var orderedDances: [DanceSummary] {
@@ -86,8 +88,24 @@ struct ClassPlansView: View {
     }
 
     private var visibleEntries: [MyListEntry] {
-        guard let filterKind else { return entries }
-        return entries.filter { $0.kind == filterKind }
+        let query = searchText.trimmingCharacters(in: .whitespaces)
+        return entries.filter { entry in
+            (filterKind == nil || entry.kind == filterKind) && (query.isEmpty || matches(entry, query))
+        }
+    }
+
+    /// Matches the list's name, or the name of any dance in it (subscribed lists only have a name locally).
+    private func matches(_ entry: MyListEntry, _ query: String) -> Bool {
+        switch entry {
+        case .plan(let plan):
+            return plan.name.localizedStandardContains(query)
+                || plan.itemList.contains { $0.kind.hasDance && $0.text.localizedStandardContains(query) }
+        case .saved(let saved):
+            return saved.name.decodingHTMLEntities.localizedStandardContains(query)
+                || (saved.detail?.listItems.contains { $0.dance != nil && $0.title.localizedStandardContains(query) } ?? false)
+        case .subscribed(let list):
+            return list.name.decodingHTMLEntities.localizedStandardContains(query)
+        }
     }
 
     var body: some View {
@@ -137,7 +155,7 @@ struct ClassPlansView: View {
                     .contextMenu {
                         switch entry {
                         case .plan(let plan):
-                            Button("Export List…", systemImage: "square.and.arrow.up") {
+                            Button("Save to File", systemImage: "square.and.arrow.down") {
                                 exportName = plan.name
                                 exportDocument = ExportDocument(file: DataTransfer.makeFile(classes: [plan]))
                             }
@@ -203,16 +221,11 @@ struct ClassPlansView: View {
 
     private var sidebar: some View {
         List(selection: $selection) {
-            if !entries.isEmpty {
-                Picker("Type", selection: $filterKind) {
-                    Text("All Types").tag(ListKind?.none)
-                    ForEach(ListKind.allCases) { Text($0.label).tag(Optional($0)) }
-                }
-            }
             entrySection("Upcoming", entries: upcomingEntries)
             entrySection("Past", entries: pastEntries)
         }
         .navigationTitle("My Lists")
+        .searchable(text: $searchText, prompt: "List or dance name")
         .toolbar {
             #if os(iOS)
             ToolbarItem(placement: .topBarLeading) {
@@ -220,13 +233,10 @@ struct ClassPlansView: View {
             }
             #endif
             ToolbarItem {
-                Menu("More", systemImage: "ellipsis.circle") {
-                    Button("Export All Lists…", systemImage: "square.and.arrow.up") {
-                        exportName = "Lists"
-                        exportDocument = ExportDocument(file: DataTransfer.makeFile(classes: plans))
+                FilterMenu(isActive: filterKind != nil) {
+                    FilterSubmenu(title: "Type", selection: $filterKind, valueLabel: { $0.label }) {
+                        ForEach(ListKind.allCases) { Text($0.label).tag(Optional($0)) }
                     }
-                    .disabled(plans.isEmpty)
-                    Button("Import…", systemImage: "square.and.arrow.down") { showingImporter = true }
                 }
             }
             ToolbarItem {
@@ -240,13 +250,18 @@ struct ClassPlansView: View {
         }
         .overlay {
             if !entries.isEmpty && visibleEntries.isEmpty {
-                ContentUnavailableView("No \(filterKind?.label ?? "") Lists", systemImage: "line.3.horizontal.decrease.circle")
+                if searchText.isEmpty {
+                    ContentUnavailableView("No \(filterKind?.label ?? "") Lists", systemImage: "line.3.horizontal.decrease.circle")
+                } else {
+                    ContentUnavailableView.search(text: searchText)
+                }
             }
             if entries.isEmpty {
                 ContentUnavailableView("No Lists Yet", systemImage: "list.bullet.clipboard", description: Text("Tap + to plan a class, function or other list, or save one from Public Lists."))
             }
         }
         .importDataFile(isPresented: $showingImporter)
+        .exportDataFile(document: $exportDocument, filename: exportName)
         #if os(iOS)
         .sheet(isPresented: $showingSettings) {
             NavigationStack {
@@ -259,8 +274,13 @@ struct ClassPlansView: View {
             }
         }
         #endif
-        .exportDataFile(document: $exportDocument, filename: exportName)
-        .sheet(isPresented: $showingNew) {
+        .sheet(isPresented: $showingNew, onDismiss: {
+            // Present the file picker only once the sheet is gone.
+            if importAfterNew {
+                importAfterNew = false
+                showingImporter = true
+            }
+        }) {
             NavigationStack {
                 Form {
                     TextField("Name", text: $newName)
@@ -268,6 +288,14 @@ struct ClassPlansView: View {
                         ForEach(ListKind.allCases) { Text($0.label).tag($0) }
                     }
                     DatePicker("Date", selection: $newDate, displayedComponents: .date)
+                    Section {
+                        Button("Import from File…", systemImage: "square.and.arrow.down") {
+                            importAfterNew = true
+                            showingNew = false
+                        }
+                    } footer: {
+                        Text("Bring in lists and collections exported from this app.")
+                    }
                 }
                 .navigationTitle("New List")
                 .toolbar {
@@ -295,6 +323,7 @@ struct ClassPlanView: View {
     @Environment(\.modelContext) private var modelContext
     @State private var pickerKind: ClassPlanItem.Kind?
     @State private var editingDetails = false
+    @State private var exportDocument: ExportDocument?
     private var showsForm: Bool { editingDetails }
     @State private var textEntry: ClassPlanItem.Kind?
     @State private var enteredText = ""
@@ -337,6 +366,12 @@ struct ClassPlanView: View {
         .navigationTitle(plan.name)
         .toolbar {
             ToolbarItem {
+                Button("Save to File", systemImage: "square.and.arrow.down") {
+                    exportDocument = ExportDocument(file: DataTransfer.makeFile(classes: [plan]))
+                }
+                .help("Save this list as a file")
+            }
+            ToolbarItem {
                 Button(editingDetails ? "Done" : "Edit") { editingDetails.toggle() }
             }
             ToolbarItem {
@@ -349,6 +384,7 @@ struct ClassPlanView: View {
                 }
             }
         }
+        .exportDataFile(document: $exportDocument, filename: plan.name)
         .sheet(item: $pickerKind) { kind in
             DancePickerView { plan.append(ClassPlanItem(dance: $0, kind: kind)) }
         }
@@ -523,7 +559,7 @@ struct DancePickerView: View {
             .task(id: text) {
                 try? await Task.sleep(for: .milliseconds(250))
                 guard !Task.isCancelled else { return }
-                results = (try? await DanceDatabase.shared.search(text: text, type: nil)) ?? []
+                results = (try? await DanceDatabase.shared.search(text: text)) ?? []
             }
         }
     }

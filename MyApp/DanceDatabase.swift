@@ -267,7 +267,24 @@ actor DanceDatabase {
         try query("SELECT name FROM dancetype WHERE dnctype ORDER BY name") { $0.string(0) }
     }
 
-    func search(text: String, type: String?, publicationIDs: [Int]? = nil, limit: Int? = nil) throws -> [DanceSummary] {
+    func filterOptions() throws -> DanceFilterOptions {
+        let shapes = try query(
+            "SELECT DISTINCT name FROM shape WHERE id IN (SELECT shape_id FROM dance) AND name NOT IN ('Unknown', 'Other ?') ORDER BY name"
+        ) { $0.string(0) }
+        return DanceFilterOptions(
+            types: try danceTypes(),
+            formations: try query(
+                "SELECT DISTINCT name FROM formation WHERE id IN (SELECT formation_id FROM dancesformationsmap) ORDER BY name"
+            ) { $0.string(0) },
+            // "Longwise" (every longwise set) leads the individual set types.
+            shapes: [DanceFilter.anyLongwise] + shapes,
+            bars: try query(
+                "SELECT barsperrepeat FROM dance WHERE barsperrepeat > 0 GROUP BY barsperrepeat HAVING COUNT(*) >= 10 ORDER BY barsperrepeat"
+            ) { $0.int(0) }
+        )
+    }
+
+    func search(text: String, filter: DanceFilter = DanceFilter(), publicationIDs: [Int]? = nil, limit: Int? = nil) throws -> [DanceSummary] {
         var sql = Self.summarySelect + " WHERE 1 = 1"
         var binds: [String] = []
         let trimmed = text.trimmingCharacters(in: .whitespaces)
@@ -276,9 +293,28 @@ actor DanceDatabase {
             let pattern = "%" + trimmed.uppercased() + "%"
             binds += [pattern, pattern]
         }
-        if let type {
+        if let type = filter.type {
             sql += " AND dt.name = ?"
             binds.append(type)
+        }
+        if let formation = filter.formation {
+            sql += " AND d.id IN (SELECT m.dance_id FROM dancesformationsmap m JOIN formation f ON f.id = m.formation_id WHERE f.name = ?)"
+            binds.append(formation)
+        }
+        if let shape = filter.shape {
+            if shape == DanceFilter.anyLongwise {
+                sql += " AND s.name LIKE 'Longwise%'"
+            } else {
+                sql += " AND s.name = ?"
+                binds.append(shape)
+            }
+        }
+        if let intensity = filter.intensity {
+            // Integer bounds, so inlining them is safe.
+            sql += " AND d.intensity BETWEEN \(intensity.range.lowerBound) AND \(intensity.range.upperBound)"
+        }
+        if let bars = filter.bars {
+            sql += " AND d.barsperrepeat = \(bars)"
         }
         if let publicationIDs {
             // IDs are integers, so inlining them is safe.

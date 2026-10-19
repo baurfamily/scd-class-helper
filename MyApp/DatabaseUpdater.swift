@@ -109,10 +109,7 @@ final class DatabaseUpdater {
     /// Prefers the shared copy in CloudKit; anything that goes wrong falls back to the server.
     private func updateFromSharedCopy() async -> SharedResult {
         sharedCopyNote = nil
-        guard SharedSnapshot.isAvailable else {
-            sharedCopyNote = "Not signed in to iCloud on this device."
-            return .unavailable
-        }
+        let accountProblem = await SharedSnapshot.accountProblem()
         let info: SharedSnapshot.Info
         do {
             guard let latest = try await SharedSnapshot.latest() else {
@@ -121,7 +118,8 @@ final class DatabaseUpdater {
             }
             info = latest
         } catch {
-            sharedCopyNote = "Couldn't reach the shared copy: \(error.localizedDescription)"
+            let reason = accountProblem.map { " \($0)" } ?? ""
+            sharedCopyNote = "Couldn't reach the shared copy: \(error.localizedDescription)\(reason)"
             return .unavailable
         }
         guard !SharedSnapshot.isStale(info.version) else {

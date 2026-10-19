@@ -27,26 +27,26 @@ struct DanceDatabaseTests {
 
     @Test func searchByNameIsCaseInsensitive() async throws {
         let db = try await makeDatabase()
-        let results = try await db.search(text: "alpha", type: nil)
+        let results = try await db.search(text: "alpha")
         #expect(results.map(\.id) == [1])
         #expect(results.first?.kind == .reel)
     }
 
     @Test func searchFindsAliases() async throws {
         let db = try await makeDatabase()
-        #expect(try await db.search(text: "alfa", type: nil).map(\.id) == [1])
+        #expect(try await db.search(text: "alfa").map(\.id) == [1])
     }
 
     @Test func searchFiltersByTypeAndBook() async throws {
         let db = try await makeDatabase()
-        #expect(try await db.search(text: "", type: "Jig").map(\.id) == [3])
-        #expect(try await db.search(text: "", type: nil, publicationIDs: [2]).map(\.id) == [2, 4, 3])
-        #expect(try await db.search(text: "", type: nil, limit: 2).count == 2)
+        #expect(try await db.search(text: "", filter: DanceFilter(type: "Jig")).map(\.id) == [3])
+        #expect(try await db.search(text: "", publicationIDs: [2]).map(\.id) == [2, 4, 3])
+        #expect(try await db.search(text: "", limit: 2).count == 2)
     }
 
     @Test func searchSortsByName() async throws {
         let db = try await makeDatabase()
-        #expect(try await db.search(text: "", type: nil).map(\.id) == [1, 2, 4, 3].sorted { name($0) < name($1) })
+        #expect(try await db.search(text: "").map(\.id) == [1, 2, 4, 3].sorted { name($0) < name($1) })
     }
 
     private func name(_ id: Int) -> String { ["", "ALPHA", "BETA", "GAMMA", "DELTA"][id] }
@@ -54,6 +54,46 @@ struct DanceDatabaseTests {
     @Test func typesListsDanceTypes() async throws {
         let db = try await makeDatabase()
         #expect(try await db.danceTypes() == ["Jig", "Reel", "Strathspey", "Waltz"])
+    }
+
+    @Test func searchFiltersByFormation() async throws {
+        let db = try await makeDatabase()
+        #expect(try await db.search(text: "", filter: DanceFilter(formation: "Reel of three")).map(\.id) == [1])
+        #expect(try await db.search(text: "", filter: DanceFilter(formation: "Nothing")).isEmpty)
+    }
+
+    @Test func searchFiltersBySetType() async throws {
+        let db = try await makeDatabase()
+        #expect(try await db.search(text: "", filter: DanceFilter(shape: DanceFilter.anyLongwise)).map(\.id) == [1, 2, 3])
+        #expect(try await db.search(text: "", filter: DanceFilter(shape: "Square set")).map(\.id) == [4])
+    }
+
+    @Test func searchFiltersByIntensityBand() async throws {
+        let db = try await makeDatabase()
+        #expect(try await db.search(text: "", filter: DanceFilter(intensity: .low)).map(\.id) == [2, 4])
+        #expect(try await db.search(text: "", filter: DanceFilter(intensity: .medium)).isEmpty)
+        #expect(try await db.search(text: "", filter: DanceFilter(intensity: .high)).map(\.id) == [1])
+        #expect(try await db.search(text: "", filter: DanceFilter(intensity: .veryHigh)).isEmpty)
+    }
+
+    @Test func searchCombinesFiltersAndBars() async throws {
+        let db = try await makeDatabase()
+        #expect(try await db.search(text: "", filter: DanceFilter(bars: 24)).map(\.id) == [4])
+        #expect(try await db.search(text: "", filter: DanceFilter(type: "Reel", intensity: .low)).isEmpty)
+        #expect(try await db.search(text: "", filter: DanceFilter(type: "Reel", shape: DanceFilter.anyLongwise)).map(\.id) == [1])
+    }
+
+    @Test func filterOptionsListWhatTheDatabaseHas() async throws {
+        let db = try await makeDatabase()
+        let options = try await db.filterOptions()
+        #expect(options.types == ["Jig", "Reel", "Strathspey", "Waltz"])
+        #expect(options.formations == ["Reel of three", "Set and link"])
+        #expect(options.shapes == [DanceFilter.anyLongwise, "Longwise 3 couples", "Square set"])
+    }
+
+    @Test func intensityBandsCoverTheWholeScale() {
+        let covered = IntensityLevel.allCases.flatMap { Array($0.range) }
+        #expect(covered == Array(0...100))
     }
 
     @Test func publicationsAndTheirDances() async throws {
@@ -127,7 +167,7 @@ struct DanceDatabaseTests {
 
     @Test func booksNeededUsesAllowedBooks() async throws {
         let db = try await makeDatabase()
-        let all = try await db.search(text: "", type: nil)
+        let all = try await db.search(text: "")
         let any = try await db.booksNeeded(for: all, allowedBooks: nil)
         #expect(any.books.count == 2)
         #expect(any.missing.isEmpty)

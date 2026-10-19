@@ -101,6 +101,11 @@ enum DataTransfer {
         return file
     }
 
+    /// A public list, in the same format as one of the user's own.
+    static func makeFile(list: DanceList) -> ExportFile {
+        makeFile(classes: [ClassPlan(copying: list)])
+    }
+
     /// Adds everything in the file as new collections and classes; nothing existing is overwritten.
     static func importFile(_ file: ExportFile, into context: ModelContext) async -> String {
         var collectionNames = ((try? context.fetch(FetchDescriptor<BookCollection>())) ?? []).map(\.name)

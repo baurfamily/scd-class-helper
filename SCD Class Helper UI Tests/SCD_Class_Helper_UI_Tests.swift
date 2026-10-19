@@ -8,7 +8,7 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
         app = XCUIApplication()
-        app.launchArguments = ["-UITesting"]
+        app.launchArguments = ["-UITesting", "-onlyMyBooks", "NO"]
         app.launch()
     }
 
@@ -77,6 +77,39 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
         expectNavBar("My Lists")
     }
 
+    @MainActor
+    func testMyListsToolbarHasFilterAndImportLivesInNewList() {
+        tab("My Lists").tap()
+        expectNavBar("My Lists")
+        XCTAssertFalse(app.buttons["More"].exists, "The export/import menu should be gone")
+        XCTAssertTrue(app.buttons["Filter"].exists, "Missing filter button")
+        app.buttons["New List"].tap()
+        XCTAssertTrue(app.buttons["Import from File…"].waitForExistence(timeout: 10), "Missing import in the New List sheet\n\(app.debugDescription)")
+    }
+
+    @MainActor
+    func testMyListsSearchMatchesListAndDanceNames() {
+        tab("My Lists").tap()
+        expectNavBar("My Lists")
+        let testClass = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Test Class")).firstMatch
+        XCTAssertTrue(testClass.waitForExistence(timeout: 20))
+        app.swipeDown()
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "Pulling down should reveal the search field\n\(app.debugDescription)")
+        field.tap()
+        field.typeText("Alpha")
+        XCTAssertTrue(testClass.waitForExistence(timeout: 10), "A dance in the list should match")
+        app.buttons["Clear text"].tap()
+        field.typeText("Zzzz")
+        XCTAssertTrue(testClass.waitForNonExistence(timeout: 10), "Nothing should match")
+    }
+
+    @MainActor
+    func testListPageOffersSaveToFile() {
+        openTestClass()
+        XCTAssertTrue(app.buttons["Save to File"].waitForExistence(timeout: 10), "Missing Save to File button\n\(app.debugDescription)")
+    }
+
     // MARK: Dances
 
     @MainActor
@@ -86,6 +119,25 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
         for name in ["Alpha Reel", "Beta Strathspey", "Gamma Jig", "Delta Waltz"] {
             XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", name)).firstMatch.waitForExistence(timeout: 20), "Missing \(name)")
         }
+    }
+
+    @MainActor
+    func testDanceFilterMenuNarrowsResults() {
+        tab("Dances").tap()
+        expectNavBar("Dances")
+        let alpha = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Alpha Reel")).firstMatch
+        let beta = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Beta Strathspey")).firstMatch
+        XCTAssertTrue(beta.waitForExistence(timeout: 20))
+
+        app.buttons["Filter"].tap()
+        app.buttons["Intensity"].tap()
+        app.buttons["High (60–75)"].tap()
+        XCTAssertTrue(alpha.waitForExistence(timeout: 10), "Alpha is High intensity\n\(app.debugDescription)")
+        XCTAssertTrue(beta.waitForNonExistence(timeout: 10), "Beta is Low intensity")
+
+        app.buttons["Filter"].tap()
+        app.buttons["Clear Filters"].tap()
+        XCTAssertTrue(beta.waitForExistence(timeout: 10), "Clearing the filter should bring Beta back")
     }
 
     @MainActor

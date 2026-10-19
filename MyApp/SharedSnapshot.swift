@@ -12,9 +12,22 @@ enum SharedSnapshot {
 
     static let recordType = "DatabaseSnapshot"
 
-    /// CloudKit raises an uncatchable exception if the app has no iCloud entitlement, so only
-    /// touch it when iCloud is signed in (which implies the capability is present).
-    static var isAvailable: Bool { FileManager.default.ubiquityIdentityToken != nil }
+    /// A human-readable description of the iCloud account state, or nil when it's available.
+    /// Reading the public database doesn't require an account, so this is diagnostic only.
+    static func accountProblem() async -> String? {
+        do {
+            switch try await CKContainer.default().accountStatus() {
+            case .available: return nil
+            case .noAccount: return "No iCloud account is signed in for this app."
+            case .restricted: return "iCloud is restricted on this device."
+            case .temporarilyUnavailable: return "iCloud is temporarily unavailable."
+            case .couldNotDetermine: return "iCloud account status couldn't be determined."
+            @unknown default: return "iCloud account status is unknown."
+            }
+        } catch {
+            return "iCloud account check failed: \(error.localizedDescription)"
+        }
+    }
 
     /// Copies older than this are ignored in favour of the official server.
     static let maxAgeDays = 7

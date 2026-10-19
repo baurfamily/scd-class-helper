@@ -13,9 +13,6 @@ struct PublicationsView: View {
     @AppStorage("booksBrowsingAll") private var browsingAll = false
     @State private var text = ""
     @State private var publications: [PublicationSummary] = []
-    @Query(sort: \ClassPlan.date, order: .reverse) private var plans: [ClassPlan]
-    @State private var listFilter: ClassPlan?
-    @State private var uncoveredCount = 0
     @State private var selectedBook: PublicationSummary?
     @State private var selectedDance: DanceSummary?
     @State private var bookDances: [DanceSummary] = []
@@ -105,10 +102,11 @@ struct PublicationsView: View {
                 bookToRemove = nil
             }
         }
-        .navigationTitle(listFilter.map { "Books for \($0.name)" } ?? (browsingAll ? "All Books" : (active?.name ?? "Books")))
+        .navigationTitle(browsingAll ? "All Books" : (active?.name ?? "Books"))
         .navigationSubtitle(subtitle)
         .searchable(text: $text, prompt: "Book title")
         .toolbar {
+            ToolbarItem { collectionFilterMenu }
             ToolbarItem { collectionsMenu }
         }
         .alert(nameEntry == .new ? "New Collection" : "Rename Collection", isPresented: Binding(
@@ -121,27 +119,17 @@ struct PublicationsView: View {
         }
         .importDataFile(isPresented: $showingImporter)
         .exportDataFile(document: $exportDocument, filename: active?.name ?? "Collection")
-        .task(id: SearchKey(text: text, browsingAll: browsingAll, ownedIDs: ownedIDs, listDanceIDs: listFilter?.sortedItems.compactMap(\.danceID))) {
+        .task(id: SearchKey(text: text, browsingAll: browsingAll, ownedIDs: ownedIDs)) {
             try? await Task.sleep(for: .milliseconds(250))
             guard !Task.isCancelled else { return }
-            if let listFilter {
-                let needed = try? await DanceDatabase.shared.booksNeeded(
-                    for: listFilter.sortedItems.compactMap(\.danceSummary),
-                    allowedBooks: browsingAll ? nil : ownedIDs
-                )
-                uncoveredCount = needed?.missing.count ?? 0
-                let ids = needed?.books.map(\.id) ?? []
-                publications = ids.isEmpty ? [] : ((try? await DanceDatabase.shared.searchPublications(text: text, ids: ids)) ?? [])
-                return
-            }
-            uncoveredCount = 0
             let ids: [Int]? = browsingAll ? nil : Array(ownedIDs)
             publications = (try? await DanceDatabase.shared.searchPublications(text: text, ids: ids)) ?? []
         }
     }
 
-    private var collectionsMenu: some View {
-        Menu("Collections", systemImage: "ellipsis.circle") {
+    /// Chooses which collection the list shows, or every book.
+    private var collectionFilterMenu: some View {
+        FilterMenu(isActive: !browsingAll) {
             Picker("Collection", selection: Binding(
                 get: { browsingAll ? nil : active?.persistentModelID },
                 set: { id in
@@ -156,20 +144,11 @@ struct PublicationsView: View {
                 Text("All Books").tag(PersistentIdentifier?.none)
                 ForEach(collections) { Text($0.name).tag(Optional($0.persistentModelID)) }
             }
-            Menu("Books for List", systemImage: "list.bullet.clipboard") {
-                ForEach(plans) { plan in
-                    Toggle(plan.name, isOn: Binding(
-                        get: { listFilter === plan },
-                        set: { listFilter = $0 ? plan : nil }
-                    ))
-                }
-                if listFilter != nil {
-                    Divider()
-                    Button("Show All Books in Collection") { listFilter = nil }
-                }
-            }
-            .disabled(plans.isEmpty)
-            Divider()
+        }
+    }
+
+    private var collectionsMenu: some View {
+        Menu("Collections", systemImage: "ellipsis.circle") {
             Button("New Collection…", systemImage: "plus") { enteredName = ""; nameEntry = .new }
             Button("Rename…", systemImage: "pencil") { enteredName = active?.name ?? ""; nameEntry = .rename }
                 .disabled(browsingAll)
@@ -222,15 +201,11 @@ struct PublicationsView: View {
         let text: String
         let browsingAll: Bool
         let ownedIDs: Set<Int>
-        let listDanceIDs: [Int]?
     }
 
     private var subtitle: String {
         var parts = ["\(publications.count.formatted()) books"]
-        if listFilter != nil {
-            parts.append(browsingAll ? "from all books" : "from \(active?.name ?? "collection")")
-            if uncoveredCount > 0 { parts.append("\(uncoveredCount) dance\(uncoveredCount == 1 ? "" : "s") not covered") }
-        } else if browsingAll, let active {
+        if browsingAll, let active {
             parts.append("adding to \(active.name)")
         }
         return parts.joined(separator: " · ")
