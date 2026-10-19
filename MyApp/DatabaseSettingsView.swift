@@ -10,6 +10,8 @@ struct DatabaseSettingsView: View {
                     LabeledContent("Data from", value: formatted(version))
                 }
                 LabeledContent("Dances", value: updater.danceCount.formatted())
+                LabeledContent("Publications", value: updater.publicationCount.formatted())
+                LabeledContent("RSCDS Publications", value: updater.rscdsPublicationCount.formatted())
                 if let source = updater.source {
                     LabeledContent("Downloaded from", value: source)
                 }

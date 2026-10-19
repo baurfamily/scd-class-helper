@@ -144,6 +144,15 @@ nonisolated enum TestFixture {
         plan.append(ClassPlanItem(dance: DanceSummary(id: 3, name: "Gamma Jig", type: "J32", bars: 32, shape: "3L", devisor: "Test Devisor")))
         plan.append(ClassPlanItem(kind: .step, text: "Pas de Basque"))
         context.insert(plan)
+
+        let subscription = ListSubscription(owner: "fixtureteacher", ownerName: "Fixture Teacher")
+        context.insert(subscription)
+        func summary(_ id: Int, _ name: String, _ date: String) -> DanceListSummary {
+            DanceListSummary(id: id, name: name, owner: "fixtureteacher", ownerFullname: "Fixture Teacher", type: "Class", date: date, itemCount: 8)
+        }
+        context.insert(SubscribedList(summary: summary(9001, "Subscribed Spring Class", "2026-04-01"), isDismissed: false))
+        context.insert(SubscribedList(summary: summary(9002, "Subscribed Autumn Class", "2026-10-01"), isDismissed: false))
+        context.insert(SubscribedList(summary: summary(9003, "Subscribed Hidden Class", "2026-06-01"), isDismissed: true))
         try? context.save()
     }
 }

@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct ListSearchView: View {
+    @Binding var mode: PublicListsMode
     @State private var name = ""
     @State private var owner = ""
     @State private var type: DanceListType = .any
@@ -10,6 +11,7 @@ struct ListSearchView: View {
     @State private var searchTask: Task<Void, Never>?
     @State private var hasSearched = false
     @State private var selection: DanceListSummary?
+    @State private var subscribeOwner: String?
 
     var body: some View {
         NavigationSplitView {
@@ -21,10 +23,12 @@ struct ListSearchView: View {
                 ContentUnavailableView("Select a List", systemImage: "list.bullet")
             }
         }
+        .subscribeFlow(owner: $subscribeOwner)
     }
 
     private var sidebar: some View {
         List(selection: $selection) {
+            PublicListsModePicker(mode: $mode)
             Section("Search") {
                 TextField("List name", text: $name)
                     .onSubmit { runSearch() }
@@ -50,6 +54,11 @@ struct ListSearchView: View {
                     ForEach(results) { summary in
                         NavigationLink(value: summary) {
                             ListRow(summary: summary)
+                        }
+                        .contextMenu {
+                            Button("Subscribe to \(summary.ownerFullname ?? summary.owner)", systemImage: "person.badge.plus") {
+                                subscribeOwner = summary.owner
+                            }
                         }
                     }
                 }

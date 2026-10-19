@@ -11,6 +11,8 @@ struct DanceListDetailView: View {
 
     @Environment(\.modelContext) private var modelContext
     @Query private var savedMatches: [SavedList]
+    @Query private var subscriptions: [ListSubscription]
+    @State private var subscribeOwner: String?
 
     @State private var list: DanceList?
     @State private var rawData: Data?
@@ -50,6 +52,12 @@ struct DanceListDetailView: View {
                     .help("Make an editable copy in My Lists")
                 }
             }
+            if let list, !list.owner.isEmpty, !isSubscribed(to: list.owner) {
+                ToolbarItem {
+                    Button("Subscribe", systemImage: "person.badge.plus") { subscribeOwner = list.owner }
+                        .help("Follow \(list.owner)'s future lists")
+                }
+            }
             ToolbarItem {
                 Button(existingSave == nil ? "Save" : "Saved", systemImage: existingSave == nil ? "bookmark" : "bookmark.fill") {
                     toggleSaved()
@@ -59,6 +67,11 @@ struct DanceListDetailView: View {
         }
         .task { await load() }
         .refreshable { await refresh() }
+        .subscribeFlow(owner: $subscribeOwner)
+    }
+
+    private func isSubscribed(to owner: String) -> Bool {
+        subscriptions.contains { $0.owner.caseInsensitiveCompare(owner) == .orderedSame }
     }
 
     private func content(for list: DanceList) -> some View {

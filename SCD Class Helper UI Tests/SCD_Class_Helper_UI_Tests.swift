@@ -60,9 +60,21 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
 
     @MainActor
     func testLaunchShowsAllTabs() {
-        for name in ["My Lists", "Books", "Dances", "Public Lists", "Settings"] {
+        for name in ["My Lists", "Books", "Dances", "Public Lists"] {
             XCTAssertTrue(tab(name).waitForExistence(timeout: 30), "Missing tab \(name)\n\(app.debugDescription)")
         }
+        XCTAssertFalse(app.tabBars.buttons["More"].exists, "iPhone tabs should fit without a More tab")
+    }
+
+    @MainActor
+    func testSettingsOpensFromMyListsAndShowsStats() {
+        tab("My Lists").tap()
+        expectNavBar("My Lists")
+        app.buttons["Settings"].tap()
+        expectNavBar("Settings")
+        XCTAssertTrue(app.staticTexts["Publications"].waitForExistence(timeout: 10), "Missing publication stats\n\(app.debugDescription)")
+        app.buttons["Done"].tap()
+        expectNavBar("My Lists")
     }
 
     // MARK: Dances
@@ -154,5 +166,43 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
         let gone = NSPredicate(format: "exists == false")
         expectation(for: gone, evaluatedWith: spinner)
         waitForExpectations(timeout: 20)
+    }
+
+    // MARK: Subscriptions
+
+    @MainActor
+    private func listRow(_ name: String) -> XCUIElement {
+        app.buttons.containing(NSPredicate(format: "label CONTAINS %@", name)).firstMatch
+    }
+
+    @MainActor
+    func testSubscriptionsTabListsOwnersAndTheirLists() {
+        tab("Public Lists").tap()
+        expectNavBar("Public Lists")
+        app.buttons["Following"].firstMatch.tap()
+        expectNavBar("Subscriptions")
+        let owner = listRow("Fixture Teacher")
+        XCTAssertTrue(owner.waitForExistence(timeout: 20), "Missing owner\n\(app.debugDescription)")
+        XCTAssertFalse(listRow("Subscribed Autumn Class").exists, "Owners page shouldn't list the lists")
+        owner.tap()
+        expectNavBar("Fixture Teacher")
+        XCTAssertTrue(listRow("Subscribed Autumn Class").waitForExistence(timeout: 10))
+        XCTAssertTrue(listRow("Subscribed Spring Class").exists)
+        XCTAssertFalse(listRow("Subscribed Hidden Class").exists, "Dismissed list should not show")
+    }
+
+    @MainActor
+    func testSubscribedListsShowInMyListsAndCanBeRemoved() {
+        tab("My Lists").tap()
+        expectNavBar("My Lists")
+        XCTAssertTrue(listRow("Subscribed Autumn Class").waitForExistence(timeout: 20), "Missing list\n\(app.debugDescription)")
+        XCTAssertTrue(listRow("Subscribed Spring Class").exists)
+        XCTAssertFalse(listRow("Subscribed Hidden Class").exists)
+
+        listRow("Subscribed Spring Class").swipeLeft()
+        app.buttons["Delete"].tap()
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: listRow("Subscribed Spring Class"))
+        waitForExpectations(timeout: 10)
+        XCTAssertTrue(listRow("Subscribed Autumn Class").exists)
     }
 }

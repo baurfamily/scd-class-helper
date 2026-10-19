@@ -2,11 +2,21 @@ import SwiftUI
 import SwiftData
 
 @main struct SCDClassHelperApp: App {
+    @State private var updater = DatabaseUpdater()
+
     var body: some Scene {
         WindowGroup {
             ContentView()
+                .environment(updater)
         }
         .modelContainer(PersonalData.container)
+        #if os(macOS)
+        Settings {
+            NavigationStack { DatabaseSettingsView() }
+                .environment(updater)
+                .frame(width: 480, height: 440)
+        }
+        #endif
     }
 }
 
@@ -15,7 +25,7 @@ import SwiftData
 /// database is public and is downloaded separately on each device, so it isn't synced.
 enum PersonalData {
     static let container: ModelContainer = {
-        let schema = Schema([SavedList.self, ClassPlan.self, ClassPlanItem.self, OwnedPublication.self, BookCollection.self, CollectionBook.self])
+        let schema = Schema([SavedList.self, ClassPlan.self, ClassPlanItem.self, OwnedPublication.self, BookCollection.self, CollectionBook.self, ListSubscription.self, SubscribedList.self])
         #if DEBUG
         if TestMode.isUITesting {
             do {

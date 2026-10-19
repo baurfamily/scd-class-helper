@@ -8,6 +8,7 @@ A SwiftUI app (macOS, iPad, iPhone) for Scottish Country Dance teachers to searc
 - Track the books and collections you own, and see which dances are in them.
 - Plan classes and dance lists (dances plus headings, notes, breaks, steps, formations and programme items).
 - Browse public lists from the Strathspey Lists API and save copies.
+- Subscribe to a list owner's username to see lists they publish later (existing lists are only added if you choose). Subscribed lists appear in their own tab: a filled bookmark means you saved it, an outline means it arrived through the subscription, and you can remove any that you don't want. Subscriptions check Strathspey when the tab opens (at most every 15 minutes) or on pull to refresh.
 - Summaries per list: cribs, diagrams, intensity, and books needed. Each can be shared or printed as a PDF.
 - Match recordings to Apple Music and play them in the app.
 - Dance types are color coded: green jigs, red reels/hornpipes, blue strathspeys, purple medleys, orange waltzes/marches.
@@ -67,6 +68,7 @@ Diagrams are not in the database dump, so they are loaded on demand from Straths
 
 - Class plans and their items.
 - Saved lists (including a copy of the list data).
+- Subscriptions (the usernames you follow) and the summaries of lists they published, including ones you removed so they don't return.
 - Owned publications and book collections.
 
 This data is stored in your private CloudKit database; the developer cannot see it. Without iCloud it stays on the device only.

@@ -19,6 +19,8 @@ final class DatabaseUpdater {
     private(set) var state: State = .checking
     private(set) var dumpVersion: String?
     private(set) var danceCount = 0
+    private(set) var publicationCount = 0
+    private(set) var rscdsPublicationCount = 0
     /// Where the current copy came from, for display in Settings.
     /// Where the installed copy came from; remembered across launches.
     private(set) var source: String? = UserDefaults.standard.string(forKey: "databaseSource") {
@@ -172,5 +174,8 @@ final class DatabaseUpdater {
     private func refreshInfo() async {
         dumpVersion = try? await DanceDatabase.shared.dumpVersion()
         danceCount = (try? await DanceDatabase.shared.danceCount()) ?? 0
+        let publications = try? await DanceDatabase.shared.publicationCounts()
+        publicationCount = publications?.total ?? 0
+        rscdsPublicationCount = publications?.rscds ?? 0
     }
 }

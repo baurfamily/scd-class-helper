@@ -258,6 +258,11 @@ actor DanceDatabase {
         try query("SELECT COUNT(*) FROM dance") { $0.int(0) }.first ?? 0
     }
 
+    /// Publications that contain dances (the ones listed under Books), and how many are RSCDS.
+    func publicationCounts() throws -> (total: Int, rscds: Int) {
+        try query("SELECT COUNT(*), COALESCE(SUM(rscds != 0), 0) FROM publication WHERE hasdances") { ($0.int(0), $0.int(1)) }.first ?? (0, 0)
+    }
+
     func danceTypes() throws -> [String] {
         try query("SELECT name FROM dancetype WHERE dnctype ORDER BY name") { $0.string(0) }
     }

@@ -2,7 +2,7 @@ import SwiftUI
 import SwiftData
 
 struct ContentView: View {
-    @State private var updater = DatabaseUpdater()
+    @Environment(DatabaseUpdater.self) private var updater
     @Environment(\.modelContext) private var modelContext
 
     var body: some View {
@@ -19,18 +19,15 @@ struct ContentView: View {
                         DanceSearchView()
                     }
                     Tab("Public Lists", systemImage: "magnifyingglass") {
-                        ListSearchView()
-                    }
-                    Tab("Settings", systemImage: "gearshape") {
-                        NavigationStack { DatabaseSettingsView() }
+                        PublicListsView()
                     }
                 }
                 .tabViewStyle(.sidebarAdaptable)
+                .background { SubscriptionAutoRefresh() }
             } else {
                 DatabaseGateView()
             }
         }
-        .environment(updater)
         .safeAreaInset(edge: .bottom, spacing: 0) { NowPlayingBar() }
         .task {
             CollectionStore.prepare(modelContext)
@@ -41,5 +38,6 @@ struct ContentView: View {
 
 #Preview {
     ContentView()
-        .modelContainer(for: [SavedList.self, ClassPlan.self, ClassPlanItem.self, OwnedPublication.self, BookCollection.self, CollectionBook.self], inMemory: true)
+        .environment(DatabaseUpdater())
+        .modelContainer(for: [SavedList.self, ClassPlan.self, ClassPlanItem.self, OwnedPublication.self, BookCollection.self, CollectionBook.self, ListSubscription.self, SubscribedList.self], inMemory: true)
 }

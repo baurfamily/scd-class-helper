@@ -5,11 +5,13 @@ import SwiftData
 enum MyListEntry: Hashable, Identifiable {
     case plan(ClassPlan)
     case saved(SavedList)
+    case subscribed(SubscribedList)
 
     var id: PersistentIdentifier {
         switch self {
         case .plan(let plan): plan.persistentModelID
         case .saved(let saved): saved.persistentModelID
+        case .subscribed(let list): list.persistentModelID
         }
     }
 
@@ -17,6 +19,7 @@ enum MyListEntry: Hashable, Identifiable {
         switch self {
         case .plan(let plan): plan.kind
         case .saved(let saved): ListKind(apiType: saved.type)
+        case .subscribed(let list): list.kind
         }
     }
 
@@ -25,6 +28,7 @@ enum MyListEntry: Hashable, Identifiable {
         case .plan(let plan): plan.date
         case .saved(let saved):
             saved.date.flatMap { try? Date($0, strategy: .iso8601.year().month().day()) } ?? saved.savedAt
+        case .subscribed(let list): list.sortDate
         }
     }
 }
@@ -38,10 +42,14 @@ struct ClassPlansView: View {
     @State private var newKind: ListKind = .class
     @State private var filterKind: ListKind?
     @Query(sort: \SavedList.savedAt, order: .reverse) private var savedLists: [SavedList]
+    @Query(filter: #Predicate<SubscribedList> { !$0.isDismissed }) private var subscribedLists: [SubscribedList]
     @State private var selection: MyListEntry?
     @State private var selectedDance: DanceSummary?
     @State private var detailPage: DanceDetailView.Page?
     @State private var showingImporter = false
+    #if os(iOS)
+    @State private var showingSettings = false
+    #endif
     @State private var exportDocument: ExportDocument?
     @State private var exportName = "Lists"
 
@@ -50,12 +58,19 @@ struct ClassPlansView: View {
         switch selection {
         case .plan(let plan): plan.sortedItems.compactMap(\.danceSummary)
         case .saved(let saved): saved.detail?.listItems.compactMap(\.danceSummary) ?? []
+        case .subscribed: []
         case nil: []
         }
     }
 
+    /// Subscribed lists the user hasn't already saved, one per list.
+    private var subscribedEntries: [MyListEntry] {
+        var seen = Set(savedLists.map(\.listID))
+        return subscribedLists.filter { seen.insert($0.listID).inserted }.map(MyListEntry.subscribed)
+    }
+
     private var entries: [MyListEntry] {
-        plans.map(MyListEntry.plan) + savedLists.map(MyListEntry.saved)
+        plans.map(MyListEntry.plan) + savedLists.map(MyListEntry.saved) + subscribedEntries
     }
 
     /// Soonest first.
@@ -90,6 +105,11 @@ struct ClassPlansView: View {
                     DanceListDetailView(listID: saved.listID, title: saved.name, saved: saved, selectedDance: $selectedDance, onDuplicate: { selection = .plan($0) })
                 }
                 .id(saved.persistentModelID)
+            case .subscribed(let list):
+                NavigationStack {
+                    DanceListDetailView(listID: list.listID, title: list.name, selectedDance: $selectedDance, onDuplicate: { selection = .plan($0) })
+                }
+                .id(list.persistentModelID)
             case nil:
                 ContentUnavailableView("Select a List", systemImage: "list.bullet.clipboard")
             }
@@ -128,6 +148,10 @@ struct ClassPlansView: View {
                                 modelContext.insert(plan)
                                 selection = .plan(plan)
                             }
+                        case .subscribed(let list):
+                            Button("Remove from My Lists", systemImage: "minus.circle", role: .destructive) {
+                                list.isDismissed = true
+                            }
                         }
                     }
                 }
@@ -136,6 +160,7 @@ struct ClassPlansView: View {
                         switch entries[index] {
                         case .plan(let plan): modelContext.delete(plan)
                         case .saved(let saved): modelContext.delete(saved)
+                        case .subscribed(let list): list.isDismissed = true
                         }
                     }
                 }
@@ -160,6 +185,9 @@ struct ClassPlansView: View {
                     Text(([entry.kind.label, saved.date, "\(saved.itemCount) items", saved.owner] as [String?])
                         .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(.subheadline).foregroundStyle(.secondary)
+                case .subscribed(let list):
+                    Text(list.name.decodingHTMLEntities).font(.headline)
+                    Text(list.subtitle).font(.subheadline).foregroundStyle(.secondary)
                 }
             }
             Spacer(minLength: 0)
@@ -167,6 +195,8 @@ struct ClassPlansView: View {
                 Image(systemName: "bookmark.fill")
                     .foregroundStyle(.tint)
                     .accessibilityLabel("Saved public list")
+            } else if case .subscribed = entry {
+                BookmarkBadge(isSaved: false)
             }
         }
     }
@@ -184,6 +214,11 @@ struct ClassPlansView: View {
         }
         .navigationTitle("My Lists")
         .toolbar {
+            #if os(iOS)
+            ToolbarItem(placement: .topBarLeading) {
+                Button("Settings", systemImage: "gearshape") { showingSettings = true }
+            }
+            #endif
             ToolbarItem {
                 Menu("More", systemImage: "ellipsis.circle") {
                     Button("Export All Lists…", systemImage: "square.and.arrow.up") {
@@ -212,6 +247,18 @@ struct ClassPlansView: View {
             }
         }
         .importDataFile(isPresented: $showingImporter)
+        #if os(iOS)
+        .sheet(isPresented: $showingSettings) {
+            NavigationStack {
+                DatabaseSettingsView()
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("Done") { showingSettings = false }
+                        }
+                    }
+            }
+        }
+        #endif
         .exportDataFile(document: $exportDocument, filename: exportName)
         .sheet(isPresented: $showingNew) {
             NavigationStack {
