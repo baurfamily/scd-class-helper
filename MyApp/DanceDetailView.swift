@@ -157,7 +157,8 @@ struct DanceDetailView: View {
             showAllRecordings = false
             showAllVideos = false
             teachingNotesExpanded = false
-            showingTeachingNotesInCrib = false
+            // Keep teaching notes showing when stepping between cribs.
+            if case .crib = page {} else { showingTeachingNotesInCrib = false }
         }
         .onChange(of: page) { oldPage, newPage in
             if case .teachingNotes = oldPage, newPage == nil {
