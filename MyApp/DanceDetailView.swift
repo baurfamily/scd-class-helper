@@ -14,6 +14,7 @@ struct DanceDetailView: View {
 
     @Query(sort: \ClassPlan.date, order: .reverse) private var plans: [ClassPlan]
     @Query(filter: #Predicate<BookCollection> { $0.isActive }) private var activeCollections: [BookCollection]
+    @AppStorage("showDanceAttachments") private var showDanceAttachments = true
     @State private var musicRecording: DanceDetail.DanceRecording?
     @State private var notesExpanded = false
     @State private var showAllPublications = false
@@ -74,9 +75,11 @@ struct DanceDetailView: View {
                             Label("Notes", systemImage: "note.text")
                         }
                     }
+                    if showDanceAttachments {
+                        DanceAttachmentRow(danceID: summary.id)
+                    }
                 }
             }
-            DanceAttachmentsSection(danceID: summary.id)
             if let detail {
                 ForEach(Array(detail.cribs.enumerated()), id: \.element.id) { index, crib in
                     CribSection(crib: crib, bars: shown.bars, startsExpanded: index == 0) { page = .crib(index) }

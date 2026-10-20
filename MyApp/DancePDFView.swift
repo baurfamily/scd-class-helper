@@ -1,15 +1,17 @@
 import PDFKit
+import QuickLook
 import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
 
-struct DanceAttachmentsSection: View {
+struct DanceAttachmentRow: View {
     let danceID: Int
 
     @Environment(\.modelContext) private var modelContext
     @Query private var attachments: [DanceAttachment]
     @State private var isImporting = false
-    @State private var selectedAttachment: DanceAttachment?
+    @State private var selectedAttachment: AttachmentSelection?
+    @State private var previewURL: URL?
     @State private var importError: String?
 
     init(danceID: Int) {
@@ -21,28 +23,35 @@ struct DanceAttachmentsSection: View {
         )
     }
 
+    private var attachment: DanceAttachment? { attachments.first }
+
     var body: some View {
-        Section("PDF Instructions") {
-            ForEach(attachments) { attachment in
+        Group {
+            if let attachment {
                 Button {
-                    selectedAttachment = attachment
+                    open(attachment)
                 } label: {
-                    Label(attachment.filename, systemImage: "doc.richtext")
+                    Label(attachment.filename, systemImage: "paperclip")
+                        .lineLimit(1)
                 }
                 .contextMenu {
-                    Button("Delete PDF", systemImage: "trash", role: .destructive) {
-                        modelContext.delete(attachment)
+                    Button("Replace Attachment…", systemImage: "arrow.triangle.2.circlepath") {
+                        isImporting = true
+                    }
+                    Button("Remove Attachment", systemImage: "trash", role: .destructive) {
+                        removeAttachments()
                     }
                 }
-            }
-            Button("Add PDF", systemImage: "plus") {
-                isImporting = true
+            } else {
+                Button("Add Attachment", systemImage: "plus") {
+                    isImporting = true
+                }
             }
         }
-        .fileImporter(isPresented: $isImporting, allowedContentTypes: [.pdf]) { result in
-            importPDF(result)
+        .fileImporter(isPresented: $isImporting, allowedContentTypes: [.item]) { result in
+            importAttachment(result)
         }
-        .alert("Couldn't Import PDF", isPresented: Binding(
+        .alert("Couldn't Import Attachment", isPresented: Binding(
             get: { importError != nil },
             set: { if !$0 { importError = nil } }
         )) {
@@ -50,37 +59,89 @@ struct DanceAttachmentsSection: View {
         } message: {
             Text(importError ?? "")
         }
-        .sheet(item: $selectedAttachment) { attachment in
+        .sheet(item: $selectedAttachment) { selection in
             NavigationStack {
-                DancePDFReader(attachment: attachment)
+                DanceAttachmentReader(selection: selection)
+            }
+        }
+        .quickLookPreview($previewURL)
+        .onChange(of: previewURL) { oldURL, newURL in
+            if newURL == nil, let oldURL {
+                try? FileManager.default.removeItem(at: oldURL)
             }
         }
         .id(danceID)
     }
 
-    private func importPDF(_ result: Result<URL, Error>) {
+    private func open(_ attachment: DanceAttachment) {
+        if UTType(attachment.contentTypeIdentifier)?.conforms(to: .pdf) == true {
+            selectedAttachment = AttachmentSelection(attachment)
+        } else {
+            do {
+                let ext = UTType(attachment.contentTypeIdentifier)?.preferredFilenameExtension ?? "bin"
+                let url = FileManager.default.temporaryDirectory
+                    .appending(path: "\(UUID().uuidString).\(ext)")
+                try attachment.pdfData.write(to: url, options: .atomic)
+                previewURL = url
+            } catch {
+                importError = error.localizedDescription
+            }
+        }
+    }
+
+    private func importAttachment(_ result: Result<URL, Error>) {
         do {
             let url = try result.get()
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             let data = try Data(contentsOf: url)
-            guard PDFDocument(data: data) != nil else {
-                throw CocoaError(.fileReadCorruptFile)
+            guard !data.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
+            let type = UTType(filenameExtension: url.pathExtension) ?? .data
+
+            if let attachment {
+                attachment.filename = url.lastPathComponent
+                attachment.pdfData = data
+                attachment.contentTypeIdentifier = type.identifier
+                attachment.markupData = Data()
+            } else {
+                modelContext.insert(DanceAttachment(
+                    danceID: danceID,
+                    filename: url.lastPathComponent,
+                    pdfData: data,
+                    contentTypeIdentifier: type.identifier
+                ))
             }
-            modelContext.insert(DanceAttachment(
-                danceID: danceID,
-                filename: url.lastPathComponent,
-                pdfData: data
-            ))
+
+            for duplicate in attachments.dropFirst() {
+                modelContext.delete(duplicate)
+            }
             try modelContext.save()
         } catch {
             importError = error.localizedDescription
         }
     }
+
+    private func removeAttachments() {
+        for attachment in attachments {
+            modelContext.delete(attachment)
+        }
+        try? modelContext.save()
+    }
 }
 
-private struct DancePDFReader: View {
+private struct AttachmentSelection: Identifiable {
     let attachment: DanceAttachment
+
+    var id: PersistentIdentifier { attachment.persistentModelID }
+
+    init(_ attachment: DanceAttachment) {
+        self.attachment = attachment
+    }
+}
+
+private struct DanceAttachmentReader: View {
+    let selection: AttachmentSelection
+    private var attachment: DanceAttachment { selection.attachment }
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
@@ -124,12 +185,10 @@ private struct DancePDFReader: View {
                         penSize: penSize
                     )
                 }
-                #else
-                #if os(macOS)
+                #elseif os(macOS)
                 PDFDocumentView(document: document)
                 #else
                 ContentUnavailableView("PDF Viewing Unavailable", systemImage: "doc.questionmark")
-                #endif
                 #endif
             } else {
                 ContentUnavailableView("PDF Unavailable", systemImage: "doc.questionmark")
@@ -181,6 +240,7 @@ private struct PDFMarkupView: UIViewRepresentable {
         view.displayMode = .singlePageContinuous
         view.displayDirection = .vertical
         view.usePageViewController(false)
+        view.isInMarkupMode = true
         view.document = PDFDocument(data: attachment.pdfData)
         view.pageOverlayViewProvider = context.coordinator
         context.coordinator.pdfView = view
@@ -188,6 +248,7 @@ private struct PDFMarkupView: UIViewRepresentable {
     }
 
     func updateUIView(_ view: PDFView, context: Context) {
+        view.isInMarkupMode = true
         context.coordinator.updateTool(color: penColor, size: penSize)
     }
 
@@ -207,6 +268,7 @@ private struct PDFMarkupView: UIViewRepresentable {
         private var saveWorkItem: DispatchWorkItem?
         private var penColor: Color
         private var penSize: CGFloat
+        private var hasChanges = false
 
         init(attachment: DanceAttachment, modelContext: ModelContext, penColor: Color, penSize: CGFloat) {
             self.attachment = attachment
@@ -243,6 +305,7 @@ private struct PDFMarkupView: UIViewRepresentable {
             } else {
                 pageDrawings[index] = canvasView.drawing.dataRepresentation()
             }
+            hasChanges = true
             saveWorkItem?.cancel()
             let workItem = DispatchWorkItem { [weak self] in self?.flush() }
             saveWorkItem = workItem
@@ -259,10 +322,12 @@ private struct PDFMarkupView: UIViewRepresentable {
 
         func flush() {
             saveWorkItem?.cancel()
+            guard hasChanges else { return }
             let pages = pageDrawings.keys.sorted().map { PageDrawing(page: $0, data: pageDrawings[$0]!) }
             guard let data = try? JSONEncoder().encode(pages) else { return }
             attachment.markupData = data
             try? modelContext.save()
+            hasChanges = false
         }
 
         private func updateTool(on canvas: PKCanvasView) {

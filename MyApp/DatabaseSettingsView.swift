@@ -2,9 +2,13 @@ import SwiftUI
 
 struct DatabaseSettingsView: View {
     @Environment(DatabaseUpdater.self) private var updater
+    @AppStorage("showDanceAttachments") private var showDanceAttachments = true
 
     var body: some View {
         Form {
+            Section("Dance Details") {
+                Toggle("Show Attachments", isOn: $showDanceAttachments)
+            }
             Section("Dance Database") {
                 if let version = updater.dumpVersion {
                     LabeledContent("Data from", value: formatted(version))
