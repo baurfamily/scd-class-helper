@@ -1,12 +1,12 @@
 import Foundation
 
-struct DanceCribSource: Identifiable, Hashable {
+nonisolated struct DanceCribSource: Identifiable, Hashable {
     let id: Int
     let name: String
     let cribCount: Int
 }
 
-enum DanceCribPreferences {
+nonisolated enum DanceCribPreferences {
     static let orderKey = "danceCribSourceOrder"
     static let excludedKey = "danceCribExcludedSources"
 
