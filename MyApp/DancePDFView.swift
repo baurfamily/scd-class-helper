@@ -4,6 +4,10 @@ import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
 
+#if os(iOS)
+import UIKit
+#endif
+
 struct DanceAttachmentRow: View {
     let danceID: Int
 
@@ -59,7 +63,7 @@ struct DanceAttachmentRow: View {
         } message: {
             Text(importError ?? "")
         }
-        .sheet(item: $selectedAttachment) { selection in
+        .fullScreenCover(item: $selectedAttachment) { selection in
             NavigationStack {
                 DanceAttachmentReader(selection: selection)
             }
@@ -157,44 +161,27 @@ private struct DanceAttachmentReader: View {
     @Environment(\.modelContext) private var modelContext
     @State private var penSize: CGFloat = 3
     @State private var penColor: MarkupColor = .red
+    @State private var inkStyle: InkStyle = .pen
 
     var body: some View {
         Group {
             if let document = PDFDocument(data: selection.data) {
                 #if os(iOS)
-                VStack(spacing: 8) {
-                    HStack {
-                        Picker("Pen size", selection: $penSize) {
-                            Text("Fine").tag(CGFloat(2))
-                            Text("Medium").tag(CGFloat(5))
-                            Text("Broad").tag(CGFloat(9))
-                        }
-                        .pickerStyle(.segmented)
-                        ForEach(MarkupColor.allCases) { color in
-                            Button {
-                                penColor = color
-                            } label: {
-                                Circle()
-                                    .fill(color.color)
-                                    .frame(width: 22, height: 22)
-                                    .overlay {
-                                        if penColor == color {
-                                            Circle().strokeBorder(.primary, lineWidth: 2)
-                                        }
-                                    }
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("\(color.rawValue.capitalized) pen")
-                        }
+                VStack(spacing: 0) {
+                    if UIDevice.current.userInterfaceIdiom == .pad {
+                        AttachmentMarkupToolbar(penSize: $penSize, penColor: $penColor, inkStyle: $inkStyle)
+                            .padding(.horizontal)
+                            .padding(.vertical, 8)
+                            .background(.bar)
                     }
-                    .padding(.horizontal)
                     PDFMarkupView(
                         danceID: selection.danceID,
                         pdfData: selection.data,
                         markupData: selection.markupData,
                         modelContext: modelContext,
                         penColor: penColor.color,
-                        penSize: penSize
+                        penSize: penSize,
+                        inkStyle: inkStyle
                     )
                 }
                 #elseif os(macOS)
@@ -216,6 +203,87 @@ private struct DanceAttachmentReader: View {
             }
         }
     }
+}
+
+private struct AttachmentMarkupToolbar: View {
+    @Binding var penSize: CGFloat
+    @Binding var penColor: MarkupColor
+    @Binding var inkStyle: InkStyle
+
+    private let sizes: [CGFloat] = [2, 5, 9]
+
+    var body: some View {
+        HStack(spacing: 14) {
+            ForEach(Array(sizes.enumerated()), id: \.offset) { index, size in
+                Button {
+                    penSize = size
+                } label: {
+                    Capsule()
+                        .fill(penSize == size ? Color.accentColor : Color.primary)
+                        .frame(width: 24, height: [3, 6, 9][index])
+                        .frame(width: 32, height: 36)
+                        .background {
+                            if penSize == size {
+                                RoundedRectangle(cornerRadius: 7)
+                                    .fill(Color.accentColor.opacity(0.12))
+                            }
+                        }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(["Fine", "Medium", "Broad"][index] + " stroke")
+            }
+
+            Divider().frame(height: 28)
+
+            ForEach(InkStyle.allCases) { style in
+                Button {
+                    inkStyle = style
+                } label: {
+                    Image(systemName: style.symbol)
+                        .font(.system(size: 19, weight: .medium))
+                        .foregroundStyle(inkStyle == style ? Color.accentColor : Color.primary)
+                        .frame(width: 34, height: 36)
+                        .background {
+                            if inkStyle == style {
+                                RoundedRectangle(cornerRadius: 7)
+                                    .fill(Color.accentColor.opacity(0.12))
+                            }
+                        }
+                    }
+                .buttonStyle(.plain)
+                .accessibilityLabel(style.label)
+            }
+
+            Divider().frame(height: 28)
+
+            ForEach(MarkupColor.allCases) { color in
+                Button {
+                    penColor = color
+                } label: {
+                    Circle()
+                        .fill(color.color)
+                        .frame(width: 22, height: 22)
+                        .overlay {
+                            if penColor == color {
+                                Circle().strokeBorder(.primary, lineWidth: 2)
+                            }
+                        }
+                        .frame(width: 30, height: 36)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("\(color.rawValue.capitalized) ink")
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+}
+
+private enum InkStyle: String, CaseIterable, Identifiable {
+    case pen, highlighter
+
+    var id: String { rawValue }
+    var label: String { self == .pen ? "Pen" : "Highlighter" }
+    var symbol: String { self == .pen ? "pencil.tip" : "highlighter" }
 }
 
 private enum MarkupColor: String, CaseIterable, Identifiable {
@@ -243,9 +311,17 @@ private struct PDFMarkupView: UIViewRepresentable {
     let modelContext: ModelContext
     let penColor: Color
     let penSize: CGFloat
+    let inkStyle: InkStyle
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(danceID: danceID, markupData: markupData, modelContext: modelContext, penColor: penColor, penSize: penSize)
+        Coordinator(
+            danceID: danceID,
+            markupData: markupData,
+            modelContext: modelContext,
+            penColor: penColor,
+            penSize: penSize,
+            inkStyle: inkStyle
+        )
     }
 
     func makeUIView(context: Context) -> PDFView {
@@ -263,7 +339,7 @@ private struct PDFMarkupView: UIViewRepresentable {
 
     func updateUIView(_ view: PDFView, context: Context) {
         view.isInMarkupMode = true
-        context.coordinator.updateTool(color: penColor, size: penSize)
+        context.coordinator.updateTool(color: penColor, size: penSize, style: inkStyle)
     }
 
     static func dismantleUIView(_ view: PDFView, coordinator: Coordinator) {
@@ -282,13 +358,22 @@ private struct PDFMarkupView: UIViewRepresentable {
         private var saveWorkItem: DispatchWorkItem?
         private var penColor: Color
         private var penSize: CGFloat
+        private var inkStyle: InkStyle
         private var hasChanges = false
 
-        init(danceID: Int, markupData: Data, modelContext: ModelContext, penColor: Color, penSize: CGFloat) {
+        init(
+            danceID: Int,
+            markupData: Data,
+            modelContext: ModelContext,
+            penColor: Color,
+            penSize: CGFloat,
+            inkStyle: InkStyle
+        ) {
             self.danceID = danceID
             self.modelContext = modelContext
             self.penColor = penColor
             self.penSize = penSize
+            self.inkStyle = inkStyle
             pageDrawings = (try? JSONDecoder().decode([PageDrawing].self, from: markupData))
                 .map { Dictionary(uniqueKeysWithValues: $0.map { ($0.page, $0.data) }) } ?? [:]
         }
@@ -326,9 +411,10 @@ private struct PDFMarkupView: UIViewRepresentable {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.8, execute: workItem)
         }
 
-        func updateTool(color: Color, size: CGFloat) {
+        func updateTool(color: Color, size: CGFloat, style: InkStyle) {
             penColor = color
             penSize = size
+            inkStyle = style
             for canvas in canvases.values {
                 updateTool(on: canvas)
             }
@@ -351,7 +437,9 @@ private struct PDFMarkupView: UIViewRepresentable {
         }
 
         private func updateTool(on canvas: PKCanvasView) {
-            canvas.tool = PKInkingTool(.pen, color: UIColor(penColor), width: penSize)
+            let color = UIColor(penColor).withAlphaComponent(inkStyle == .highlighter ? 0.35 : 1)
+            let type: PKInkingTool.InkType = inkStyle == .highlighter ? .marker : .pen
+            canvas.tool = PKInkingTool(type, color: color, width: penSize)
         }
     }
 
