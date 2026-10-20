@@ -16,6 +16,7 @@ struct DanceDetailView: View {
     @Query(filter: #Predicate<BookCollection> { $0.isActive }) private var activeCollections: [BookCollection]
     @State private var musicRecording: DanceDetail.DanceRecording?
     @State private var notesExpanded = false
+    @State private var teachingNotesExpanded = false
     @State private var showAllPublications = false
     @State private var showAllRecordings = false
     @State private var showAllVideos = false
@@ -28,6 +29,7 @@ struct DanceDetailView: View {
         case intensity
         case crib(Int)
         case diagram
+        case teachingNotes
     }
 
     /// The dances in the list this one was opened from, in order, for stepping between them.
@@ -74,10 +76,12 @@ struct DanceDetailView: View {
                             Label("Notes", systemImage: "note.text")
                         }
                     }
+                    DanceTeachingNotesSection(danceID: shown.id, isExpanded: $teachingNotesExpanded) {
+                        page = .teachingNotes
+                    }
+                    .id(shown.id)
                 }
             }
-            DanceTeachingNotesSection(danceID: shown.id)
-                .id(shown.id)
             if let detail {
                 ForEach(Array(detail.cribs.enumerated()), id: \.element.id) { index, crib in
                     CribSection(crib: crib, bars: shown.bars, startsExpanded: index == 0) { page = .crib(index) }
@@ -211,6 +215,7 @@ struct DanceDetailView: View {
             showAllPublications = false
             showAllRecordings = false
             showAllVideos = false
+            teachingNotesExpanded = false
         }
         .task(id: start.id) {
             // On iPhone the host's selection isn't touched while stepping, since changing it rebuilds the pushed detail.
@@ -326,6 +331,39 @@ struct DanceDetailView: View {
 
 private struct DanceTeachingNotesSection: View {
     let danceID: Int
+    @Binding var isExpanded: Bool
+    let onEdit: () -> Void
+
+    @Query private var notes: [DanceTeachingNote]
+
+    init(danceID: Int, isExpanded: Binding<Bool>, onEdit: @escaping () -> Void) {
+        self.danceID = danceID
+        _isExpanded = isExpanded
+        self.onEdit = onEdit
+        let id = danceID
+        _notes = Query(filter: #Predicate<DanceTeachingNote> { $0.danceID == id })
+    }
+
+    var body: some View {
+        DisclosureGroup(isExpanded: $isExpanded) {
+            if let markdown = notes.first?.markdown, !markdown.isEmpty {
+                Text((try? AttributedString(markdown: markdown)) ?? AttributedString(markdown))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                Text("No teaching notes yet.")
+                    .foregroundStyle(.secondary)
+            }
+            Button("Edit", systemImage: "pencil", action: onEdit)
+                .accessibilityIdentifier("edit-teaching-notes")
+        } label: {
+            Label("Teaching Notes", systemImage: "note.text")
+        }
+        .accessibilityIdentifier("teaching-notes-disclosure")
+    }
+}
+
+private struct DanceTeachingNotesEditorView: View {
+    let danceID: Int
 
     @Environment(\.modelContext) private var modelContext
     @Query private var notes: [DanceTeachingNote]
@@ -340,33 +378,39 @@ private struct DanceTeachingNotesSection: View {
     }
 
     var body: some View {
-        Section("Teaching Notes") {
-            if showingPreview {
-                Text((try? AttributedString(markdown: markdown)) ?? AttributedString(markdown))
-                    .frame(maxWidth: .infinity, minHeight: 120, alignment: .topLeading)
-            } else {
-                Text("Use Format Notes to add emphasis, headings, or lists.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                TextEditor(text: $markdown)
-                    .frame(minHeight: 120)
-                    .accessibilityLabel("Teaching notes")
-                    .accessibilityIdentifier("teaching-notes-editor")
-                Menu("Format Notes", systemImage: "textformat") {
-                    Button("Bold", systemImage: "bold") { append("**Bold text**") }
-                    Button("Italic", systemImage: "italic") { append("*Italic text*") }
-                    Button("Heading", systemImage: "textformat.size.larger") { append("# Heading") }
-                    Button("Subheading", systemImage: "textformat.size") { append("## Subheading") }
-                    Button("Bulleted List", systemImage: "list.bullet") { append("- List item\n- Another item") }
+        Form {
+            Section {
+                if showingPreview {
+                    Text((try? AttributedString(markdown: markdown)) ?? AttributedString(markdown))
+                        .frame(maxWidth: .infinity, minHeight: 180, alignment: .topLeading)
+                } else {
+                    Text("Use Format Notes to add emphasis, headings, or lists.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    TextEditor(text: $markdown)
+                        .frame(minHeight: 180)
+                        .accessibilityLabel("Teaching notes")
+                        .accessibilityIdentifier("teaching-notes-editor")
+                    Menu("Format Notes", systemImage: "textformat") {
+                        Button("Bold", systemImage: "bold") { append("**Bold text**") }
+                        Button("Italic", systemImage: "italic") { append("*Italic text*") }
+                        Button("Heading", systemImage: "textformat.size.larger") { append("# Heading") }
+                        Button("Subheading", systemImage: "textformat.size") { append("## Subheading") }
+                        Button("Bulleted List", systemImage: "list.bullet") { append("- List item\n- Another item") }
+                    }
                 }
-            }
 
-            Picker("Notes display", selection: $showingPreview) {
-                Text("Edit").tag(false)
-                Text("Preview").tag(true)
+                Picker("Notes display", selection: $showingPreview) {
+                    Text("Edit").tag(false)
+                    Text("Preview").tag(true)
+                }
+                .pickerStyle(.segmented)
             }
-            .pickerStyle(.segmented)
         }
+        .navigationTitle("Teaching Notes")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
         .onChange(of: notes.first?.markdown, initial: true) { _, value in
             storedNote = notes.first
             markdown = value ?? ""
@@ -678,6 +722,9 @@ private struct DancePageView: View {
                 } else {
                     ProgressView().navigationTitle(summary.titleWithType)
                 }
+            case .teachingNotes:
+                DanceTeachingNotesEditorView(danceID: model.shown.id)
+                    .id(model.shown.id)
             case .crib(let index):
                 if let detail = model.detail {
                     if let crib = detail.cribs[safe: index] {

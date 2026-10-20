@@ -149,6 +149,13 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
     @MainActor
     func testTeachingNotesCanBeEditedPreviewedAndSavedPerDance() {
         openDance("Alpha Reel")
+        let disclosure = app.buttons["teaching-notes-disclosure"]
+        XCTAssertTrue(disclosure.waitForExistence(timeout: 10), "Teaching notes should be a disclosure row\n\(app.debugDescription)")
+        XCTAssertFalse(app.buttons["edit-teaching-notes"].exists, "Teaching notes should start collapsed")
+        disclosure.tap()
+        app.buttons["edit-teaching-notes"].tap()
+        expectNavBar("Teaching Notes")
+
         let editor = app.textViews["teaching-notes-editor"]
         XCTAssertTrue(editor.waitForExistence(timeout: 10), "Missing teaching notes editor\n\(app.debugDescription)")
         editor.tap()
@@ -162,11 +169,14 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
         let preview = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Remember the cast")).firstMatch
         XCTAssertTrue(preview.waitForExistence(timeout: 10))
 
+        navBar("Teaching Notes").buttons.firstMatch.tap()
+        let inlineNotes = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Remember the cast")).firstMatch
+        XCTAssertTrue(inlineNotes.waitForExistence(timeout: 10), "Saved notes should render inline")
         navBar("Alpha Reel (R)").buttons.firstMatch.tap()
         openDance("Alpha Reel")
-        let savedEditor = app.textViews["teaching-notes-editor"]
-        XCTAssertTrue(savedEditor.waitForExistence(timeout: 10))
-        XCTAssertTrue((savedEditor.value as? String)?.contains("Remember the cast") == true, "Teaching notes should persist when reopening a dance")
+        app.buttons["teaching-notes-disclosure"].tap()
+        let reopenedNotes = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Remember the cast")).firstMatch
+        XCTAssertTrue(reopenedNotes.waitForExistence(timeout: 10), "Teaching notes should persist when reopening a dance")
     }
 
     @MainActor
