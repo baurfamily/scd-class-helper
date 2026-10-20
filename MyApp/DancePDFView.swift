@@ -51,7 +51,7 @@ struct DanceAttachmentRow: View {
         .fileImporter(isPresented: $isImporting, allowedContentTypes: [.item]) { result in
             importAttachment(result)
         }
-        .alert("Couldn't Import Attachment", isPresented: Binding(
+        .alert("Attachment Error", isPresented: Binding(
             get: { importError != nil },
             set: { if !$0 { importError = nil } }
         )) {
@@ -68,6 +68,11 @@ struct DanceAttachmentRow: View {
         .onChange(of: previewURL) { oldURL, newURL in
             if newURL == nil, let oldURL {
                 try? FileManager.default.removeItem(at: oldURL)
+            }
+        }
+        .onDisappear {
+            if let previewURL {
+                try? FileManager.default.removeItem(at: previewURL)
             }
         }
         .id(danceID)
@@ -130,18 +135,23 @@ struct DanceAttachmentRow: View {
 }
 
 private struct AttachmentSelection: Identifiable {
-    let attachment: DanceAttachment
-
-    var id: PersistentIdentifier { attachment.persistentModelID }
+    let danceID: Int
+    let filename: String
+    let data: Data
+    let markupData: Data
 
     init(_ attachment: DanceAttachment) {
-        self.attachment = attachment
+        danceID = attachment.danceID
+        filename = attachment.filename
+        data = attachment.pdfData
+        markupData = attachment.markupData
     }
+
+    var id: Int { danceID }
 }
 
 private struct DanceAttachmentReader: View {
     let selection: AttachmentSelection
-    private var attachment: DanceAttachment { selection.attachment }
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
@@ -150,7 +160,7 @@ private struct DanceAttachmentReader: View {
 
     var body: some View {
         Group {
-            if let document = PDFDocument(data: attachment.pdfData) {
+            if let document = PDFDocument(data: selection.data) {
                 #if os(iOS)
                 VStack(spacing: 8) {
                     HStack {
@@ -179,7 +189,9 @@ private struct DanceAttachmentReader: View {
                     }
                     .padding(.horizontal)
                     PDFMarkupView(
-                        attachment: attachment,
+                        danceID: selection.danceID,
+                        pdfData: selection.data,
+                        markupData: selection.markupData,
                         modelContext: modelContext,
                         penColor: penColor.color,
                         penSize: penSize
@@ -194,7 +206,7 @@ private struct DanceAttachmentReader: View {
                 ContentUnavailableView("PDF Unavailable", systemImage: "doc.questionmark")
             }
         }
-        .navigationTitle(attachment.filename)
+        .navigationTitle(selection.filename)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
@@ -225,13 +237,15 @@ import PencilKit
 import UIKit
 
 private struct PDFMarkupView: UIViewRepresentable {
-    let attachment: DanceAttachment
+    let danceID: Int
+    let pdfData: Data
+    let markupData: Data
     let modelContext: ModelContext
     let penColor: Color
     let penSize: CGFloat
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(attachment: attachment, modelContext: modelContext, penColor: penColor, penSize: penSize)
+        Coordinator(danceID: danceID, markupData: markupData, modelContext: modelContext, penColor: penColor, penSize: penSize)
     }
 
     func makeUIView(context: Context) -> PDFView {
@@ -241,9 +255,9 @@ private struct PDFMarkupView: UIViewRepresentable {
         view.displayDirection = .vertical
         view.usePageViewController(false)
         view.isInMarkupMode = true
-        view.document = PDFDocument(data: attachment.pdfData)
         view.pageOverlayViewProvider = context.coordinator
         context.coordinator.pdfView = view
+        view.document = PDFDocument(data: pdfData)
         return view
     }
 
@@ -259,7 +273,7 @@ private struct PDFMarkupView: UIViewRepresentable {
 
     @MainActor
     final class Coordinator: NSObject, PDFPageOverlayViewProvider, PKCanvasViewDelegate {
-        let attachment: DanceAttachment
+        let danceID: Int
         let modelContext: ModelContext
         weak var pdfView: PDFView?
         private var pageDrawings: [Int: Data]
@@ -270,12 +284,12 @@ private struct PDFMarkupView: UIViewRepresentable {
         private var penSize: CGFloat
         private var hasChanges = false
 
-        init(attachment: DanceAttachment, modelContext: ModelContext, penColor: Color, penSize: CGFloat) {
-            self.attachment = attachment
+        init(danceID: Int, markupData: Data, modelContext: ModelContext, penColor: Color, penSize: CGFloat) {
+            self.danceID = danceID
             self.modelContext = modelContext
             self.penColor = penColor
             self.penSize = penSize
-            pageDrawings = (try? JSONDecoder().decode([PageDrawing].self, from: attachment.markupData))
+            pageDrawings = (try? JSONDecoder().decode([PageDrawing].self, from: markupData))
                 .map { Dictionary(uniqueKeysWithValues: $0.map { ($0.page, $0.data) }) } ?? [:]
         }
 
@@ -325,6 +339,12 @@ private struct PDFMarkupView: UIViewRepresentable {
             guard hasChanges else { return }
             let pages = pageDrawings.keys.sorted().map { PageDrawing(page: $0, data: pageDrawings[$0]!) }
             guard let data = try? JSONEncoder().encode(pages) else { return }
+            let danceID = self.danceID
+            let descriptor = FetchDescriptor<DanceAttachment>(
+                predicate: #Predicate { $0.danceID == danceID },
+                sortBy: [SortDescriptor(\.createdAt)]
+            )
+            guard let attachment = try? modelContext.fetch(descriptor).first else { return }
             attachment.markupData = data
             try? modelContext.save()
             hasChanges = false
