@@ -184,6 +184,21 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
             app.buttons["teaching-notes-disclosure"].tap()
         }
         XCTAssertTrue(reopenedNotes.waitForExistence(timeout: 10), "Teaching notes should persist when reopening a dance")
+
+        let fullScreenCrib = app.buttons["Full Screen"].firstMatch
+        var swipes = 0
+        while !fullScreenCrib.isHittable && swipes < 6 {
+            app.swipeUp()
+            swipes += 1
+        }
+        XCTAssertTrue(fullScreenCrib.isHittable, "Expected a full-screen crib action\n\(app.debugDescription)")
+        fullScreenCrib.tap()
+        XCTAssertTrue(app.staticTexts["Crib – RSCDS"].waitForExistence(timeout: 10), "Crib source metadata should remain in the expanded header")
+        let cribNotesToggle = app.buttons["crib-teaching-notes-toggle"]
+        XCTAssertTrue(cribNotesToggle.waitForExistence(timeout: 10), "Expanded crib should offer teaching notes")
+        cribNotesToggle.tap()
+        XCTAssertTrue(app.buttons["Show Crib"].waitForExistence(timeout: 10), "The notes view should offer a way to restore the crib")
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Remember the cast")).firstMatch.waitForExistence(timeout: 10))
     }
 
     @MainActor

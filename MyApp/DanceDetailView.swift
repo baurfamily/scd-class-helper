@@ -554,10 +554,92 @@ private struct FullScreenCribView: View {
     let title: String
     let crib: DanceDetail.Crib
     let bars: Int
+    let danceID: Int
+
+    @Query private var notes: [DanceTeachingNote]
+    @State private var showingTeachingNotes = false
 
     private var parsed: ParsedCrib? { ParsedCrib(text: crib.text, totalBars: bars) }
 
+    init(title: String, crib: DanceDetail.Crib, bars: Int, danceID: Int) {
+        self.title = title
+        self.crib = crib
+        self.bars = bars
+        self.danceID = danceID
+        let id = danceID
+        _notes = Query(filter: #Predicate<DanceTeachingNote> { $0.danceID == id })
+    }
+
     var body: some View {
+        let markdown = notes.first?.markdown ?? ""
+        GeometryReader { geometry in
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Text("Crib – \(crib.source)")
+                        .font(.headline)
+                    Spacer()
+                    if !markdown.isEmpty {
+                        Button {
+                            showingTeachingNotes.toggle()
+                        } label: {
+                            Label(
+                                showingTeachingNotes ? "Show Crib" : "Teaching Notes",
+                                systemImage: showingTeachingNotes ? "arrow.uturn.backward" : "note.text"
+                            )
+                        }
+                        .accessibilityIdentifier("crib-teaching-notes-toggle")
+                    }
+                }
+
+                if showingTeachingNotes {
+                    fittingNotes(markdown)
+                } else if !markdown.isEmpty {
+                    fittingCribAndNotes(markdown, landscape: geometry.size.width > geometry.size.height)
+                } else {
+                    fittingCrib()
+                }
+            }
+            .padding()
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+        .navigationTitle(title)
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
+        #endif
+    }
+
+    @ViewBuilder
+    private func fittingCribAndNotes(_ markdown: String, landscape: Bool) -> some View {
+        ViewThatFits(in: .vertical) {
+            combined(size: 22, markdown: markdown, landscape: landscape)
+            combined(size: 20, markdown: markdown, landscape: landscape)
+            combined(size: 18, markdown: markdown, landscape: landscape)
+            combined(size: 16, markdown: markdown, landscape: landscape)
+            combined(size: 14, markdown: markdown, landscape: landscape)
+            combined(size: 12, markdown: markdown, landscape: landscape)
+            notesContent(markdown, size: 24)
+            notesContent(markdown, size: 20)
+            notesContent(markdown, size: 16)
+            notesContent(markdown, size: 12)
+            notesContent(markdown, size: 9)
+        }
+    }
+
+    @ViewBuilder
+    private func fittingNotes(_ markdown: String) -> some View {
+        ViewThatFits(in: .vertical) {
+            notesContent(markdown, size: 30)
+            notesContent(markdown, size: 24)
+            notesContent(markdown, size: 20)
+            notesContent(markdown, size: 16)
+            notesContent(markdown, size: 12)
+            notesContent(markdown, size: 9)
+        }
+    }
+
+    @ViewBuilder
+    private func fittingCrib() -> some View {
         ViewThatFits(in: .vertical) {
             content(size: 56)
             content(size: 46)
@@ -568,13 +650,36 @@ private struct FullScreenCribView: View {
             content(size: 20)
             content(size: 17)
             content(size: 15)
-            ScrollView { content(size: 14) }
+            content(size: 12)
         }
-        .navigationTitle(title)
-        #if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.hidden, for: .tabBar)
-        #endif
+    }
+
+    @ViewBuilder
+    private func combined(size: CGFloat, markdown: String, landscape: Bool) -> some View {
+        if landscape {
+            HStack(alignment: .top, spacing: 20) {
+                content(size: size)
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                MarkdownText(markdown: markdown)
+                    .font(.system(size: size))
+                    .frame(maxWidth: .infinity, alignment: .topLeading)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        } else {
+            VStack(alignment: .leading, spacing: 12) {
+                content(size: size)
+                MarkdownText(markdown: markdown)
+                    .font(.system(size: size))
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func notesContent(_ markdown: String, size: CGFloat) -> some View {
+        MarkdownText(markdown: markdown)
+            .font(.system(size: size))
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 
     @ViewBuilder
@@ -604,8 +709,8 @@ private struct FullScreenCribView: View {
                 Text(crib.text).font(.system(size: size))
             }
         }
-        .padding()
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 }
 
@@ -780,7 +885,7 @@ private struct DancePageView: View {
             case .crib(let index):
                 if let detail = model.detail {
                     if let crib = detail.cribs[safe: index] {
-                        FullScreenCribView(title: summary.titleWithType, crib: crib, bars: model.shown.bars)
+                        FullScreenCribView(title: summary.titleWithType, crib: crib, bars: model.shown.bars, danceID: model.shown.id)
                     } else {
                         missing(index == 0 ? "No Crib" : "No Crib \(index + 1)", systemImage: "text.alignleft")
                     }
