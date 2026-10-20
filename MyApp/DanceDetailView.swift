@@ -384,11 +384,19 @@ private struct CribSection: View {
 
 /// A crib filling the screen, in the largest text that fits without scrolling.
 private struct FullScreenCribView: View {
-    let title: String
+    let summary: DanceSummary
     let crib: DanceDetail.Crib
-    let bars: Int
+    let couples: String
 
-    private var parsed: ParsedCrib? { ParsedCrib(text: crib.text, totalBars: bars) }
+    private var parsed: ParsedCrib? { ParsedCrib(text: crib.text, totalBars: summary.bars) }
+    private var metadata: String {
+        var parts: [String] = []
+        if !summary.type.isEmpty && summary.type != "(unknown)" { parts.append("Type: \(summary.type)") }
+        if summary.bars > 0 { parts.append("Bars: \(summary.bars)") }
+        if !couples.isEmpty { parts.append("Couples: \(couples)") }
+        if !summary.shape.isEmpty { parts.append("Set formation: \(summary.shape)") }
+        return parts.joined(separator: " · ")
+    }
 
     var body: some View {
         ViewThatFits(in: .vertical) {
@@ -403,7 +411,7 @@ private struct FullScreenCribView: View {
             content(size: 15)
             ScrollView { content(size: 14) }
         }
-        .navigationTitle(title)
+        .navigationTitle(summary.titleWithType)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
@@ -412,29 +420,36 @@ private struct FullScreenCribView: View {
 
     @ViewBuilder
     private func content(size: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: size * 0.4) {
-            if let parsed {
-                ForEach(parsed.rows) { row in
-                    HStack(alignment: .firstTextBaseline, spacing: size * 0.6) {
-                        Text(row.bars)
-                            .font(.system(size: size, weight: .semibold).monospacedDigit())
-                            .frame(width: size * 3.6, alignment: .leading)
-                        VStack(alignment: .leading, spacing: size * 0.2) {
-                            ForEach(Array(row.lines.enumerated()), id: \.offset) { _, line in
-                                Text(line).font(.system(size: size))
+        VStack(alignment: .leading, spacing: size * 0.25) {
+            if !metadata.isEmpty {
+                Text(metadata)
+                    .font(.system(size: max(12, size * 0.3)))
+                    .foregroundStyle(.secondary)
+            }
+            VStack(alignment: .leading, spacing: size * 0.4) {
+                if let parsed {
+                    ForEach(parsed.rows) { row in
+                        HStack(alignment: .firstTextBaseline, spacing: size * 0.6) {
+                            Text(row.bars)
+                                .font(.system(size: size, weight: .semibold).monospacedDigit())
+                                .frame(width: size * 3.6, alignment: .leading)
+                            VStack(alignment: .leading, spacing: size * 0.2) {
+                                ForEach(Array(row.lines.enumerated()), id: \.offset) { _, line in
+                                    Text(line).font(.system(size: size))
+                                }
                             }
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, size * 0.15)
+                        .padding(.horizontal, size * 0.3)
+                        .background(row.id.isMultiple(of: 2) ? Color.clear : Color.secondary.opacity(0.1), in: .rect(cornerRadius: 6))
                     }
-                    .padding(.vertical, size * 0.15)
-                    .padding(.horizontal, size * 0.3)
-                    .background(row.id.isMultiple(of: 2) ? Color.clear : Color.secondary.opacity(0.1), in: .rect(cornerRadius: 6))
+                    if !parsed.footnote.isEmpty {
+                        Text(parsed.footnote).font(.system(size: size * 0.6)).foregroundStyle(.secondary)
+                    }
+                } else {
+                    Text(crib.text).font(.system(size: size))
                 }
-                if !parsed.footnote.isEmpty {
-                    Text(parsed.footnote).font(.system(size: size * 0.6)).foregroundStyle(.secondary)
-                }
-            } else {
-                Text(crib.text).font(.system(size: size))
             }
         }
         .padding()
@@ -604,7 +619,7 @@ private struct DancePageView: View {
             case .crib(let index):
                 if let detail = model.detail {
                     if let crib = detail.cribs[safe: index] {
-                        FullScreenCribView(title: summary.titleWithType, crib: crib, bars: model.shown.bars)
+                        FullScreenCribView(summary: model.shown, crib: crib, couples: detail.couples)
                     } else {
                         missing(index == 0 ? "No Crib" : "No Crib \(index + 1)", systemImage: "text.alignleft")
                     }
