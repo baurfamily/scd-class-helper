@@ -29,6 +29,7 @@ struct DanceDetailView: View {
     @Query(sort: \ClassPlan.date, order: .reverse) private var plans: [ClassPlan]
     @Query(filter: #Predicate<BookCollection> { $0.isActive }) private var activeCollections: [BookCollection]
     @AppStorage("showDanceAttachments") private var showDanceAttachments = true
+    @AppStorage("showTeachingNotes") private var showTeachingNotes = true
     @State private var musicRecording: DanceDetail.DanceRecording?
     @State private var notesExpanded = false
     @State private var teachingNotesExpanded = false
@@ -188,16 +189,18 @@ struct DanceDetailView: View {
                         Label("Notes", systemImage: "note.text")
                     }
                 }
+                if showTeachingNotes {
+                    DanceTeachingNotesSection(
+                        danceID: shown.id,
+                        isExpanded: $teachingNotesExpanded,
+                        onEdit: { page = .teachingNotes },
+                        onFullScreen: { page = .fullScreenTeachingNotes }
+                    )
+                    .id(shown.id)
+                }
                 if showDanceAttachments {
                     DanceAttachmentRow(danceID: summary.id)
                 }
-                DanceTeachingNotesSection(
-                    danceID: shown.id,
-                    isExpanded: $teachingNotesExpanded,
-                    onEdit: { page = .teachingNotes },
-                    onFullScreen: { page = .fullScreenTeachingNotes }
-                )
-                .id(shown.id)
             }
         }
     }

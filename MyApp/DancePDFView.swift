@@ -37,7 +37,10 @@ struct DanceAttachmentRow: View {
                 } label: {
                     Label(attachment.filename, systemImage: "paperclip")
                         .lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
                 .contextMenu {
                     Button("Replace Attachment…", systemImage: "arrow.triangle.2.circlepath") {
                         isImporting = true
@@ -47,9 +50,14 @@ struct DanceAttachmentRow: View {
                     }
                 }
             } else {
-                Button("Add Attachment", systemImage: "plus") {
+                Button {
                     isImporting = true
+                } label: {
+                    Label("Add Attachment", systemImage: "plus")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
             }
         }
         .fileImporter(isPresented: $isImporting, allowedContentTypes: [.item]) { result in

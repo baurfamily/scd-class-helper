@@ -3,6 +3,7 @@ import SwiftUI
 struct DatabaseSettingsView: View {
     @Environment(DatabaseUpdater.self) private var updater
     @AppStorage("showDanceAttachments") private var showDanceAttachments = true
+    @AppStorage("showTeachingNotes") private var showTeachingNotes = true
     @AppStorage(DanceDetailSection.orderKey) private var sectionOrder = DanceDetailSection.defaultOrderStorage
     @AppStorage(DanceDetailSection.visibilityKey) private var visibleSectionStorage = DanceDetailSection.defaultOrderStorage
     @AppStorage(DanceCribPreferences.orderKey) private var cribOrder = ""
@@ -45,6 +46,8 @@ struct DatabaseSettingsView: View {
                 }
             }
             Section("Dance Details") {
+                Toggle("Show Teaching Notes", isOn: $showTeachingNotes)
+                    .accessibilityIdentifier("danceDetailSection.teachingNotes")
                 Toggle("Show Attachments", isOn: $showDanceAttachments)
                     .accessibilityIdentifier("danceDetailSection.attachments")
                 ForEach(orderedSections) { section in
@@ -193,7 +196,7 @@ struct DatabaseSettingsView: View {
         sectionOrder = DanceDetailSection.defaultOrderStorage
         visibleSectionStorage = DanceDetailSection.defaultOrderStorage
         showDanceAttachments = true
-        cribOrder = ""
+        showTeachingNotes = true
         excludedCribSources = ""
         diagramOrder = ""
         excludedDiagramSources = ""
