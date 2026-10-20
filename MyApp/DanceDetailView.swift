@@ -28,6 +28,7 @@ struct DanceDetailView: View {
 
     @Query(sort: \ClassPlan.date, order: .reverse) private var plans: [ClassPlan]
     @Query(filter: #Predicate<BookCollection> { $0.isActive }) private var activeCollections: [BookCollection]
+    @AppStorage("showDanceAttachments") private var showDanceAttachments = true
     @State private var musicRecording: DanceDetail.DanceRecording?
     @State private var notesExpanded = false
     @State private var showAllPublications = false
@@ -156,6 +157,9 @@ struct DanceDetailView: View {
                     } label: {
                         Label("Notes", systemImage: "note.text")
                     }
+                }
+                if showDanceAttachments {
+                    DanceAttachmentRow(danceID: summary.id)
                 }
             }
         }

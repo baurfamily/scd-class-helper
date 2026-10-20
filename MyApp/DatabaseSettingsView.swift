@@ -2,6 +2,7 @@ import SwiftUI
 
 struct DatabaseSettingsView: View {
     @Environment(DatabaseUpdater.self) private var updater
+    @AppStorage("showDanceAttachments") private var showDanceAttachments = true
     @AppStorage(DanceDetailSection.orderKey) private var sectionOrder = DanceDetailSection.defaultOrderStorage
     @AppStorage(DanceDetailSection.visibilityKey) private var visibleSectionStorage = DanceDetailSection.defaultOrderStorage
     @AppStorage(DanceCribPreferences.orderKey) private var cribOrder = ""
@@ -44,6 +45,8 @@ struct DatabaseSettingsView: View {
                 }
             }
             Section("Dance Details") {
+                Toggle("Show Attachments", isOn: $showDanceAttachments)
+                    .accessibilityIdentifier("danceDetailSection.attachments")
                 ForEach(orderedSections) { section in
                     Toggle(section.title, isOn: Binding(
                         get: { visibleSections.contains(section) },
@@ -133,7 +136,7 @@ struct DatabaseSettingsView: View {
         ) {
             Button("Reset to Defaults", role: .destructive, action: resetPreferences)
         } message: {
-            Text("This restores dance-detail sections, crib sources, and diagram sources to their default order and visibility.")
+            Text("This restores dance-detail sections, attachments, crib sources, and diagram sources to their default order and visibility.")
         }
         .task {
             let sources = (try? await DanceDatabase.shared.cribSources()) ?? []
@@ -189,6 +192,7 @@ struct DatabaseSettingsView: View {
     private func resetPreferences() {
         sectionOrder = DanceDetailSection.defaultOrderStorage
         visibleSectionStorage = DanceDetailSection.defaultOrderStorage
+        showDanceAttachments = true
         cribOrder = ""
         excludedCribSources = ""
         diagramOrder = ""
