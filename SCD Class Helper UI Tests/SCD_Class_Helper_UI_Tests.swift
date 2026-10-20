@@ -154,28 +154,35 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
         XCTAssertFalse(app.buttons["edit-teaching-notes"].exists, "Teaching notes should start collapsed")
         disclosure.tap()
         app.buttons["edit-teaching-notes"].tap()
-        expectNavBar("Teaching Notes")
+        expectNavBar("Alpha Reel (R)")
 
         let editor = app.textViews["teaching-notes-editor"]
         XCTAssertTrue(editor.waitForExistence(timeout: 10), "Missing teaching notes editor\n\(app.debugDescription)")
         editor.tap()
-        editor.typeText("Remember the cast")
+        editor.typeText("# Title\n## Heading\n### Subheading\n#### Detail\n**Remember the cast**\n- Keep moving")
         app.buttons["Format Notes"].tap()
-        for option in ["Bold", "Italic", "Heading", "Subheading", "Bulleted List"] {
+        for option in ["Title", "Heading", "Subheading", "Sub-subheading", "Bold", "Italic", "Bulleted List"] {
             XCTAssertTrue(app.buttons[option].exists, "Missing \(option) formatting option")
         }
-        app.buttons["Heading"].tap()
-        app.buttons["Preview"].tap()
-        let preview = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Remember the cast")).firstMatch
-        XCTAssertTrue(preview.waitForExistence(timeout: 10))
+        app.buttons["Title"].tap()
+        let liveRendering = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Remember the cast")).firstMatch
+        XCTAssertTrue(liveRendering.waitForExistence(timeout: 10), "Markdown should render as it is typed")
 
-        navBar("Teaching Notes").buttons.firstMatch.tap()
+        navBar("Alpha Reel (R)").buttons.firstMatch.tap()
+        XCTAssertTrue(liveRendering.waitForExistence(timeout: 10), "Saved notes should render inline")
+        app.buttons["fullscreen-teaching-notes"].tap()
+        expectNavBar("Alpha Reel (R)")
+        let fullScreenNotes = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Remember the cast")).firstMatch
+        XCTAssertTrue(fullScreenNotes.waitForExistence(timeout: 10), "Full-screen notes should be read-only and rendered")
+        navBar("Alpha Reel (R)").buttons.firstMatch.tap()
         let inlineNotes = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Remember the cast")).firstMatch
         XCTAssertTrue(inlineNotes.waitForExistence(timeout: 10), "Saved notes should render inline")
         navBar("Alpha Reel (R)").buttons.firstMatch.tap()
         openDance("Alpha Reel")
-        app.buttons["teaching-notes-disclosure"].tap()
         let reopenedNotes = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Remember the cast")).firstMatch
+        if !reopenedNotes.exists {
+            app.buttons["teaching-notes-disclosure"].tap()
+        }
         XCTAssertTrue(reopenedNotes.waitForExistence(timeout: 10), "Teaching notes should persist when reopening a dance")
     }
 

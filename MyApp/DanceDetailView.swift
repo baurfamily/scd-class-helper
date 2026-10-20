@@ -30,6 +30,7 @@ struct DanceDetailView: View {
         case crib(Int)
         case diagram
         case teachingNotes
+        case fullScreenTeachingNotes
     }
 
     /// The dances in the list this one was opened from, in order, for stepping between them.
@@ -76,9 +77,12 @@ struct DanceDetailView: View {
                             Label("Notes", systemImage: "note.text")
                         }
                     }
-                    DanceTeachingNotesSection(danceID: shown.id, isExpanded: $teachingNotesExpanded) {
-                        page = .teachingNotes
-                    }
+                    DanceTeachingNotesSection(
+                        danceID: shown.id,
+                        isExpanded: $teachingNotesExpanded,
+                        onEdit: { page = .teachingNotes },
+                        onFullScreen: { page = .fullScreenTeachingNotes }
+                    )
                     .id(shown.id)
                 }
             }
@@ -333,13 +337,15 @@ private struct DanceTeachingNotesSection: View {
     let danceID: Int
     @Binding var isExpanded: Bool
     let onEdit: () -> Void
+    let onFullScreen: () -> Void
 
     @Query private var notes: [DanceTeachingNote]
 
-    init(danceID: Int, isExpanded: Binding<Bool>, onEdit: @escaping () -> Void) {
+    init(danceID: Int, isExpanded: Binding<Bool>, onEdit: @escaping () -> Void, onFullScreen: @escaping () -> Void) {
         self.danceID = danceID
         _isExpanded = isExpanded
         self.onEdit = onEdit
+        self.onFullScreen = onFullScreen
         let id = danceID
         _notes = Query(filter: #Predicate<DanceTeachingNote> { $0.danceID == id })
     }
@@ -347,8 +353,7 @@ private struct DanceTeachingNotesSection: View {
     var body: some View {
         DisclosureGroup(isExpanded: $isExpanded) {
             if let markdown = notes.first?.markdown, !markdown.isEmpty {
-                Text((try? AttributedString(markdown: markdown)) ?? AttributedString(markdown))
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                MarkdownText(markdown: markdown)
             } else {
                 Text("No teaching notes yet.")
                     .foregroundStyle(.secondary)
@@ -356,23 +361,41 @@ private struct DanceTeachingNotesSection: View {
             Button("Edit", systemImage: "pencil", action: onEdit)
                 .accessibilityIdentifier("edit-teaching-notes")
         } label: {
-            Label("Teaching Notes", systemImage: "note.text")
+            HStack {
+                Label("Teaching Notes", systemImage: "note.text")
+                Spacer()
+                Button("Full Screen", systemImage: "arrow.up.left.and.arrow.down.right", action: onFullScreen)
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("fullscreen-teaching-notes")
+            }
+            .contentShape(Rectangle())
         }
         .accessibilityIdentifier("teaching-notes-disclosure")
     }
 }
 
+private struct MarkdownText: View {
+    let markdown: String
+
+    var body: some View {
+        Text((try? AttributedString(markdown: markdown)) ?? AttributedString(markdown))
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 private struct DanceTeachingNotesEditorView: View {
     let danceID: Int
+    let title: String
 
     @Environment(\.modelContext) private var modelContext
     @Query private var notes: [DanceTeachingNote]
     @State private var markdown = ""
     @State private var storedNote: DanceTeachingNote?
-    @State private var showingPreview = false
 
-    init(danceID: Int) {
+    init(danceID: Int, title: String) {
         self.danceID = danceID
+        self.title = title
         let id = danceID
         _notes = Query(filter: #Predicate<DanceTeachingNote> { $0.danceID == id })
     }
@@ -380,34 +403,30 @@ private struct DanceTeachingNotesEditorView: View {
     var body: some View {
         Form {
             Section {
-                if showingPreview {
-                    Text((try? AttributedString(markdown: markdown)) ?? AttributedString(markdown))
-                        .frame(maxWidth: .infinity, minHeight: 180, alignment: .topLeading)
-                } else {
-                    Text("Use Format Notes to add emphasis, headings, or lists.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    TextEditor(text: $markdown)
-                        .frame(minHeight: 180)
-                        .accessibilityLabel("Teaching notes")
-                        .accessibilityIdentifier("teaching-notes-editor")
-                    Menu("Format Notes", systemImage: "textformat") {
-                        Button("Bold", systemImage: "bold") { append("**Bold text**") }
-                        Button("Italic", systemImage: "italic") { append("*Italic text*") }
-                        Button("Heading", systemImage: "textformat.size.larger") { append("# Heading") }
-                        Button("Subheading", systemImage: "textformat.size") { append("## Subheading") }
-                        Button("Bulleted List", systemImage: "list.bullet") { append("- List item\n- Another item") }
-                    }
+                Text("Markdown formatting appears below as you type.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                TextEditor(text: $markdown)
+                    .frame(minHeight: 180)
+                    .accessibilityLabel("Teaching notes")
+                    .accessibilityIdentifier("teaching-notes-editor")
+                Menu("Format Notes", systemImage: "textformat") {
+                    Button("Title", systemImage: "textformat.size.larger") { append("# Title") }
+                    Button("Heading", systemImage: "textformat.size.larger") { append("## Heading") }
+                    Button("Subheading", systemImage: "textformat.size") { append("### Subheading") }
+                    Button("Sub-subheading", systemImage: "textformat.size") { append("#### Sub-subheading") }
+                    Button("Bold", systemImage: "bold") { append("**Bold text**") }
+                    Button("Italic", systemImage: "italic") { append("*Italic text*") }
+                    Button("Bulleted List", systemImage: "list.bullet") { append("- List item\n- Another item") }
                 }
-
-                Picker("Notes display", selection: $showingPreview) {
-                    Text("Edit").tag(false)
-                    Text("Preview").tag(true)
+                if !markdown.isEmpty {
+                    Divider()
+                    MarkdownText(markdown: markdown)
+                        .accessibilityIdentifier("live-markdown-rendering")
                 }
-                .pickerStyle(.segmented)
             }
         }
-        .navigationTitle("Teaching Notes")
+        .navigationTitle(title)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
@@ -440,6 +459,33 @@ private struct DanceTeachingNotesEditorView: View {
             modelContext.insert(note)
             storedNote = note
         }
+    }
+}
+
+private struct FullScreenTeachingNotesView: View {
+    let title: String
+    let danceID: Int
+
+    @Query private var notes: [DanceTeachingNote]
+
+    init(title: String, danceID: Int) {
+        self.title = title
+        self.danceID = danceID
+        let id = danceID
+        _notes = Query(filter: #Predicate<DanceTeachingNote> { $0.danceID == id })
+    }
+
+    var body: some View {
+        let markdown = notes.first?.markdown ?? ""
+        ScrollView {
+            MarkdownText(markdown: markdown.isEmpty ? "No teaching notes yet." : markdown)
+                .padding()
+        }
+        .navigationTitle(title)
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
+        #endif
     }
 }
 
@@ -723,7 +769,13 @@ private struct DancePageView: View {
                     ProgressView().navigationTitle(summary.titleWithType)
                 }
             case .teachingNotes:
-                DanceTeachingNotesEditorView(danceID: model.shown.id)
+                DanceTeachingNotesEditorView(danceID: model.shown.id, title: model.shown.titleWithType)
+                    .id(model.shown.id)
+            case .fullScreenTeachingNotes:
+                FullScreenTeachingNotesView(
+                    title: model.shown.titleWithType,
+                    danceID: model.shown.id
+                )
                     .id(model.shown.id)
             case .crib(let index):
                 if let detail = model.detail {
