@@ -162,6 +162,7 @@ private struct DanceAttachmentReader: View {
     @State private var penSize: CGFloat = 3
     @State private var penColor: MarkupColor = .red
     @State private var inkStyle: InkStyle = .pen
+    @State private var markupHistory = MarkupHistory()
 
     var body: some View {
         Group {
@@ -169,7 +170,12 @@ private struct DanceAttachmentReader: View {
                 #if os(iOS)
                 VStack(spacing: 0) {
                     if UIDevice.current.userInterfaceIdiom == .pad {
-                        AttachmentMarkupToolbar(penSize: $penSize, penColor: $penColor, inkStyle: $inkStyle)
+                        AttachmentMarkupToolbar(
+                            penSize: $penSize,
+                            penColor: $penColor,
+                            inkStyle: $inkStyle,
+                            history: markupHistory
+                        )
                             .padding(.horizontal)
                             .padding(.vertical, 8)
                             .background(.bar)
@@ -181,7 +187,8 @@ private struct DanceAttachmentReader: View {
                         modelContext: modelContext,
                         penColor: penColor,
                         penSize: penSize,
-                        inkStyle: inkStyle
+                        inkStyle: inkStyle,
+                        history: markupHistory
                     )
                 }
                 #elseif os(macOS)
@@ -209,29 +216,17 @@ private struct AttachmentMarkupToolbar: View {
     @Binding var penSize: CGFloat
     @Binding var penColor: MarkupColor
     @Binding var inkStyle: InkStyle
-
-    private let sizes: [CGFloat] = [2, 5, 9, 14]
+    let history: MarkupHistory
 
     var body: some View {
-        HStack(spacing: 14) {
-            ForEach(Array(sizes.enumerated()), id: \.offset) { index, size in
-                Button {
-                    penSize = size
-                } label: {
-                    Capsule()
-                        .fill(penSize == size ? Color.accentColor : Color.primary)
-                        .frame(width: 24, height: [3, 6, 9, 13][index])
-                        .frame(width: 32, height: 36)
-                        .background {
-                            if penSize == size {
-                                RoundedRectangle(cornerRadius: 7)
-                                    .fill(Color.accentColor.opacity(0.12))
-                            }
-                        }
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(["Fine", "Medium", "Broad", "Extra Broad"][index] + " stroke")
-            }
+        HStack(spacing: 10) {
+            Slider(value: $penSize, in: 1...35, step: 1)
+                .frame(width: 120)
+                .accessibilityLabel("Brush size")
+            Capsule()
+                .fill(Color.primary)
+                .frame(width: 30, height: min(max(penSize, 2), 24))
+                .frame(width: 32, height: 36)
 
             Divider().frame(height: 28)
 
@@ -274,6 +269,26 @@ private struct AttachmentMarkupToolbar: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("\(color.rawValue.capitalized) ink")
             }
+
+            Divider().frame(height: 28)
+
+            Button {
+                history.undo()
+            } label: {
+                Image(systemName: "arrow.uturn.backward")
+                    .frame(width: 30, height: 36)
+            }
+            .disabled(!history.canUndo)
+            .accessibilityLabel("Undo")
+
+            Button {
+                history.redo()
+            } label: {
+                Image(systemName: "arrow.uturn.forward")
+                    .frame(width: 30, height: 36)
+            }
+            .disabled(!history.canRedo)
+            .accessibilityLabel("Redo")
         }
         .frame(maxWidth: .infinity)
     }
@@ -308,6 +323,23 @@ private enum MarkupColor: String, CaseIterable, Identifiable {
     }
 }
 
+@Observable
+@MainActor
+private final class MarkupHistory {
+    private(set) var canUndo = false
+    private(set) var canRedo = false
+    var performUndo: (() -> Void)?
+    var performRedo: (() -> Void)?
+
+    func undo() { performUndo?() }
+    func redo() { performRedo?() }
+
+    func update(canUndo: Bool, canRedo: Bool) {
+        self.canUndo = canUndo
+        self.canRedo = canRedo
+    }
+}
+
 #if os(iOS)
 import PencilKit
 import UIKit
@@ -320,6 +352,7 @@ private struct PDFMarkupView: UIViewRepresentable {
     let penColor: MarkupColor
     let penSize: CGFloat
     let inkStyle: InkStyle
+    let history: MarkupHistory
 
     func makeCoordinator() -> Coordinator {
         Coordinator(
@@ -328,7 +361,8 @@ private struct PDFMarkupView: UIViewRepresentable {
             modelContext: modelContext,
             penColor: penColor,
             penSize: penSize,
-            inkStyle: inkStyle
+            inkStyle: inkStyle,
+            history: history
         )
     }
 
@@ -353,6 +387,8 @@ private struct PDFMarkupView: UIViewRepresentable {
     static func dismantleUIView(_ view: PDFView, coordinator: Coordinator) {
         coordinator.flush()
         view.pageOverlayViewProvider = nil
+        coordinator.history.performUndo = nil
+        coordinator.history.performRedo = nil
     }
 
     @MainActor
@@ -367,6 +403,7 @@ private struct PDFMarkupView: UIViewRepresentable {
         private var penColor: MarkupColor
         private var penSize: CGFloat
         private var inkStyle: InkStyle
+        let history: MarkupHistory
         private var hasChanges = false
 
         init(
@@ -375,13 +412,18 @@ private struct PDFMarkupView: UIViewRepresentable {
             modelContext: ModelContext,
             penColor: MarkupColor,
             penSize: CGFloat,
-            inkStyle: InkStyle
+            inkStyle: InkStyle,
+            history: MarkupHistory
         ) {
             self.danceID = danceID
             self.modelContext = modelContext
             self.penColor = penColor
             self.penSize = penSize
             self.inkStyle = inkStyle
+            self.history = history
+            super.init()
+            history.performUndo = { [weak self] in self?.undo() }
+            history.performRedo = { [weak self] in self?.redo() }
             pageDrawings = (try? JSONDecoder().decode([PageDrawing].self, from: markupData))
                 .map { Dictionary(uniqueKeysWithValues: $0.map { ($0.page, $0.data) }) } ?? [:]
         }
@@ -391,6 +433,7 @@ private struct PDFMarkupView: UIViewRepresentable {
             canvas.backgroundColor = .clear
             canvas.isOpaque = false
             canvas.isScrollEnabled = false
+            canvas.overrideUserInterfaceStyle = .light
             canvas.drawingPolicy = .pencilOnly
             canvas.delegate = self
             let index = pdfView.document?.index(for: page) ?? NSNotFound
@@ -412,6 +455,8 @@ private struct PDFMarkupView: UIViewRepresentable {
             } else {
                 pageDrawings[index] = canvasView.drawing.dataRepresentation()
             }
+            activeCanvas = canvasView
+            refreshHistory()
             hasChanges = true
             saveWorkItem?.cancel()
             let workItem = DispatchWorkItem { [weak self] in self?.flush() }
@@ -426,6 +471,25 @@ private struct PDFMarkupView: UIViewRepresentable {
             for canvas in canvases.values {
                 updateTool(on: canvas)
             }
+        }
+
+        private weak var activeCanvas: PKCanvasView?
+
+        private func undo() {
+            activeCanvas?.undoManager?.undo()
+            refreshHistory()
+        }
+
+        private func redo() {
+            activeCanvas?.undoManager?.redo()
+            refreshHistory()
+        }
+
+        private func refreshHistory() {
+            history.update(
+                canUndo: activeCanvas?.undoManager?.canUndo ?? false,
+                canRedo: activeCanvas?.undoManager?.canRedo ?? false
+            )
         }
 
         func flush() {
