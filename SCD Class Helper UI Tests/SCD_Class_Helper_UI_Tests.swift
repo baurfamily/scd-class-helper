@@ -196,9 +196,13 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Crib – RSCDS"].waitForExistence(timeout: 10), "Crib source metadata should remain in the expanded header")
         let cribNotesToggle = app.buttons["crib-teaching-notes-toggle"]
         XCTAssertTrue(cribNotesToggle.waitForExistence(timeout: 10), "Expanded crib should offer teaching notes")
+        XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Remember the cast")).firstMatch.exists, "Teaching notes should stay hidden until requested")
         cribNotesToggle.tap()
-        XCTAssertTrue(app.buttons["Show Crib"].waitForExistence(timeout: 10), "The notes view should offer a way to restore the crib")
+        let showCrib = app.buttons["Show Crib"]
+        XCTAssertTrue(showCrib.waitForExistence(timeout: 10), "The notes view should offer a way to restore the crib")
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Remember the cast")).firstMatch.waitForExistence(timeout: 10))
+        showCrib.tap()
+        XCTAssertTrue(app.staticTexts["1–8"].waitForExistence(timeout: 10), "Closing teaching notes should restore the crib")
     }
 
     @MainActor

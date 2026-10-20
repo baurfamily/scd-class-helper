@@ -591,9 +591,7 @@ private struct FullScreenCribView: View {
                     }
                 }
 
-                if showingTeachingNotes {
-                    fittingNotes(markdown)
-                } else if !markdown.isEmpty {
+                if showingTeachingNotes && !markdown.isEmpty {
                     fittingCribAndNotes(markdown, landscape: geometry.size.width > geometry.size.height)
                 } else {
                     fittingCrib()
@@ -618,18 +616,6 @@ private struct FullScreenCribView: View {
             combined(size: 16, markdown: markdown, landscape: landscape)
             combined(size: 14, markdown: markdown, landscape: landscape)
             combined(size: 12, markdown: markdown, landscape: landscape)
-            notesContent(markdown, size: 24)
-            notesContent(markdown, size: 20)
-            notesContent(markdown, size: 16)
-            notesContent(markdown, size: 12)
-            notesContent(markdown, size: 9)
-        }
-    }
-
-    @ViewBuilder
-    private func fittingNotes(_ markdown: String) -> some View {
-        ViewThatFits(in: .vertical) {
-            notesContent(markdown, size: 30)
             notesContent(markdown, size: 24)
             notesContent(markdown, size: 20)
             notesContent(markdown, size: 16)
