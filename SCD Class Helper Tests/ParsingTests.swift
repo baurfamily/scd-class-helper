@@ -64,6 +64,24 @@ struct TextHelperTests {
     }
 }
 
+struct DanceDetailSectionTests {
+    @Test func defaultsToAllSectionsInStandardOrder() {
+        #expect(DanceDetailSection.ordered(from: "") == DanceDetailSection.allCases)
+        #expect(DanceDetailSection.visible(from: DanceDetailSection.defaultOrderStorage) == Set(DanceDetailSection.allCases))
+    }
+
+    @Test func restoresMissingAndInvalidOrderEntries() {
+        #expect(DanceDetailSection.ordered(from: "videos,unknown,summary,videos") == [
+            .videos, .summary, .cribs, .diagram, .recordings, .links, .publications
+        ])
+    }
+
+    @Test func visibilityCanSelectSectionsIndependently() {
+        #expect(DanceDetailSection.visible(from: "summary,recordings") == [.summary, .recordings])
+        #expect(DanceDetailSection.visible(from: "").isEmpty)
+    }
+}
+
 struct CribParserTests {
     @Test func parsesBarRanges() throws {
         let text = """

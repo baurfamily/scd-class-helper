@@ -2,9 +2,43 @@ import SwiftUI
 
 struct DatabaseSettingsView: View {
     @Environment(DatabaseUpdater.self) private var updater
+    @AppStorage(DanceDetailSection.orderKey) private var sectionOrder = DanceDetailSection.defaultOrderStorage
+    @AppStorage(DanceDetailSection.visibilityKey) private var visibleSectionStorage = DanceDetailSection.defaultOrderStorage
+
+    private var orderedSections: [DanceDetailSection] {
+        DanceDetailSection.ordered(from: sectionOrder)
+    }
+
+    private var visibleSections: Set<DanceDetailSection> {
+        DanceDetailSection.visible(from: visibleSectionStorage)
+    }
 
     var body: some View {
-        Form {
+        List {
+            Section("Dance Details") {
+                ForEach(orderedSections) { section in
+                    Toggle(section.title, isOn: Binding(
+                        get: { visibleSections.contains(section) },
+                        set: { isVisible in
+                            var visible = visibleSections
+                            if isVisible {
+                                visible.insert(section)
+                            } else {
+                                visible.remove(section)
+                            }
+                            visibleSectionStorage = DanceDetailSection.storageValue(
+                                for: DanceDetailSection.allCases.filter { visible.contains($0) }
+                            )
+                        }
+                    ))
+                    .accessibilityIdentifier("danceDetailSection.\(section.rawValue)")
+                }
+                .onMove { source, destination in
+                    var reordered = orderedSections
+                    reordered.move(fromOffsets: source, toOffset: destination)
+                    sectionOrder = DanceDetailSection.storageValue(for: reordered)
+                }
+            }
             Section("Dance Database") {
                 if let version = updater.dumpVersion {
                     LabeledContent("Data from", value: formatted(version))
@@ -37,6 +71,11 @@ struct DatabaseSettingsView: View {
             }
         }
         .navigationTitle("Settings")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                EditButton()
+            }
+        }
     }
 
     private func formatted(_ version: String) -> String {
