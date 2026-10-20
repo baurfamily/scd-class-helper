@@ -39,5 +39,5 @@ struct ContentView: View {
 #Preview {
     ContentView()
         .environment(DatabaseUpdater())
-        .modelContainer(for: [SavedList.self, ClassPlan.self, ClassPlanItem.self, OwnedPublication.self, BookCollection.self, CollectionBook.self, ListSubscription.self, SubscribedList.self, DanceAttachment.self], inMemory: true)
+        .modelContainer(for: [SavedList.self, ClassPlan.self, ClassPlanItem.self, DanceTeachingNote.self, OwnedPublication.self, BookCollection.self, CollectionBook.self, ListSubscription.self, SubscribedList.self, DanceAttachment.self], inMemory: true)
 }
