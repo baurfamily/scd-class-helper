@@ -8,7 +8,7 @@ struct SubscriptionTests {
     private static var containers: [ModelContainer] = []
 
     private func makeContext() throws -> ModelContext {
-        let schema = Schema([SavedList.self, ClassPlan.self, ClassPlanItem.self, OwnedPublication.self, BookCollection.self, CollectionBook.self, ListSubscription.self, SubscribedList.self])
+        let schema = Schema([SavedList.self, ClassPlan.self, ClassPlanItem.self, OwnedPublication.self, BookCollection.self, CollectionBook.self, ListSubscription.self, SubscribedList.self, DanceAttachment.self])
         let container = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none))
         Self.containers.append(container)
         return container.mainContext

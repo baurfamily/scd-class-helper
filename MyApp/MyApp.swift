@@ -20,12 +20,12 @@ import SwiftData
     }
 }
 
-/// Personal data (lists, collections, saved lists) lives in SwiftData and syncs through the
+/// Personal data (lists, collections, saved lists, dance attachments) lives in SwiftData and syncs through the
 /// user's private iCloud database once the iCloud/CloudKit capability is enabled. The dance
 /// database is public and is downloaded separately on each device, so it isn't synced.
 enum PersonalData {
     static let container: ModelContainer = {
-        let schema = Schema([SavedList.self, ClassPlan.self, ClassPlanItem.self, DanceTeachingNote.self, OwnedPublication.self, BookCollection.self, CollectionBook.self, ListSubscription.self, SubscribedList.self])
+        let schema = Schema([SavedList.self, ClassPlan.self, ClassPlanItem.self, DanceTeachingNote.self, OwnedPublication.self, BookCollection.self, CollectionBook.self, ListSubscription.self, SubscribedList.self, DanceAttachment.self])
         #if DEBUG
         if TestMode.isUITesting {
             do {

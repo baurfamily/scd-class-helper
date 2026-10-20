@@ -9,7 +9,7 @@ struct PersonalDataTests {
     private static var containers: [ModelContainer] = []
 
     private func makeContext() throws -> ModelContext {
-        let schema = Schema([SavedList.self, ClassPlan.self, ClassPlanItem.self, OwnedPublication.self, BookCollection.self, CollectionBook.self, ListSubscription.self, SubscribedList.self])
+        let schema = Schema([SavedList.self, ClassPlan.self, ClassPlanItem.self, OwnedPublication.self, BookCollection.self, CollectionBook.self, ListSubscription.self, SubscribedList.self, DanceAttachment.self])
         let container = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none))
         Self.containers.append(container)
         return container.mainContext
@@ -28,6 +28,32 @@ struct PersonalDataTests {
         plan.append(ClassPlanItem(kind: .note, text: "C"))
         #expect(plan.sortedItems.map(\.text) == ["A", "B", "C"])
         #expect(plan.sortedItems.map(\.order) == [0, 1, 2])
+    }
+
+    @Test func danceAttachmentsPersistTheirTypeAndMarkup() throws {
+        let context = try makeContext()
+        let pdfData = Data("%PDF-1.7 test".utf8)
+        let markupData = Data("marked-up pages".utf8)
+        context.insert(DanceAttachment(danceID: 42, filename: "Instructions.pdf", pdfData: pdfData, markupData: markupData))
+        context.insert(DanceAttachment(
+            danceID: 43,
+            filename: "Notes.txt",
+            pdfData: Data("dance notes".utf8),
+            contentTypeIdentifier: "public.plain-text"
+        ))
+        try context.save()
+
+        let descriptor = FetchDescriptor<DanceAttachment>(predicate: #Predicate { $0.danceID == 42 })
+        let attachment = try #require(try context.fetch(descriptor).first)
+        #expect(attachment.filename == "Instructions.pdf")
+        #expect(attachment.pdfData == pdfData)
+        #expect(attachment.markupData == markupData)
+        #expect(attachment.contentTypeIdentifier == "com.adobe.pdf")
+
+        let textDescriptor = FetchDescriptor<DanceAttachment>(predicate: #Predicate { $0.danceID == 43 })
+        let textAttachment = try #require(try context.fetch(textDescriptor).first)
+        #expect(textAttachment.contentTypeIdentifier == "public.plain-text")
+        #expect(textAttachment.pdfData == Data("dance notes".utf8))
     }
 
     @Test func moveReorders() throws {
