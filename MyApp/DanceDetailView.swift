@@ -448,13 +448,58 @@ private enum TeachingNotesText {
                 options: [.documentType: NSAttributedString.DocumentType.rtf],
                 documentAttributes: nil
            ) {
-            return AttributedString(richText)
+            return swiftUIString(from: richText)
         }
         return (try? AttributedString(markdown: note.markdown)) ?? AttributedString(note.markdown)
     }
 
-    static func data(from text: AttributedString) -> Data? {
-        let richText = NSAttributedString(text)
+    #if canImport(AppKit)
+    private typealias PlatformFont = NSFont
+    #else
+    private typealias PlatformFont = UIFont
+    #endif
+
+    // RTF round-trips platform fonts, not SwiftUI fonts, so convert in both directions.
+    private static func swiftUIString(from richText: NSAttributedString) -> AttributedString {
+        var result = AttributedString()
+        richText.enumerateAttributes(in: NSRange(location: 0, length: richText.length)) { attributes, range, _ in
+            var piece = AttributedString(richText.attributedSubstring(from: range).string)
+            if let platformFont = attributes[.font] as? PlatformFont {
+                let traits = platformFont.fontDescriptor.symbolicTraits
+                #if canImport(AppKit)
+                let isBold = traits.contains(.bold)
+                let isItalic = traits.contains(.italic)
+                #else
+                let isBold = traits.contains(.traitBold)
+                let isItalic = traits.contains(.traitItalic)
+                #endif
+                piece.font = Font.system(size: platformFont.pointSize).bold(isBold).italic(isItalic)
+            }
+            result.append(piece)
+        }
+        return result
+    }
+
+    static func data(from text: AttributedString, in context: Font.Context) -> Data? {
+        let richText = NSMutableAttributedString()
+        for run in text.runs {
+            let string = String(text[run.range].characters)
+            let resolved = (run.font ?? .body).resolve(in: context)
+            let size = resolved.pointSize
+            #if canImport(AppKit)
+            var font = NSFont.systemFont(ofSize: size, weight: resolved.isBold ? .bold : .regular)
+            if resolved.isItalic {
+                font = NSFontManager.shared.convert(font, toHaveTrait: .italicFontMask)
+            }
+            #else
+            var traits: UIFontDescriptor.SymbolicTraits = []
+            if resolved.isBold { traits.insert(.traitBold) }
+            if resolved.isItalic { traits.insert(.traitItalic) }
+            let base = UIFont.systemFont(ofSize: size)
+            let font = base.fontDescriptor.withSymbolicTraits(traits).map { UIFont(descriptor: $0, size: size) } ?? base
+            #endif
+            richText.append(NSAttributedString(string: string, attributes: [.font: font]))
+        }
         return try? richText.data(
             from: NSRange(location: 0, length: richText.length),
             documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf]
@@ -506,6 +551,7 @@ private struct DanceTeachingNotesEditorView: View {
                     Button("Bulleted List", systemImage: "list.bullet", action: addBullets)
                         .accessibilityIdentifier("teaching-notes-bulleted-list")
                 }
+                .buttonStyle(.borderless)
                 .labelStyle(.iconOnly)
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel("Text formatting")
@@ -617,10 +663,10 @@ private struct DanceTeachingNotesEditorView: View {
             if plainText.isEmpty {
                 modelContext.delete(note)
                 storedNote = nil
-            } else if let data = TeachingNotesText.data(from: value) {
+            } else if let data = TeachingNotesText.data(from: value, in: fontContext) {
                 note.richTextData = data
             }
-        } else if !plainText.isEmpty, let data = TeachingNotesText.data(from: value) {
+        } else if !plainText.isEmpty, let data = TeachingNotesText.data(from: value, in: fontContext) {
             let note = DanceTeachingNote(danceID: danceID, richTextData: data)
             modelContext.insert(note)
             storedNote = note
