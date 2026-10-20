@@ -73,6 +73,25 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
         app.buttons["Settings"].tap()
         expectNavBar("Settings")
         XCTAssertTrue(app.staticTexts["Publications"].waitForExistence(timeout: 10), "Missing publication stats\n\(app.debugDescription)")
+        XCTAssertLessThan(
+            app.staticTexts["Dance Details"].frame.minY,
+            app.staticTexts["Crib order"].frame.minY,
+            "Crib preferences should follow dance-detail settings"
+        )
+        XCTAssertLessThan(
+            app.staticTexts["Crib order"].frame.minY,
+            app.staticTexts["Diagram order"].frame.minY,
+            "Diagram preferences should follow crib preferences"
+        )
+        let resetButton = app.buttons["Reset to Defaults"].firstMatch
+        var swipes = 0
+        while !resetButton.isHittable && swipes < 5 {
+            app.swipeUp()
+            swipes += 1
+        }
+        resetButton.tap()
+        XCTAssertTrue(app.buttons.matching(identifier: "Reset to Defaults").count >= 2)
+        app.buttons["Reset to Defaults"].lastMatch.tap()
         app.buttons["Done"].tap()
         expectNavBar("My Lists")
     }

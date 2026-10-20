@@ -126,6 +126,22 @@ struct DanceDatabaseTests {
         let db = try await makeDatabase()
         let cribs = try #require(try await db.detail(id: 1)).cribs
         #expect(cribs.map(\.source) == ["RSCDS", "Test Cribs"])
+        #expect(cribs.map(\.sourceID) == [1, 2])
+    }
+
+    @Test func cribSourcesIncludeAvailableCounts() async throws {
+        let db = try await makeDatabase()
+        #expect(try await db.cribSources() == [
+            DanceCribSource(id: 1, name: "RSCDS", cribCount: 3),
+            DanceCribSource(id: 2, name: "Test Cribs", cribCount: 1),
+        ])
+    }
+
+    @Test func diagramSourcesIncludeAvailableCounts() async throws {
+        let db = try await makeDatabase()
+        #expect(try await db.diagramSources() == [
+            DanceDiagramSource(id: DanceDiagramPreferences.keithRoseSourceID, name: "Keith Rose", diagramCount: 2)
+        ])
     }
 
     @Test func videosAreBestQualityFirst() async throws {

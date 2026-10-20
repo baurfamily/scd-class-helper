@@ -7,10 +7,24 @@ struct DanceDetailView: View {
     private let start: DanceSummary
     @State private var model: DanceDetailModel
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @AppStorage(DanceDetailSection.orderKey) private var sectionOrder = DanceDetailSection.defaultOrderStorage
+    @AppStorage(DanceDetailSection.visibilityKey) private var visibleSectionStorage = DanceDetailSection.defaultOrderStorage
+    @AppStorage(DanceCribPreferences.orderKey) private var cribOrder = ""
+    @AppStorage(DanceCribPreferences.excludedKey) private var excludedCribSources = ""
+    @AppStorage(DanceDiagramPreferences.excludedKey) private var excludedDiagramSources = ""
 
     private var summary: DanceSummary { model.summary }
     private var detail: DanceDetail? { model.detail }
     private var errorMessage: String? { model.errorMessage }
+    private var orderedSections: [DanceDetailSection] { DanceDetailSection.ordered(from: sectionOrder) }
+    private var visibleSections: Set<DanceDetailSection> { DanceDetailSection.visible(from: visibleSectionStorage) }
+    private var orderedCribs: [DanceCribPreferences.OrderedCrib] {
+        DanceCribPreferences.orderedCribs(
+            detail?.cribs ?? [],
+            order: cribOrder,
+            excluded: DanceCribPreferences.excludedSourceIDs(from: excludedCribSources)
+        )
+    }
 
     @Query(sort: \ClassPlan.date, order: .reverse) private var plans: [ClassPlan]
     @Query(filter: #Predicate<BookCollection> { $0.isActive }) private var activeCollections: [BookCollection]
@@ -63,104 +77,14 @@ struct DanceDetailView: View {
             if let errorMessage {
                 Text(errorMessage).foregroundStyle(.red)
             }
-            Section {
-                summaryRow
-                if let detail {
-                    intensityRow(detail)
-                    if !detail.notes.isEmpty {
-                        DisclosureGroup(isExpanded: $notesExpanded) {
-                            Text(detail.notes)
-                        } label: {
-                            Label("Notes", systemImage: "note.text")
-                        }
-                    }
+            ForEach(orderedSections.filter { visibleSections.contains($0) }) { section in
+                if section == .summary {
+                    summarySection(detail)
+                } else if let detail {
+                    detailSection(section, detail: detail)
                 }
             }
-            if let detail {
-                ForEach(Array(detail.cribs.enumerated()), id: \.element.id) { index, crib in
-                    CribSection(crib: crib, bars: shown.bars, startsExpanded: index == 0) { page = .crib(index) }
-                }
-                if detail.diagram != nil {
-                    Section("Diagram") {
-                        DiagramImageView(image: model.diagramImage, failed: model.diagramFailed)
-                            .contentShape(Rectangle())
-                            .onTapGesture { page = .diagram }
-                        Text("Diagram: Keith Rose").font(.caption2).foregroundStyle(.secondary)
-                    }
-                }
-                if !detail.videos.isEmpty {
-                    Section("Videos") {
-                        ForEach(limited(detail.videos, showAll: showAllVideos)) { video in
-                            HStack {
-                                Button {
-                                    playingVideo = video
-                                } label: {
-                                    HStack {
-                                        Image(systemName: "play.rectangle.fill")
-                                        VStack(alignment: .leading) {
-                                            Text(video.title.isEmpty ? "Video" : video.title).foregroundStyle(.primary).lineLimit(1)
-                                            if !video.credit.isEmpty {
-                                                Text(video.credit).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                                            }
-                                        }
-                                        Spacer(minLength: 0)
-                                    }
-                                    .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                                .contextMenu {
-                                    if !video.credit.isEmpty {
-                                        Button("Show Full Description", systemImage: "text.alignleft") { describedVideo = video }
-                                    }
-                                }
-                                Link(destination: video.url) {
-                                    Image(systemName: "arrow.up.right.square")
-                                }
-                                .buttonStyle(.borderless)
-                            }
-                        }
-                        if detail.videos.count > Self.collapseThreshold {
-                            expandToggle(isExpanded: $showAllVideos, total: detail.videos.count, noun: "Videos")
-                        }
-                    }
-                }
-                if !detail.recordings.isEmpty {
-                    Section("Recordings") {
-                        ForEach(limited(detail.recordings, showAll: showAllRecordings)) { recording in
-                            Button {
-                                musicRecording = recording
-                            } label: {
-                                HStack {
-                                    VStack(alignment: .leading) {
-                                        Text(recording.name).foregroundStyle(.primary)
-                                        Text([recording.artist, recording.album].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
-                                            .font(.subheadline).foregroundStyle(.secondary)
-                                    }
-                                    Spacer()
-                                    Image(systemName: "play.circle")
-                                }
-                            }
-                        }
-                        if detail.recordings.count > Self.collapseThreshold {
-                            expandToggle(isExpanded: $showAllRecordings, total: detail.recordings.count, noun: "Recordings")
-                        }
-                    }
-                }
-                if !detail.links.isEmpty {
-                    Section("Links") {
-                        ForEach(detail.links) { link in
-                            Link(destination: link.url) {
-                                HStack {
-                                    Text(link.url.host() ?? link.url.absoluteString).lineLimit(1)
-                                    Spacer()
-                                    Image(systemName: "arrow.up.right.square")
-                                }
-                            }
-                        }
-                    }
-                }
-                publicationsSection(detail)
-            } else if errorMessage == nil {
+            if detail == nil && errorMessage == nil {
                 ProgressView()
             }
         }
@@ -217,6 +141,127 @@ struct DanceDetailView: View {
             }
             // Runs again when returning from a pushed page, so only load on first appearance.
             if model.startedID != start.id { model.startedID = start.id; model.show(start) }
+        }
+    }
+
+    @ViewBuilder
+    private func summarySection(_ detail: DanceDetail?) -> some View {
+        Section("Summary") {
+            summaryRow
+            if let detail {
+                intensityRow(detail)
+                if !detail.notes.isEmpty {
+                    DisclosureGroup(isExpanded: $notesExpanded) {
+                        Text(detail.notes)
+                    } label: {
+                        Label("Notes", systemImage: "note.text")
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func detailSection(_ section: DanceDetailSection, detail: DanceDetail) -> some View {
+        switch section {
+        case .summary:
+            EmptyView()
+        case .cribs:
+            ForEach(orderedCribs) { entry in
+                CribSection(
+                    crib: entry.crib,
+                    bars: shown.bars,
+                    startsExpanded: entry.id == orderedCribs.first?.id
+                ) {
+                    page = .crib(entry.index)
+                }
+            }
+        case .diagram:
+            if let diagram = detail.diagram,
+               !DanceDiagramPreferences.excludedSourceIDs(from: excludedDiagramSources).contains(diagram.sourceID) {
+                Section("Diagram") {
+                    DiagramImageView(image: model.diagramImage, failed: model.diagramFailed)
+                        .contentShape(Rectangle())
+                        .onTapGesture { page = .diagram }
+                    Text("Diagram: Keith Rose").font(.caption2).foregroundStyle(.secondary)
+                }
+            }
+        case .videos:
+            if !detail.videos.isEmpty {
+                Section("Videos") {
+                    ForEach(limited(detail.videos, showAll: showAllVideos)) { video in
+                        HStack {
+                            Button {
+                                playingVideo = video
+                            } label: {
+                                HStack {
+                                    Image(systemName: "play.rectangle.fill")
+                                    VStack(alignment: .leading) {
+                                        Text(video.title.isEmpty ? "Video" : video.title).foregroundStyle(.primary).lineLimit(1)
+                                        if !video.credit.isEmpty {
+                                            Text(video.credit).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                                        }
+                                    }
+                                    Spacer(minLength: 0)
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .contextMenu {
+                                if !video.credit.isEmpty {
+                                    Button("Show Full Description", systemImage: "text.alignleft") { describedVideo = video }
+                                }
+                            }
+                            Link(destination: video.url) {
+                                Image(systemName: "arrow.up.right.square")
+                            }
+                            .buttonStyle(.borderless)
+                        }
+                    }
+                    if detail.videos.count > Self.collapseThreshold {
+                        expandToggle(isExpanded: $showAllVideos, total: detail.videos.count, noun: "Videos")
+                    }
+                }
+            }
+        case .recordings:
+            if !detail.recordings.isEmpty {
+                Section("Recordings") {
+                    ForEach(limited(detail.recordings, showAll: showAllRecordings)) { recording in
+                        Button {
+                            musicRecording = recording
+                        } label: {
+                            HStack {
+                                VStack(alignment: .leading) {
+                                    Text(recording.name).foregroundStyle(.primary)
+                                    Text([recording.artist, recording.album].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
+                                        .font(.subheadline).foregroundStyle(.secondary)
+                                }
+                                Spacer()
+                                Image(systemName: "play.circle")
+                            }
+                        }
+                    }
+                    if detail.recordings.count > Self.collapseThreshold {
+                        expandToggle(isExpanded: $showAllRecordings, total: detail.recordings.count, noun: "Recordings")
+                    }
+                }
+            }
+        case .links:
+            if !detail.links.isEmpty {
+                Section("Links") {
+                    ForEach(detail.links) { link in
+                        Link(destination: link.url) {
+                            HStack {
+                                Text(link.url.host() ?? link.url.absoluteString).lineLimit(1)
+                                Spacer()
+                                Image(systemName: "arrow.up.right.square")
+                            }
+                        }
+                    }
+                }
+            }
+        case .publications:
+            publicationsSection(detail)
         }
     }
 
