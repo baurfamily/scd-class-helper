@@ -206,9 +206,8 @@ struct DanceDetailView: View {
                 page: $0,
                 showingTeachingNotesInCrib: $showingTeachingNotesInCrib,
                 onDoneEditing: {
-                    page = nil
+                    page = .fullScreenTeachingNotes
                     showingTeachingNotesInCrib = false
-                    teachingNotesExpanded = true
                 },
                 onEditTeachingNotes: { page = .teachingNotes }
             )
@@ -237,6 +236,12 @@ struct DanceDetailView: View {
             showAllVideos = false
             teachingNotesExpanded = false
             showingTeachingNotesInCrib = false
+        }
+        .onChange(of: page) { oldPage, newPage in
+            if case .teachingNotes = oldPage, newPage == nil {
+                teachingNotesExpanded = true
+                showingTeachingNotesInCrib = false
+            }
         }
         .task(id: start.id) {
             // On iPhone the host's selection isn't touched while stepping, since changing it rebuilds the pushed detail.
