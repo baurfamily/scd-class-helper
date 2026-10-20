@@ -115,8 +115,8 @@ struct DatabaseSettingsView: View {
                     Task { await updater.update() }
                 }
                 .disabled(updater.state == .downloading || updater.state == .importing)
-                if updater.state == .downloading { ProgressView("Downloading…") }
-                if updater.state == .importing { ProgressView("Importing…") }
+                if updater.state == .downloading { ProgressView("Downloading…", value: updater.progress) }
+                if updater.state == .importing { ProgressView("Importing…", value: updater.progress) }
                 if let error = updater.lastUpdateError {
                     Text("Last update failed: \(error)").foregroundStyle(.red).textSelection(.enabled)
                 }
@@ -222,13 +222,27 @@ struct DatabaseGateView: View {
                 Button("Try Again") { Task { await updater.update() } }
                     .buttonStyle(.borderedProminent)
             case .importing:
-                ProgressView()
+                progressBar(value: updater.progress)
                 Text("Preparing the dance database…")
             default:
-                ProgressView()
+                progressBar(value: updater.progress)
                 Text("Downloading the dance database (about 40 MB)…")
             }
         }
         .padding()
+    }
+
+    @ViewBuilder
+    private func progressBar(value: Double?) -> some View {
+        if let value {
+            ProgressView(value: value) {
+                EmptyView()
+            } currentValueLabel: {
+                Text(value, format: .percent.precision(.fractionLength(0)))
+            }
+            .frame(maxWidth: 280)
+        } else {
+            ProgressView()
+        }
     }
 }

@@ -17,6 +17,8 @@ final class DatabaseUpdater {
     static let dumpURL = URL(string: "https://media.strathspey.org/scddata/scddata-2.0.sql")!
 
     private(set) var state: State = .checking
+    /// Fraction (0...1) of the current download or import, or nil when it can't be measured.
+    private(set) var progress: Double?
     private(set) var dumpVersion: String?
     private(set) var danceCount = 0
     private(set) var publicationCount = 0
@@ -57,6 +59,7 @@ final class DatabaseUpdater {
         let wasReady = state == .ready
         updateStatus = nil
         state = .downloading
+        progress = nil
         switch await updateFromSharedCopy() {
         case .installed:
             source = "Shared copy"
@@ -88,14 +91,19 @@ final class DatabaseUpdater {
             if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
                 throw URLError(.badServerResponse)
             }
+            progress = nil
             state = .importing
-            try await DanceDatabase.shared.importDump(at: tempURL)
+            try await DanceDatabase.shared.importDump(at: tempURL) { fraction in
+                Task { @MainActor in self.progress = fraction }
+            }
+            progress = nil
             source = "Strathspey server"
             updateStatus = "Updated from the Strathspey server."
             lastUpdateError = nil
             await refreshInfo()
             state = .ready
         } catch {
+            progress = nil
             // Keep using the existing copy if an update fails.
             state = wasReady ? .ready : .failed(error.localizedDescription)
             if wasReady { lastUpdateError = error.localizedDescription }
@@ -131,8 +139,11 @@ final class DatabaseUpdater {
         if let local, local >= info.version { return .upToDate }
 
         do {
-            let file = try await SharedSnapshot.download(info)
+            let file = try await SharedSnapshot.download(info) { fraction in
+                Task { @MainActor in self.progress = fraction }
+            }
             defer { try? FileManager.default.removeItem(at: file) }
+            progress = nil
             state = .importing
             try await DanceDatabase.shared.installSnapshot(at: file, expectedVersion: info.version)
             return .installed
@@ -140,6 +151,31 @@ final class DatabaseUpdater {
             sharedCopyNote = "Couldn't use the shared copy: \(error.localizedDescription)"
             return .unavailable
         }
+    }
+
+    /// Reports download progress from the URL session's background queue.
+    private nonisolated final class DownloadObserver: NSObject, URLSessionDownloadDelegate, Sendable {
+        let onProgress: @Sendable (Double) -> Void
+
+        init(onProgress: @escaping @Sendable (Double) -> Void) {
+            self.onProgress = onProgress
+        }
+
+        func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytesWritten: Int64,
+                        totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
+            guard totalBytesExpectedToWrite > 0 else { return }
+            onProgress(min(Double(totalBytesWritten) / Double(totalBytesExpectedToWrite), 1))
+        }
+
+        // The async download API hands back the file itself.
+        func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {}
+    }
+
+    private func downloadDump() async throws -> (URL, URLResponse) {
+        let observer = DownloadObserver { fraction in
+            Task { @MainActor in self.progress = fraction }
+        }
+        return try await URLSession.shared.download(from: Self.dumpURL, delegate: observer)
     }
 
     /// Downloads the dump. Simulator debug builds share a copy on the Mac, so each
@@ -159,14 +195,14 @@ final class DatabaseUpdater {
                 return (copy, URLResponse())
             }
 
-            let result = try await URLSession.shared.download(from: Self.dumpURL)
+            let result = try await downloadDump()
             try? FileManager.default.createDirectory(at: cacheDir, withIntermediateDirectories: true)
             try? FileManager.default.removeItem(at: cached)
             try? FileManager.default.copyItem(at: result.0, to: cached)
             return result
         }
         #endif
-        return try await URLSession.shared.download(from: Self.dumpURL)
+        return try await downloadDump()
     }
 
     private func refreshInfo() async {
