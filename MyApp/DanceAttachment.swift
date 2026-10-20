@@ -7,7 +7,7 @@ final class DanceAttachment {
     var filename: String = ""
     @Attribute(.externalStorage) var pdfData: Data = Data()
     @Attribute(.externalStorage) var markupData: Data = Data()
-    var createdAt: Date = .now
+    var createdAt: Date = Date.now
 
     init(danceID: Int, filename: String, pdfData: Data, markupData: Data = Data()) {
         self.danceID = danceID
