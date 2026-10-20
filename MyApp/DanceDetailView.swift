@@ -1344,6 +1344,11 @@ final class DanceDetailModel {
         show(dance)
         onStep?(dance)
     }
+    /// Steps straight to a chosen dance in the list.
+    func jump(to dance: DanceSummary) {
+        show(dance)
+        onStep?(dance)
+    }
 }
 
 private struct DanceStepperToolbar: ToolbarContent {
@@ -1357,11 +1362,40 @@ private struct DanceStepperToolbar: ToolbarContent {
                 Button("Edit Teaching Notes", systemImage: "pencil", action: onEditTeachingNotes)
                     .accessibilityIdentifier("edit-teaching-notes-toolbar")
             }
-            Button("Previous Dance", systemImage: "chevron.up") { model.move(by: -1) }
-                .disabled(model.index == nil || model.index == 0)
-            Button("Next Dance", systemImage: "chevron.down") { model.move(by: 1) }
-                .disabled(model.index == nil || model.index == model.orderedSiblings.count - 1)
+            stepMenu("Previous Dance", systemImage: "chevron.up", direction: -1)
+            stepMenu("Next Dance", systemImage: "chevron.down", direction: 1)
         }
+    }
+
+    /// A step button that lists the dances in that direction on long press, like Safari's back and forward buttons.
+    private func stepMenu(_ title: String, systemImage: String, direction: Int) -> some View {
+        let ordered = model.orderedSiblings
+        let isDisabled: Bool = if let index = model.index {
+            direction < 0 ? index == 0 : index == ordered.count - 1
+        } else {
+            true
+        }
+        return Menu {
+            ForEach(dances(in: direction), id: \.id) { dance in
+                Button(dance.titleWithType) { model.jump(to: dance) }
+            }
+        } label: {
+            Label(title, systemImage: systemImage)
+        } primaryAction: {
+            model.move(by: direction)
+        }
+        .disabled(isDisabled)
+    }
+
+    /// The dances before or after the current one, nearest first.
+    private func dances(in direction: Int) -> [DanceSummary] {
+        let ordered = model.orderedSiblings
+        guard let index = model.index else { return [] }
+        let limit = 40
+        if direction < 0 {
+            return ordered[max(0, index - limit)..<index].reversed()
+        }
+        return Array(ordered[(index + 1)..<min(ordered.count, index + 1 + limit)])
     }
 }
 
