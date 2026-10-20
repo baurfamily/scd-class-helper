@@ -519,6 +519,21 @@ private struct DanceTeachingNotesEditorView: View {
     @State private var selection = AttributedTextSelection()
     @State private var storedNote: DanceTeachingNote?
     @State private var showingDeleteConfirmation = false
+    @State private var typingOverride: TypingOverride?
+    @State private var expectedText: String?
+
+    /// A font to apply to upcoming typed characters, since empty lines have no text to inherit from.
+    private struct TypingOverride {
+        var font: Font
+        var offset: Int
+        var persistent: Bool
+    }
+
+    private struct EmphasisMatch {
+        var openOffset: Int
+        var markerLength: Int
+        var contentLength: Int
+    }
 
     init(danceID: Int, title: String, onDelete: @escaping () -> Void) {
         self.danceID = danceID
@@ -529,13 +544,24 @@ private struct DanceTeachingNotesEditorView: View {
     }
 
     var body: some View {
-        Form {
-            Section {
-                TextEditor(text: $richText, selection: $selection)
-                    .frame(minHeight: 220)
-                    .accessibilityLabel("Teaching notes")
-                    .accessibilityIdentifier("teaching-notes-editor")
+        VStack(spacing: 0) {
+            TextEditor(text: $richText, selection: $selection)
+                .padding(.horizontal)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .accessibilityLabel("Teaching notes")
+                .accessibilityIdentifier("teaching-notes-editor")
 
+            if TeachingNotesText.hasContent(notes.first) {
+                Divider()
+                Button("Delete Teaching Notes", systemImage: "trash", role: .destructive) {
+                    showingDeleteConfirmation = true
+                }
+                .padding()
+                .accessibilityIdentifier("delete-teaching-notes")
+            }
+        }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            VStack(spacing: 0) {
                 HStack(spacing: 18) {
                     Button("Bold", systemImage: "bold", action: toggleBold)
                         .accessibilityIdentifier("teaching-notes-bold")
@@ -550,19 +576,17 @@ private struct DanceTeachingNotesEditorView: View {
                     .accessibilityIdentifier("teaching-notes-headings")
                     Button("Bulleted List", systemImage: "list.bullet", action: addBullets)
                         .accessibilityIdentifier("teaching-notes-bulleted-list")
+                    Spacer()
                 }
                 .buttonStyle(.borderless)
                 .labelStyle(.iconOnly)
+                .padding(.horizontal)
+                .padding(.vertical, 8)
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel("Text formatting")
-
-                if TeachingNotesText.hasContent(notes.first) {
-                    Button("Delete Teaching Notes", systemImage: "trash", role: .destructive) {
-                        showingDeleteConfirmation = true
-                    }
-                    .accessibilityIdentifier("delete-teaching-notes")
-                }
+                Divider()
             }
+            .background(.bar)
         }
         .navigationTitle(title)
         #if os(iOS)
@@ -583,9 +607,170 @@ private struct DanceTeachingNotesEditorView: View {
             storedNote = notes.first
             richText = TeachingNotesText.attributedString(from: notes.first)
         }
-        .onChange(of: richText) { _, value in
+        .onChange(of: richText) { old, value in
+            applyLiveFormatting(from: old, to: value)
             save(value)
         }
+    }
+
+    /// Markdown-style shortcuts and bullet-list continuation, applied as the user types.
+    private func applyLiveFormatting(from old: AttributedString, to new: AttributedString) {
+        let text = Array(new.characters)
+        if let expected = expectedText {
+            expectedText = nil
+            if String(text) == expected { return }
+        }
+        guard case .insertionPoint(let cursorIndex) = selection.indices(in: new) else {
+            typingOverride = nil
+            return
+        }
+        let cursor = new.characters.distance(from: new.characters.startIndex, to: cursorIndex)
+        let delta = text.count - old.characters.count
+        let bullet = "• "
+
+        func index(_ offset: Int) -> AttributedString.Index {
+            richText.characters.index(richText.characters.startIndex, offsetBy: offset)
+        }
+        func lineStart(_ position: Int) -> Int {
+            var start = position
+            while start > 0, text[start - 1] != "\n" { start -= 1 }
+            return start
+        }
+        func lineEnd(_ position: Int) -> Int {
+            var end = position
+            while end < text.count, text[end] != "\n" { end += 1 }
+            return end
+        }
+        func remove(_ from: Int, _ to: Int) {
+            richText.removeSubrange(index(from)..<index(to))
+        }
+        func setFont(_ font: Font, _ from: Int, _ to: Int) {
+            guard from < to else { return }
+            richText[index(from)..<index(to)].font = font
+        }
+        func moveCursor(_ offset: Int) {
+            selection = AttributedTextSelection(insertionPoint: index(offset))
+        }
+        func textEdited() {
+            expectedText = String(richText.characters)
+        }
+        func isLargerThanBody(_ font: Font?) -> Bool {
+            guard let font else { return false }
+            return font.resolve(in: fontContext).pointSize > Font.body.resolve(in: fontContext).pointSize
+        }
+
+        if delta == 1, cursor > 0 {
+            let typed = text[cursor - 1]
+
+            if typed == "\n" {
+                typingOverride = nil
+                let newline = cursor - 1
+                let start = lineStart(newline)
+                let line = String(text[start..<newline])
+                if line == bullet || line == "•" {
+                    remove(start, newline)
+                    moveCursor(cursor - line.count)
+                    textEdited()
+                    return
+                }
+                // Title, Heading and Subheading apply to a single line only.
+                if newline > start, isLargerThanBody(richText[index(newline - 1)..<index(newline)].font) {
+                    setFont(.body, newline, cursor)
+                }
+                if line.hasPrefix(bullet) {
+                    richText.insert(AttributedString(bullet), at: index(cursor))
+                    moveCursor(cursor + bullet.count)
+                    textEdited()
+                }
+                return
+            }
+
+            if let override = typingOverride {
+                if cursor == override.offset + 1 {
+                    setFont(override.font, cursor - 1, cursor)
+                    typingOverride?.offset = cursor
+                    if !override.persistent { typingOverride = nil }
+                } else {
+                    typingOverride = nil
+                }
+            }
+
+            if typed == " " {
+                let start = lineStart(cursor - 1)
+                let prefix = String(text[start..<(cursor - 1)])
+                if prefix == "*" {
+                    richText.replaceSubrange(index(start)..<index(cursor), with: AttributedString(bullet))
+                    moveCursor(start + bullet.count)
+                    textEdited()
+                } else if (1...3).contains(prefix.count), prefix.allSatisfy({ $0 == "#" }) {
+                    let font: Font
+                    switch prefix.count {
+                    case 1: font = .largeTitle
+                    case 2: font = .title
+                    default: font = .title2
+                    }
+                    remove(start, cursor)
+                    let end = start + (lineEnd(cursor) - cursor)
+                    setFont(font, start, end)
+                    moveCursor(start)
+                    typingOverride = TypingOverride(font: font, offset: start, persistent: true)
+                    textEdited()
+                }
+            } else if typed == "*" {
+                let start = lineStart(cursor)
+                if let match = emphasisMatch(in: Array(text[start..<cursor])) {
+                    let open = start + match.openOffset
+                    remove(cursor - match.markerLength, cursor)
+                    remove(open, open + match.markerLength)
+                    let range = index(open)..<index(open + match.contentLength)
+                    let current = richText[range].font ?? .body
+                    richText[range].font = match.markerLength == 2 ? current.bold() : current.italic()
+                    let end = open + match.contentLength
+                    moveCursor(end)
+                    if let override = typingOverride, override.persistent {
+                        typingOverride = TypingOverride(font: override.font, offset: end, persistent: true)
+                    } else {
+                        typingOverride = TypingOverride(font: .body, offset: end, persistent: false)
+                    }
+                    textEdited()
+                }
+            }
+        } else if delta == -1, cursor > 0 {
+            typingOverride = nil
+            let before = cursor - 1
+            let atLineStart = before == 0 || text[before - 1] == "\n"
+            let atLineEnd = cursor == text.count || text[cursor] == "\n"
+            if text[before] == "•", atLineStart, atLineEnd {
+                remove(before, cursor)
+                moveCursor(before)
+                textEdited()
+            }
+        } else if delta != 0 {
+            typingOverride = nil
+        }
+    }
+
+    /// Finds `*italic*` or `**bold**` ending at the last character of `line`.
+    private func emphasisMatch(in line: [Character]) -> EmphasisMatch? {
+        let count = line.count
+        guard count >= 3, line[count - 1] == "*" else { return nil }
+        if line[count - 2] == "*" {
+            var open = count - 3
+            while open >= 0, line[open] != "*" { open -= 1 }
+            guard open >= 1, line[open - 1] == "*" else { return nil }
+            let length = count - 3 - open
+            guard length > 0 else { return nil }
+            return EmphasisMatch(openOffset: open - 1, markerLength: 2, contentLength: length)
+        }
+        var open = count - 2
+        while open >= 0, line[open] != "*" { open -= 1 }
+        guard open >= 0 else { return nil }
+        let length = count - 2 - open
+        guard length > 0,
+              open == 0 || line[open - 1] != "*",
+              !line[open + 1].isWhitespace,
+              !line[count - 2].isWhitespace else { return nil }
+        return EmphasisMatch(openOffset: open, markerLength: 1, contentLength: length)
     }
 
     private func toggleBold() {
@@ -700,6 +885,8 @@ private struct FullScreenTeachingNotesView: View {
         let noteText = TeachingNotesText.attributedString(from: notes.first)
         ScrollView {
             Text(TeachingNotesText.hasContent(notes.first) ? noteText : AttributedString("No teaching notes yet."))
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
                 .padding()
         }
         .navigationTitle(title)
