@@ -147,6 +147,29 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
     }
 
     @MainActor
+    func testTeachingNotesCanBeEditedPreviewedAndSavedPerDance() {
+        openDance("Alpha Reel")
+        let editor = app.textViews["teaching-notes-editor"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 10), "Missing teaching notes editor\n\(app.debugDescription)")
+        editor.tap()
+        editor.typeText("Remember the cast")
+        app.buttons["Format Notes"].tap()
+        for option in ["Bold", "Italic", "Heading", "Subheading", "Bulleted List"] {
+            XCTAssertTrue(app.buttons[option].exists, "Missing \(option) formatting option")
+        }
+        app.buttons["Heading"].tap()
+        app.buttons["Preview"].tap()
+        let preview = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Remember the cast")).firstMatch
+        XCTAssertTrue(preview.waitForExistence(timeout: 10))
+
+        navBar("Alpha Reel (R)").buttons.firstMatch.tap()
+        openDance("Alpha Reel")
+        let savedEditor = app.textViews["teaching-notes-editor"]
+        XCTAssertTrue(savedEditor.waitForExistence(timeout: 10))
+        XCTAssertTrue((savedEditor.value as? String)?.contains("Remember the cast") == true, "Teaching notes should persist when reopening a dance")
+    }
+
+    @MainActor
     func testSteppingMovesThroughDancesAndBackReturnsToList() {
         openDance("Alpha Reel")
         expectNavBar("Alpha Reel (R)")

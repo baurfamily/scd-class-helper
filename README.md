@@ -67,6 +67,7 @@ Diagrams are not in the database dump, so they are loaded on demand from Straths
 **Synced via your private iCloud (CloudKit, SwiftData), if you are signed in:**
 
 - Class plans and their items.
+- Teaching notes for individual dances.
 - Saved lists (including a copy of the list data).
 - Subscriptions (the usernames you follow) and the summaries of lists they published, including ones you removed so they don't return.
 - Owned publications and book collections.
