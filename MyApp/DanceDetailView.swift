@@ -17,6 +17,7 @@ struct DanceDetailView: View {
     @State private var musicRecording: DanceDetail.DanceRecording?
     @State private var notesExpanded = false
     @State private var teachingNotesExpanded = false
+    @State private var showingTeachingNotesInCrib = false
     @State private var showAllPublications = false
     @State private var showAllRecordings = false
     @State private var showAllVideos = false
@@ -88,7 +89,10 @@ struct DanceDetailView: View {
             }
             if let detail {
                 ForEach(Array(detail.cribs.enumerated()), id: \.element.id) { index, crib in
-                    CribSection(crib: crib, bars: shown.bars, startsExpanded: index == 0) { page = .crib(index) }
+                    CribSection(crib: crib, bars: shown.bars, startsExpanded: index == 0) {
+                        showingTeachingNotesInCrib = false
+                        page = .crib(index)
+                    }
                 }
                 if detail.diagram != nil {
                     Section("Diagram") {
@@ -196,7 +200,19 @@ struct DanceDetailView: View {
             VideoPlayerView(video: video)
                 .toolbar { DanceStepperToolbar(model: model) }
         }
-        .navigationDestination(item: $page) { DancePageView(model: model, page: $0) }
+        .navigationDestination(item: $page) {
+            DancePageView(
+                model: model,
+                page: $0,
+                showingTeachingNotesInCrib: $showingTeachingNotesInCrib,
+                onDoneEditing: {
+                    page = nil
+                    showingTeachingNotesInCrib = false
+                    teachingNotesExpanded = true
+                },
+                onEditTeachingNotes: { page = .teachingNotes }
+            )
+        }
         .sheet(item: $musicRecording) { MusicMatchView(recording: $0) }
         .toolbar {
             DanceStepperToolbar(model: model)
@@ -220,6 +236,7 @@ struct DanceDetailView: View {
             showAllRecordings = false
             showAllVideos = false
             teachingNotesExpanded = false
+            showingTeachingNotesInCrib = false
         }
         .task(id: start.id) {
             // On iPhone the host's selection isn't touched while stepping, since changing it rebuilds the pushed detail.
@@ -495,17 +512,6 @@ private struct FullScreenTeachingNotesView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
         #endif
-        .toolbar {
-            ToolbarItem {
-                NavigationLink {
-                    DanceTeachingNotesEditorView(danceID: danceID, title: title)
-                        .id(danceID)
-                } label: {
-                    Label("Edit Teaching Notes", systemImage: "pencil")
-                }
-                .accessibilityIdentifier("edit-teaching-notes-toolbar")
-            }
-        }
     }
 }
 
@@ -576,17 +582,17 @@ private struct FullScreenCribView: View {
     let crib: DanceDetail.Crib
     let bars: Int
     let danceID: Int
+    @Binding var showingTeachingNotes: Bool
 
     @Query private var notes: [DanceTeachingNote]
-    @State private var showingTeachingNotes = false
-
     private var parsed: ParsedCrib? { ParsedCrib(text: crib.text, totalBars: bars) }
 
-    init(title: String, crib: DanceDetail.Crib, bars: Int, danceID: Int) {
+    init(title: String, crib: DanceDetail.Crib, bars: Int, danceID: Int, showingTeachingNotes: Binding<Bool>) {
         self.title = title
         self.crib = crib
         self.bars = bars
         self.danceID = danceID
+        _showingTeachingNotes = showingTeachingNotes
         let id = danceID
         _notes = Query(filter: #Predicate<DanceTeachingNote> { $0.danceID == id })
     }
@@ -626,19 +632,6 @@ private struct FullScreenCribView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
         #endif
-        .toolbar {
-            if showingTeachingNotes {
-                ToolbarItem {
-                    NavigationLink {
-                        DanceTeachingNotesEditorView(danceID: danceID, title: title)
-                            .id(danceID)
-                    } label: {
-                        Label("Edit Teaching Notes", systemImage: "pencil")
-                    }
-                    .accessibilityIdentifier("edit-teaching-notes-toolbar")
-                }
-            }
-        }
     }
 
     @ViewBuilder
@@ -855,9 +848,15 @@ final class DanceDetailModel {
 
 private struct DanceStepperToolbar: ToolbarContent {
     let model: DanceDetailModel
+    var showsTeachingNotesEdit = false
+    var onEditTeachingNotes: () -> Void = {}
 
     var body: some ToolbarContent {
         ToolbarItemGroup {
+            if showsTeachingNotesEdit {
+                Button("Edit Teaching Notes", systemImage: "pencil", action: onEditTeachingNotes)
+                    .accessibilityIdentifier("edit-teaching-notes-toolbar")
+            }
             Button("Previous Dance", systemImage: "chevron.up") { model.move(by: -1) }
                 .disabled(model.index == nil || model.index == 0)
             Button("Next Dance", systemImage: "chevron.down") { model.move(by: 1) }
@@ -869,6 +868,17 @@ private struct DanceStepperToolbar: ToolbarContent {
 private struct DancePageView: View {
     let model: DanceDetailModel
     let page: DanceDetailView.Page
+    @Binding var showingTeachingNotesInCrib: Bool
+    let onDoneEditing: () -> Void
+    let onEditTeachingNotes: () -> Void
+
+    private var showsTeachingNotesEdit: Bool {
+        switch page {
+        case .fullScreenTeachingNotes: true
+        case .crib: showingTeachingNotesInCrib
+        default: false
+        }
+    }
 
     var body: some View {
         let summary = model.summary
@@ -894,7 +904,10 @@ private struct DancePageView: View {
                     ProgressView().navigationTitle(summary.titleWithType)
                 }
             case .teachingNotes:
-                DanceTeachingNotesEditorView(danceID: model.shown.id, title: model.shown.titleWithType)
+                DanceTeachingNotesEditorView(
+                    danceID: model.shown.id,
+                    title: model.shown.titleWithType
+                )
                     .id(model.shown.id)
             case .fullScreenTeachingNotes:
                 FullScreenTeachingNotesView(
@@ -909,7 +922,8 @@ private struct DancePageView: View {
                             title: summary.titleWithType,
                             crib: crib,
                             bars: model.shown.bars,
-                            danceID: model.shown.id
+                            danceID: model.shown.id,
+                            showingTeachingNotes: $showingTeachingNotesInCrib
                         )
                     } else {
                         missing(index == 0 ? "No Crib" : "No Crib \(index + 1)", systemImage: "text.alignleft")
@@ -919,7 +933,20 @@ private struct DancePageView: View {
                 }
             }
         }
-        .toolbar { DanceStepperToolbar(model: model) }
+        .toolbar {
+            if case .teachingNotes = page {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done", action: onDoneEditing)
+                        .accessibilityIdentifier("teaching-notes-done")
+                }
+            } else {
+                DanceStepperToolbar(
+                    model: model,
+                    showsTeachingNotesEdit: showsTeachingNotesEdit,
+                    onEditTeachingNotes: onEditTeachingNotes
+                )
+            }
+        }
     }
 
     private func missing(_ title: String, systemImage: String) -> some View {

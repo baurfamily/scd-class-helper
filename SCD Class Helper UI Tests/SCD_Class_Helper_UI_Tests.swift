@@ -176,12 +176,14 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
         expectNavBar("Alpha Reel (R)")
         let fullScreenNotes = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Remember the cast")).firstMatch
         XCTAssertTrue(fullScreenNotes.waitForExistence(timeout: 10), "Full-screen notes should be read-only and rendered")
-        XCTAssertTrue(app.buttons["edit-teaching-notes-toolbar"].waitForExistence(timeout: 10), "Full-screen notes should offer Edit in the toolbar")
-        app.buttons["edit-teaching-notes-toolbar"].tap()
+        let editToolbar = app.buttons["edit-teaching-notes-toolbar"]
+        XCTAssertTrue(editToolbar.waitForExistence(timeout: 10), "Full-screen notes should offer Edit in the toolbar")
+        XCTAssertLessThan(editToolbar.frame.minX, app.buttons["Previous Dance"].frame.minX, "Edit should appear to the left of dance stepping controls")
+        editToolbar.tap()
         XCTAssertTrue(app.textViews["teaching-notes-editor"].waitForExistence(timeout: 10), "Toolbar Edit should navigate to the editor")
-        navBar("Alpha Reel (R)").buttons.firstMatch.tap()
-        navBar("Alpha Reel (R)").buttons.firstMatch.tap()
-        disclosure.tap()
+        XCTAssertTrue(app.buttons["teaching-notes-done"].waitForExistence(timeout: 10), "Editor should have a Done toolbar button")
+        app.buttons["teaching-notes-done"].tap()
+        XCTAssertTrue(disclosure.waitForExistence(timeout: 10))
         XCTAssertTrue(liveRendering.waitForExistence(timeout: 10), "Expanded notes should render inline")
         navBar("Alpha Reel (R)").buttons.firstMatch.tap()
         openDance("Alpha Reel")
@@ -206,12 +208,16 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
         let showCrib = app.buttons["Show Crib"]
         XCTAssertTrue(showCrib.waitForExistence(timeout: 10), "The notes view should offer a way to restore the crib")
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Remember the cast")).firstMatch.waitForExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["edit-teaching-notes-toolbar"].waitForExistence(timeout: 10), "Expanded crib notes should offer Edit in the toolbar")
+        let cribEditToolbar = app.buttons["edit-teaching-notes-toolbar"]
+        XCTAssertTrue(cribEditToolbar.waitForExistence(timeout: 10), "Expanded crib notes should offer Edit in the toolbar")
+        XCTAssertLessThan(cribEditToolbar.frame.minX, app.buttons["Previous Dance"].frame.minX, "Edit should appear to the left of dance stepping controls")
+        showCrib.tap()
+        XCTAssertTrue(app.staticTexts["1–8"].waitForExistence(timeout: 10), "Show Crib should restore the crib")
+        cribNotesToggle.tap()
         app.buttons["edit-teaching-notes-toolbar"].tap()
         XCTAssertTrue(app.textViews["teaching-notes-editor"].waitForExistence(timeout: 10), "Crib toolbar Edit should navigate to the editor")
-        navBar("Alpha Reel (R)").buttons.firstMatch.tap()
-        showCrib.tap()
-        XCTAssertTrue(app.staticTexts["1–8"].waitForExistence(timeout: 10), "Closing teaching notes should restore the crib")
+        app.buttons["teaching-notes-done"].tap()
+        XCTAssertTrue(app.buttons["teaching-notes-disclosure"].waitForExistence(timeout: 10), "Done should return to expanded inline teaching notes")
     }
 
     @MainActor
