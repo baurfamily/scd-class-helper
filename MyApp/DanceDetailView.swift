@@ -75,9 +75,9 @@ struct DanceDetailView: View {
                         }
                     }
                 }
-                DanceTeachingNotesSection(danceID: shown.id)
-                    .id(shown.id)
             }
+            DanceTeachingNotesSection(danceID: shown.id)
+                .id(shown.id)
             if let detail {
                 ForEach(Array(detail.cribs.enumerated()), id: \.element.id) { index, crib in
                     CribSection(crib: crib, bars: shown.bars, startsExpanded: index == 0) { page = .crib(index) }
@@ -334,7 +334,8 @@ private struct DanceTeachingNotesSection: View {
 
     init(danceID: Int) {
         self.danceID = danceID
-        _notes = Query(filter: #Predicate<DanceTeachingNote> { $0.danceID == danceID })
+        let id = danceID
+        _notes = Query(filter: #Predicate<DanceTeachingNote> { $0.danceID == id })
     }
 
     var body: some View {
@@ -343,6 +344,9 @@ private struct DanceTeachingNotesSection: View {
                 Text((try? AttributedString(markdown: markdown)) ?? AttributedString(markdown))
                     .frame(maxWidth: .infinity, minHeight: 120, alignment: .topLeading)
             } else {
+                Text("Use Format Notes to add emphasis, headings, or lists.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 TextEditor(text: $markdown)
                     .frame(minHeight: 120)
                     .accessibilityLabel("Teaching notes")
