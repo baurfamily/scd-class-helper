@@ -18,6 +18,7 @@ struct DanceDetailView: View {
     @State private var notesExpanded = false
     @State private var teachingNotesExpanded = false
     @State private var showingTeachingNotesInCrib = false
+    @State private var deletingTeachingNotes = false
     @State private var showAllPublications = false
     @State private var showAllRecordings = false
     @State private var showAllVideos = false
@@ -209,6 +210,11 @@ struct DanceDetailView: View {
                     page = .fullScreenTeachingNotes
                     showingTeachingNotesInCrib = false
                 },
+                onDeleteTeachingNotes: {
+                    deletingTeachingNotes = true
+                    showingTeachingNotesInCrib = false
+                    page = nil
+                },
                 onEditTeachingNotes: { page = .teachingNotes }
             )
         }
@@ -239,7 +245,8 @@ struct DanceDetailView: View {
         }
         .onChange(of: page) { oldPage, newPage in
             if case .teachingNotes = oldPage, newPage == nil {
-                teachingNotesExpanded = true
+                teachingNotesExpanded = !deletingTeachingNotes
+                deletingTeachingNotes = false
                 showingTeachingNotesInCrib = false
             }
         }
@@ -438,16 +445,19 @@ private struct MarkdownText: View {
 private struct DanceTeachingNotesEditorView: View {
     let danceID: Int
     let title: String
+    let onDelete: () -> Void
 
     @Environment(\.modelContext) private var modelContext
     @Query private var notes: [DanceTeachingNote]
     @State private var markdown = ""
     @State private var storedNote: DanceTeachingNote?
     @State private var showingDeleteConfirmation = false
+    @State private var showingPreview = false
 
-    init(danceID: Int, title: String) {
+    init(danceID: Int, title: String, onDelete: @escaping () -> Void) {
         self.danceID = danceID
         self.title = title
+        self.onDelete = onDelete
         let id = danceID
         _notes = Query(filter: #Predicate<DanceTeachingNote> { $0.danceID == id })
     }
@@ -455,30 +465,39 @@ private struct DanceTeachingNotesEditorView: View {
     var body: some View {
         Form {
             Section {
-                Text("Markdown formatting appears below as you type.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                TextEditor(text: $markdown)
-                    .frame(minHeight: 180)
-                    .accessibilityLabel("Teaching notes")
-                    .accessibilityIdentifier("teaching-notes-editor")
-                Menu("Format Notes", systemImage: "textformat") {
-                    Button("Title", systemImage: "textformat.size.larger") { append("# Title") }
-                    Button("Heading", systemImage: "textformat.size.larger") { append("## Heading") }
-                    Button("Subheading", systemImage: "textformat.size") { append("### Subheading") }
-                    Button("Sub-subheading", systemImage: "textformat.size") { append("#### Sub-subheading") }
-                    Button("Bold", systemImage: "bold") { append("**Bold text**") }
-                    Button("Italic", systemImage: "italic") { append("*Italic text*") }
-                    Button("Bulleted List", systemImage: "list.bullet") { append("- List item\n- Another item") }
+                Picker("Notes display", selection: $showingPreview) {
+                    Text("Edit").tag(false)
+                    Text("Preview").tag(true)
                 }
-                if !markdown.isEmpty {
-                    Divider()
-                    MarkdownText(markdown: markdown)
+                .pickerStyle(.segmented)
+
+                if showingPreview {
+                    MarkdownText(markdown: markdown.isEmpty ? "No teaching notes yet." : markdown)
+                        .frame(maxWidth: .infinity, minHeight: 180, alignment: .topLeading)
                         .accessibilityIdentifier("live-markdown-rendering")
-                    Button("Delete Teaching Notes", systemImage: "trash", role: .destructive) {
-                        showingDeleteConfirmation = true
+                } else {
+                    Text("Markdown formatting is shown in the Preview tab.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    TextEditor(text: $markdown)
+                        .frame(minHeight: 180)
+                        .accessibilityLabel("Teaching notes")
+                        .accessibilityIdentifier("teaching-notes-editor")
+                    Menu("Format Notes", systemImage: "textformat") {
+                        Button("Title", systemImage: "textformat.size.larger") { append("# Title") }
+                        Button("Heading", systemImage: "textformat.size.larger") { append("## Heading") }
+                        Button("Subheading", systemImage: "textformat.size") { append("### Subheading") }
+                        Button("Sub-subheading", systemImage: "textformat.size") { append("#### Sub-subheading") }
+                        Button("Bold", systemImage: "bold") { append("**Bold text**") }
+                        Button("Italic", systemImage: "italic") { append("*Italic text*") }
+                        Button("Bulleted List", systemImage: "list.bullet") { append("- List item\n- Another item") }
                     }
-                    .accessibilityIdentifier("delete-teaching-notes")
+                    if !markdown.isEmpty {
+                        Button("Delete Teaching Notes", systemImage: "trash", role: .destructive) {
+                            showingDeleteConfirmation = true
+                        }
+                        .accessibilityIdentifier("delete-teaching-notes")
+                    }
                 }
             }
         }
@@ -493,6 +512,7 @@ private struct DanceTeachingNotesEditorView: View {
         ) {
             Button("Delete Teaching Notes", role: .destructive) {
                 deleteNotes()
+                onDelete()
             }
             .accessibilityIdentifier("confirm-delete-teaching-notes-editor")
         }
@@ -919,6 +939,7 @@ private struct DancePageView: View {
     let page: DanceDetailView.Page
     @Binding var showingTeachingNotesInCrib: Bool
     let onDoneEditing: () -> Void
+    let onDeleteTeachingNotes: () -> Void
     let onEditTeachingNotes: () -> Void
 
     private var showsTeachingNotesEdit: Bool {
@@ -955,7 +976,8 @@ private struct DancePageView: View {
             case .teachingNotes:
                 DanceTeachingNotesEditorView(
                     danceID: model.shown.id,
-                    title: model.shown.titleWithType
+                    title: model.shown.titleWithType,
+                    onDelete: onDeleteTeachingNotes
                 )
                     .id(model.shown.id)
             case .fullScreenTeachingNotes:

@@ -164,8 +164,9 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
             XCTAssertTrue(app.buttons[option].exists, "Missing \(option) formatting option")
         }
         app.buttons["Title"].tap()
+        app.buttons["Preview"].tap()
         let liveRendering = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Remember the cast")).firstMatch
-        XCTAssertTrue(liveRendering.waitForExistence(timeout: 10), "Markdown should render as it is typed")
+        XCTAssertTrue(liveRendering.waitForExistence(timeout: 10), "Preview tab should render Markdown")
 
         navBar("Alpha Reel (R)").buttons.firstMatch.tap()
         let disclosure = app.buttons["teaching-notes-disclosure"]
@@ -232,7 +233,7 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
         XCTAssertTrue(editor.waitForExistence(timeout: 10))
         editor.tap()
         editor.typeText("Delete me")
-        app.buttons["teaching-notes-done"].tap()
+        navBar("Alpha Reel (R)").buttons.firstMatch.tap()
 
         let row = app.buttons["teaching-notes-disclosure"]
         XCTAssertTrue(row.waitForExistence(timeout: 10))
@@ -255,8 +256,7 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
         let confirmEditorDelete = app.buttons["confirm-delete-teaching-notes-editor"]
         XCTAssertTrue(confirmEditorDelete.waitForExistence(timeout: 10))
         confirmEditorDelete.tap()
-        XCTAssertTrue(app.buttons["teaching-notes-editor"].waitForExistence(timeout: 10))
-        app.buttons["teaching-notes-done"].tap()
+        XCTAssertTrue(app.textViews["teaching-notes-editor"].waitForNonExistence(timeout: 10), "Deleting should leave the editor")
         XCTAssertTrue(app.buttons["add-teaching-notes"].waitForExistence(timeout: 10), "Deleting from the editor should clear the row")
     }
 
