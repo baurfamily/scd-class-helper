@@ -3,12 +3,95 @@ import SwiftUI
 struct DatabaseSettingsView: View {
     @Environment(DatabaseUpdater.self) private var updater
     @AppStorage("showDanceAttachments") private var showDanceAttachments = true
+    @AppStorage(DanceDetailSection.orderKey) private var sectionOrder = DanceDetailSection.defaultOrderStorage
+    @AppStorage(DanceDetailSection.visibilityKey) private var visibleSectionStorage = DanceDetailSection.defaultOrderStorage
+    @AppStorage(DanceCribPreferences.orderKey) private var cribOrder = ""
+    @AppStorage(DanceCribPreferences.excludedKey) private var excludedCribSources = ""
+    @AppStorage(DanceDiagramPreferences.orderKey) private var diagramOrder = ""
+    @AppStorage(DanceDiagramPreferences.excludedKey) private var excludedDiagramSources = ""
+    @State private var cribSources: [DanceCribSource] = []
+    @State private var diagramSources: [DanceDiagramSource] = []
+    @State private var showingResetConfirmation = false
+
+    private var orderedSections: [DanceDetailSection] {
+        DanceDetailSection.ordered(from: sectionOrder)
+    }
+
+    private var visibleSections: Set<DanceDetailSection> {
+        DanceDetailSection.visible(from: visibleSectionStorage)
+    }
+
+    private var orderedCribSources: [DanceCribSource] {
+        DanceCribPreferences.orderedSources(cribSources, from: cribOrder)
+    }
+
+    private var orderedDiagramSources: [DanceDiagramSource] {
+        DanceDiagramPreferences.orderedSources(diagramSources, from: diagramOrder)
+    }
+
+    private var excludedCribSourceIDs: Set<Int> {
+        DanceCribPreferences.excludedSourceIDs(from: excludedCribSources)
+    }
+
+    private var excludedDiagramSourceIDs: Set<Int> {
+        DanceDiagramPreferences.excludedSourceIDs(from: excludedDiagramSources)
+    }
 
     var body: some View {
-        Form {
+        List {
+            Section {
+                Button("Reset to Defaults", systemImage: "arrow.counterclockwise") {
+                    showingResetConfirmation = true
+                }
+            }
             Section("Dance Details") {
                 Toggle("Show Attachments", isOn: $showDanceAttachments)
+                    .accessibilityIdentifier("danceDetailSection.attachments")
+                ForEach(orderedSections) { section in
+                    Toggle(section.title, isOn: Binding(
+                        get: { visibleSections.contains(section) },
+                        set: { isVisible in
+                            var visible = visibleSections
+                            if isVisible {
+                                visible.insert(section)
+                            } else {
+                                visible.remove(section)
+                            }
+                            visibleSectionStorage = DanceDetailSection.storageValue(
+                                for: DanceDetailSection.allCases.filter { visible.contains($0) }
+                            )
+                        }
+                    ))
+                    .accessibilityIdentifier("danceDetailSection.\(section.rawValue)")
+                }
+                .onMove { source, destination in
+                    var reordered = orderedSections
+                    reordered.move(fromOffsets: source, toOffset: destination)
+                    sectionOrder = DanceDetailSection.storageValue(for: reordered)
+                }
             }
+            Section("Crib order") {
+                ForEach(orderedCribSources) { source in
+                    sourceToggle(source)
+                }
+                .onMove { source, destination in
+                    var reordered = orderedCribSources
+                    reordered.move(fromOffsets: source, toOffset: destination)
+                    cribOrder = DanceCribPreferences.storageValue(for: reordered.map(\.id))
+                }
+            }
+            .headerProminence(.increased)
+            Section("Diagram order") {
+                ForEach(orderedDiagramSources) { source in
+                    diagramSourceToggle(source)
+                }
+                .onMove { source, destination in
+                    var reordered = orderedDiagramSources
+                    reordered.move(fromOffsets: source, toOffset: destination)
+                    diagramOrder = DanceDiagramPreferences.storageValue(for: reordered.map(\.id))
+                }
+            }
+            .headerProminence(.increased)
             Section("Dance Database") {
                 if let version = updater.dumpVersion {
                     LabeledContent("Data from", value: formatted(version))
@@ -41,6 +124,79 @@ struct DatabaseSettingsView: View {
             }
         }
         .navigationTitle("Settings")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                EditButton()
+            }
+        }
+        .confirmationDialog(
+            "Reset Settings to Defaults?",
+            isPresented: $showingResetConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("Reset to Defaults", role: .destructive, action: resetPreferences)
+        } message: {
+            Text("This restores dance-detail sections, attachments, crib sources, and diagram sources to their default order and visibility.")
+        }
+        .task {
+            let sources = (try? await DanceDatabase.shared.cribSources()) ?? []
+            cribSources = sources
+            let normalizedOrder = DanceCribPreferences.orderedSources(sources, from: cribOrder).map(\.id)
+            let storage = DanceCribPreferences.storageValue(for: normalizedOrder)
+            if cribOrder != storage { cribOrder = storage }
+
+            let diagrams = (try? await DanceDatabase.shared.diagramSources()) ?? []
+            diagramSources = diagrams
+            let normalizedDiagramOrder = DanceDiagramPreferences.orderedSources(diagrams, from: diagramOrder).map(\.id)
+            let diagramStorage = DanceDiagramPreferences.storageValue(for: normalizedDiagramOrder)
+            if diagramOrder != diagramStorage { diagramOrder = diagramStorage }
+        }
+    }
+
+    private func sourceToggle(_ source: DanceCribSource) -> some View {
+        Toggle(isOn: Binding(
+            get: { !excludedCribSourceIDs.contains(source.id) },
+            set: { enabled in
+                var excluded = excludedCribSourceIDs
+                if enabled {
+                    excluded.remove(source.id)
+                } else {
+                    excluded.insert(source.id)
+                }
+                excludedCribSources = DanceCribPreferences.storageValue(for: excluded.sorted())
+            }
+        )) {
+            Text("\(source.name) [\(source.cribCount)]")
+        }
+        .accessibilityIdentifier("cribSource.\(source.id)")
+    }
+
+    private func diagramSourceToggle(_ source: DanceDiagramSource) -> some View {
+        Toggle(isOn: Binding(
+            get: { !excludedDiagramSourceIDs.contains(source.id) },
+            set: { enabled in
+                var excluded = excludedDiagramSourceIDs
+                if enabled {
+                    excluded.remove(source.id)
+                } else {
+                    excluded.insert(source.id)
+                }
+                excludedDiagramSources = DanceDiagramPreferences.storageValue(for: excluded.sorted())
+            }
+        )) {
+            Text("\(source.name) [\(source.diagramCount)]")
+        }
+        .accessibilityIdentifier("diagramSource.\(source.id)")
+    }
+
+    private func resetPreferences() {
+        sectionOrder = DanceDetailSection.defaultOrderStorage
+        visibleSectionStorage = DanceDetailSection.defaultOrderStorage
+        showDanceAttachments = true
+        cribOrder = ""
+        excludedCribSources = ""
+        diagramOrder = ""
+        excludedDiagramSources = ""
     }
 
     private func formatted(_ version: String) -> String {
