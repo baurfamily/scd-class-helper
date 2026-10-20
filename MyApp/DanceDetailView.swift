@@ -574,10 +574,10 @@ private struct DanceTeachingNotesEditorView: View {
         case .insertionPoint(let index):
             ranges = [index..<index]
         case .ranges(let selectedRanges):
-            ranges = Array(selectedRanges)
+            ranges = Array(selectedRanges.ranges)
         }
 
-        let starts = Set(ranges.flatMap { range -> [AttributedString.Index] in
+        var starts = ranges.flatMap { range -> [AttributedString.Index] in
             let beforeSelection = richText.characters[..<range.lowerBound]
             let firstLine = beforeSelection.lastIndex(of: "\n")
                 .map { richText.characters.index(after: $0) } ?? richText.startIndex
@@ -592,12 +592,17 @@ private struct DanceTeachingNotesEditorView: View {
                 }
             }
             return lineStarts
-        })
+        }
+        starts = starts.reduce(into: []) { uniqueStarts, start in
+            if !uniqueStarts.contains(start) {
+                uniqueStarts.append(start)
+            }
+        }
         let orderedStarts = starts.sorted(by: >)
         for start in orderedStarts {
             let prefix = String(richText.characters[start...].prefix(2))
             if prefix != "• " {
-                richText.insert(contentsOf: AttributedString("• "), at: start)
+                richText.insert(AttributedString("• "), at: start)
             }
         }
         if let firstLine = orderedStarts.last {
