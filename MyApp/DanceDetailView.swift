@@ -330,6 +330,7 @@ private struct DanceTeachingNotesSection: View {
     @Environment(\.modelContext) private var modelContext
     @Query private var notes: [DanceTeachingNote]
     @State private var markdown = ""
+    @State private var storedNote: DanceTeachingNote?
     @State private var showingPreview = false
 
     init(danceID: Int) {
@@ -367,6 +368,7 @@ private struct DanceTeachingNotesSection: View {
             .pickerStyle(.segmented)
         }
         .onChange(of: notes.first?.markdown, initial: true) { _, value in
+            storedNote = notes.first
             markdown = value ?? ""
         }
         .onChange(of: markdown) { _, value in
@@ -382,14 +384,17 @@ private struct DanceTeachingNotesSection: View {
     }
 
     private func save(_ value: String) {
-        if let note = notes.first {
+        if let note = storedNote ?? notes.first {
             if value.isEmpty {
                 modelContext.delete(note)
+                storedNote = nil
             } else {
                 note.markdown = value
             }
         } else if !value.isEmpty {
-            modelContext.insert(DanceTeachingNote(danceID: danceID, markdown: value))
+            let note = DanceTeachingNote(danceID: danceID, markdown: value)
+            modelContext.insert(note)
+            storedNote = note
         }
     }
 }
