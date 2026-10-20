@@ -361,7 +361,9 @@ private struct DanceTeachingNotesSection: View {
     let onEdit: () -> Void
     let onFullScreen: () -> Void
 
+    @Environment(\.modelContext) private var modelContext
     @Query private var notes: [DanceTeachingNote]
+    @State private var showingDeleteConfirmation = false
 
     init(danceID: Int, isExpanded: Binding<Bool>, onEdit: @escaping () -> Void, onFullScreen: @escaping () -> Void) {
         self.danceID = danceID
@@ -393,6 +395,12 @@ private struct DanceTeachingNotesSection: View {
                     .contentShape(Rectangle())
                 }
                 .accessibilityIdentifier("teaching-notes-disclosure")
+                .contextMenu {
+                    Button("Delete Teaching Notes", systemImage: "trash", role: .destructive) {
+                        showingDeleteConfirmation = true
+                    }
+                    .accessibilityIdentifier("delete-teaching-notes-context")
+                }
             } else {
                 Button(action: onEdit) {
                     Label("Add Teaching Notes", systemImage: "plus")
@@ -402,6 +410,18 @@ private struct DanceTeachingNotesSection: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("add-teaching-notes")
             }
+        }
+        .confirmationDialog(
+            "Delete Teaching Notes?",
+            isPresented: $showingDeleteConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("Delete Teaching Notes", role: .destructive) {
+                for note in notes {
+                    modelContext.delete(note)
+                }
+            }
+            .accessibilityIdentifier("confirm-delete-teaching-notes-row")
         }
     }
 }
@@ -423,6 +443,7 @@ private struct DanceTeachingNotesEditorView: View {
     @Query private var notes: [DanceTeachingNote]
     @State private var markdown = ""
     @State private var storedNote: DanceTeachingNote?
+    @State private var showingDeleteConfirmation = false
 
     init(danceID: Int, title: String) {
         self.danceID = danceID
@@ -454,6 +475,10 @@ private struct DanceTeachingNotesEditorView: View {
                     Divider()
                     MarkdownText(markdown: markdown)
                         .accessibilityIdentifier("live-markdown-rendering")
+                    Button("Delete Teaching Notes", systemImage: "trash", role: .destructive) {
+                        showingDeleteConfirmation = true
+                    }
+                    .accessibilityIdentifier("delete-teaching-notes")
                 }
             }
         }
@@ -461,6 +486,16 @@ private struct DanceTeachingNotesEditorView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
+        .confirmationDialog(
+            "Delete Teaching Notes?",
+            isPresented: $showingDeleteConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("Delete Teaching Notes", role: .destructive) {
+                deleteNotes()
+            }
+            .accessibilityIdentifier("confirm-delete-teaching-notes-editor")
+        }
         .onChange(of: notes.first?.markdown, initial: true) { _, value in
             storedNote = notes.first
             markdown = value ?? ""
@@ -490,6 +525,15 @@ private struct DanceTeachingNotesEditorView: View {
             modelContext.insert(note)
             storedNote = note
         }
+    }
+
+    private func deleteNotes() {
+        let note = storedNote ?? notes.first
+        storedNote = nil
+        if let note {
+            modelContext.delete(note)
+        }
+        markdown = ""
     }
 }
 

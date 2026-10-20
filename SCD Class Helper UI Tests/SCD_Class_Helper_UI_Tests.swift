@@ -221,7 +221,43 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
         app.buttons["edit-teaching-notes-toolbar"].tap()
         XCTAssertTrue(app.textViews["teaching-notes-editor"].waitForExistence(timeout: 10), "Crib toolbar Edit should navigate to the editor")
         app.buttons["teaching-notes-done"].tap()
-        XCTAssertTrue(app.buttons["teaching-notes-disclosure"].waitForExistence(timeout: 10), "Done should return to expanded inline teaching notes")
+        XCTAssertTrue(fullScreenNotes.waitForExistence(timeout: 10), "Done should leave the user on full-screen teaching notes")
+    }
+
+    @MainActor
+    func testTeachingNotesCanBeDeletedFromEditorOrRowContextMenu() {
+        openDance("Alpha Reel")
+        app.buttons["add-teaching-notes"].tap()
+        let editor = app.textViews["teaching-notes-editor"]
+        XCTAssertTrue(editor.waitForExistence(timeout: 10))
+        editor.tap()
+        editor.typeText("Delete me")
+        app.buttons["teaching-notes-done"].tap()
+
+        let row = app.buttons["teaching-notes-disclosure"]
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        row.press(forDuration: 1)
+        let contextDelete = app.buttons["delete-teaching-notes-context"]
+        XCTAssertTrue(contextDelete.waitForExistence(timeout: 10), "Long-pressing the notes row should offer delete")
+        contextDelete.tap()
+        let confirmContextDelete = app.buttons["confirm-delete-teaching-notes-row"]
+        XCTAssertTrue(confirmContextDelete.waitForExistence(timeout: 10))
+        confirmContextDelete.tap()
+        XCTAssertTrue(app.buttons["add-teaching-notes"].waitForExistence(timeout: 10), "Deleting from the row should return to the empty state")
+
+        app.buttons["add-teaching-notes"].tap()
+        XCTAssertTrue(editor.waitForExistence(timeout: 10))
+        editor.tap()
+        editor.typeText("Delete me again")
+        let deleteButton = app.buttons["delete-teaching-notes"]
+        XCTAssertTrue(deleteButton.waitForExistence(timeout: 10), "The editor should expose an explicit delete button")
+        deleteButton.tap()
+        let confirmEditorDelete = app.buttons["confirm-delete-teaching-notes-editor"]
+        XCTAssertTrue(confirmEditorDelete.waitForExistence(timeout: 10))
+        confirmEditorDelete.tap()
+        XCTAssertTrue(app.buttons["teaching-notes-editor"].waitForExistence(timeout: 10))
+        app.buttons["teaching-notes-done"].tap()
+        XCTAssertTrue(app.buttons["add-teaching-notes"].waitForExistence(timeout: 10), "Deleting from the editor should clear the row")
     }
 
     @MainActor
