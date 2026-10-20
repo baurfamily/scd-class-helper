@@ -188,6 +188,17 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
     }
 
     @MainActor
+    func testFullScreenCribShowsDanceMetadata() {
+        openDance("Alpha Reel")
+        let fullScreen = app.buttons["Full Screen"]
+        XCTAssertTrue(fullScreen.waitForExistence(timeout: 20), "Missing fullscreen crib button\n\(app.debugDescription)")
+        fullScreen.tap()
+
+        let metadata = app.staticTexts["R32 3C 3L (231)"]
+        XCTAssertTrue(metadata.waitForExistence(timeout: 10), "Missing dance metadata in fullscreen crib\n\(app.debugDescription)")
+    }
+
+    @MainActor
     func testIntensitySummaryListsWholeDancePercentages() {
         openTestClass()
         summaryRow("Intensity").tap()
