@@ -20,7 +20,7 @@ import SwiftData
     }
 }
 
-/// Personal data (lists, collections, saved lists) lives in SwiftData and syncs through the
+/// Personal data (lists, collections, saved lists, dance attachments) lives in SwiftData and syncs through the
 /// user's private iCloud database once the iCloud/CloudKit capability is enabled. The dance
 /// database is public and is downloaded separately on each device, so it isn't synced.
 enum PersonalData {

@@ -76,6 +76,7 @@ struct DanceDetailView: View {
                     }
                 }
             }
+            DanceAttachmentsSection(danceID: summary.id)
             if let detail {
                 ForEach(Array(detail.cribs.enumerated()), id: \.element.id) { index, crib in
                     CribSection(crib: crib, bars: shown.bars, startsExpanded: index == 0) { page = .crib(index) }

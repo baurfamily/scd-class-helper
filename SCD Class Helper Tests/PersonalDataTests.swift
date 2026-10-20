@@ -33,13 +33,15 @@ struct PersonalDataTests {
     @Test func dancePDFsPersistWithTheirDanceID() throws {
         let context = try makeContext()
         let pdfData = Data("%PDF-1.7 test".utf8)
-        context.insert(DanceAttachment(danceID: 42, filename: "Instructions.pdf", pdfData: pdfData))
+        let markupData = Data("marked-up pages".utf8)
+        context.insert(DanceAttachment(danceID: 42, filename: "Instructions.pdf", pdfData: pdfData, markupData: markupData))
         try context.save()
 
         let descriptor = FetchDescriptor<DanceAttachment>(predicate: #Predicate { $0.danceID == 42 })
         let attachment = try #require(try context.fetch(descriptor).first)
         #expect(attachment.filename == "Instructions.pdf")
         #expect(attachment.pdfData == pdfData)
+        #expect(attachment.markupData == markupData)
     }
 
     @Test func moveReorders() throws {
