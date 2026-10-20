@@ -5,20 +5,34 @@ struct ContentView: View {
     @Environment(DatabaseUpdater.self) private var updater
     @Environment(\.modelContext) private var modelContext
 
+    private enum AppTab: String {
+        case lists, books, dances, publicLists
+    }
+
+    /// The tab the user last had open; the first launch opens My Lists.
+    @AppStorage("last.tab") private var selectedTab = AppTab.lists.rawValue
+
+    private var tabSelection: Binding<AppTab> {
+        Binding(
+            get: { AppTab(rawValue: selectedTab) ?? .lists },
+            set: { selectedTab = $0.rawValue }
+        )
+    }
+
     var body: some View {
         Group {
             if updater.state == .ready {
-                TabView {
-                    Tab("My Lists", systemImage: "list.bullet.clipboard") {
+                TabView(selection: tabSelection) {
+                    Tab("My Lists", systemImage: "list.bullet.clipboard", value: AppTab.lists) {
                         ClassPlansView()
                     }
-                    Tab("Books", systemImage: "books.vertical") {
+                    Tab("Books", systemImage: "books.vertical", value: AppTab.books) {
                         PublicationsView()
                     }
-                    Tab("Dances", systemImage: "figure.dance") {
+                    Tab("Dances", systemImage: "figure.dance", value: AppTab.dances) {
                         DanceSearchView()
                     }
-                    Tab("Public Lists", systemImage: "magnifyingglass") {
+                    Tab("Public Lists", systemImage: "magnifyingglass", value: AppTab.publicLists) {
                         PublicListsView()
                     }
                 }

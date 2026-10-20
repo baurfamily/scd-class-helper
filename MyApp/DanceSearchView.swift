@@ -11,6 +11,7 @@ struct DanceSearchView: View {
     @State private var detailPage: DanceDetailView.Page?
     @Query(filter: #Predicate<BookCollection> { $0.isActive }) private var activeCollections: [BookCollection]
     @AppStorage("onlyMyBooks") private var onlyMyBooks = false
+    @AppStorage("last.dances.dance") private var lastDanceID = 0
 
     var body: some View {
         NavigationSplitView {
@@ -23,6 +24,11 @@ struct DanceSearchView: View {
             } else {
                 ContentUnavailableView("Select a Dance", systemImage: "figure.dance")
             }
+        }
+        .onChange(of: selection) { lastDanceID = selection?.id ?? 0 }
+        .task {
+            guard selection == nil, lastDanceID != 0 else { return }
+            selection = try? await DanceDatabase.shared.danceSummary(id: lastDanceID)
         }
     }
 

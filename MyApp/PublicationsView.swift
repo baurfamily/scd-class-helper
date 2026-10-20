@@ -22,6 +22,9 @@ struct PublicationsView: View {
     @State private var showingImporter = false
     @State private var exportDocument: ExportDocument?
     @State private var bookToRemove: PublicationSummary?
+    @State private var restoredDance: DanceSummary?
+    @AppStorage("last.books.book") private var lastBookID = 0
+    @AppStorage("last.books.dance") private var lastDanceID = 0
 
     private var active: BookCollection? { collections.first(where: \.isActive) }
     private var ownedIDs: Set<Int> { active?.publicationIDs ?? [] }
@@ -64,8 +67,23 @@ struct PublicationsView: View {
                 ContentUnavailableView("Select a Book", systemImage: "books.vertical")
             }
         }
-        .onChange(of: selectedBook) { selectedDance = nil }
-        .onChange(of: selectedDance) { if selectedDance == nil { detailPage = nil } }
+        .onChange(of: selectedBook) {
+            selectedDance = restoredDance
+            restoredDance = nil
+            lastBookID = selectedBook?.id ?? 0
+        }
+        .onChange(of: selectedDance) {
+            if selectedDance == nil { detailPage = nil }
+            lastDanceID = selectedDance?.id ?? 0
+        }
+        .task {
+            guard selectedBook == nil, lastBookID != 0 else { return }
+            guard let book = try? await DanceDatabase.shared.searchPublications(text: "", ids: [lastBookID]).first else { return }
+            if lastDanceID != 0 {
+                restoredDance = try? await DanceDatabase.shared.danceSummary(id: lastDanceID)
+            }
+            selectedBook = book
+        }
     }
 
     private var sidebar: some View {
