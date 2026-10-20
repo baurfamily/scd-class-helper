@@ -137,6 +137,13 @@ struct DanceDatabaseTests {
         ])
     }
 
+    @Test func diagramSourcesIncludeAvailableCounts() async throws {
+        let db = try await makeDatabase()
+        #expect(try await db.diagramSources() == [
+            DanceDiagramSource(id: DanceDiagramPreferences.keithRoseSourceID, name: "Keith Rose", diagramCount: 2)
+        ])
+    }
+
     @Test func videosAreBestQualityFirst() async throws {
         let db = try await makeDatabase()
         let videos = try #require(try await db.detail(id: 1)).videos

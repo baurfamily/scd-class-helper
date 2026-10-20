@@ -6,7 +6,10 @@ struct DatabaseSettingsView: View {
     @AppStorage(DanceDetailSection.visibilityKey) private var visibleSectionStorage = DanceDetailSection.defaultOrderStorage
     @AppStorage(DanceCribPreferences.orderKey) private var cribOrder = ""
     @AppStorage(DanceCribPreferences.excludedKey) private var excludedCribSources = ""
+    @AppStorage(DanceDiagramPreferences.orderKey) private var diagramOrder = ""
+    @AppStorage(DanceDiagramPreferences.excludedKey) private var excludedDiagramSources = ""
     @State private var cribSources: [DanceCribSource] = []
+    @State private var diagramSources: [DanceDiagramSource] = []
     @State private var showingResetConfirmation = false
 
     private var orderedSections: [DanceDetailSection] {
@@ -21,20 +24,25 @@ struct DatabaseSettingsView: View {
         DanceCribPreferences.orderedSources(cribSources, from: cribOrder)
     }
 
+    private var orderedDiagramSources: [DanceDiagramSource] {
+        DanceDiagramPreferences.orderedSources(diagramSources, from: diagramOrder)
+    }
+
     private var excludedCribSourceIDs: Set<Int> {
         DanceCribPreferences.excludedSourceIDs(from: excludedCribSources)
     }
 
-    private var enabledCribSources: [DanceCribSource] {
-        orderedCribSources.filter { !excludedCribSourceIDs.contains($0.id) }
-    }
-
-    private var disabledCribSources: [DanceCribSource] {
-        orderedCribSources.filter { excludedCribSourceIDs.contains($0.id) }
+    private var excludedDiagramSourceIDs: Set<Int> {
+        DanceDiagramPreferences.excludedSourceIDs(from: excludedDiagramSources)
     }
 
     var body: some View {
         List {
+            Section {
+                Button("Reset to Defaults", systemImage: "arrow.counterclockwise") {
+                    showingResetConfirmation = true
+                }
+            }
             Section("Dance Details") {
                 ForEach(orderedSections) { section in
                     Toggle(section.title, isOn: Binding(
@@ -59,25 +67,25 @@ struct DatabaseSettingsView: View {
                     sectionOrder = DanceDetailSection.storageValue(for: reordered)
                 }
             }
-            Section("Enabled (in order of priority)") {
-                ForEach(enabledCribSources) { source in
+            Section("Crib order") {
+                ForEach(orderedCribSources) { source in
                     sourceToggle(source)
                 }
                 .onMove { source, destination in
-                    var reordered = enabledCribSources
+                    var reordered = orderedCribSources
                     reordered.move(fromOffsets: source, toOffset: destination)
-                    cribOrder = DanceCribPreferences.storageValue(
-                        for: (reordered + disabledCribSources).map(\.id)
-                    )
+                    cribOrder = DanceCribPreferences.storageValue(for: reordered.map(\.id))
                 }
             }
             .headerProminence(.increased)
-            Section("Disabled") {
-                ForEach(disabledCribSources) { source in
-                    sourceToggle(source)
+            Section("Diagram order") {
+                ForEach(orderedDiagramSources) { source in
+                    diagramSourceToggle(source)
                 }
-                Button("Reset to Defaults", systemImage: "arrow.counterclockwise") {
-                    showingResetConfirmation = true
+                .onMove { source, destination in
+                    var reordered = orderedDiagramSources
+                    reordered.move(fromOffsets: source, toOffset: destination)
+                    diagramOrder = DanceDiagramPreferences.storageValue(for: reordered.map(\.id))
                 }
             }
             .headerProminence(.increased)
@@ -125,7 +133,7 @@ struct DatabaseSettingsView: View {
         ) {
             Button("Reset to Defaults", role: .destructive, action: resetPreferences)
         } message: {
-            Text("This restores dance-detail sections and crib-source preferences to their default order and visibility.")
+            Text("This restores dance-detail sections, crib sources, and diagram sources to their default order and visibility.")
         }
         .task {
             let sources = (try? await DanceDatabase.shared.cribSources()) ?? []
@@ -133,6 +141,12 @@ struct DatabaseSettingsView: View {
             let normalizedOrder = DanceCribPreferences.orderedSources(sources, from: cribOrder).map(\.id)
             let storage = DanceCribPreferences.storageValue(for: normalizedOrder)
             if cribOrder != storage { cribOrder = storage }
+
+            let diagrams = (try? await DanceDatabase.shared.diagramSources()) ?? []
+            diagramSources = diagrams
+            let normalizedDiagramOrder = DanceDiagramPreferences.orderedSources(diagrams, from: diagramOrder).map(\.id)
+            let diagramStorage = DanceDiagramPreferences.storageValue(for: normalizedDiagramOrder)
+            if diagramOrder != diagramStorage { diagramOrder = diagramStorage }
         }
     }
 
@@ -154,11 +168,31 @@ struct DatabaseSettingsView: View {
         .accessibilityIdentifier("cribSource.\(source.id)")
     }
 
+    private func diagramSourceToggle(_ source: DanceDiagramSource) -> some View {
+        Toggle(isOn: Binding(
+            get: { !excludedDiagramSourceIDs.contains(source.id) },
+            set: { enabled in
+                var excluded = excludedDiagramSourceIDs
+                if enabled {
+                    excluded.remove(source.id)
+                } else {
+                    excluded.insert(source.id)
+                }
+                excludedDiagramSources = DanceDiagramPreferences.storageValue(for: excluded.sorted())
+            }
+        )) {
+            Text("\(source.name) [\(source.diagramCount)]")
+        }
+        .accessibilityIdentifier("diagramSource.\(source.id)")
+    }
+
     private func resetPreferences() {
         sectionOrder = DanceDetailSection.defaultOrderStorage
         visibleSectionStorage = DanceDetailSection.defaultOrderStorage
         cribOrder = ""
         excludedCribSources = ""
+        diagramOrder = ""
+        excludedDiagramSources = ""
     }
 
     private func formatted(_ version: String) -> String {

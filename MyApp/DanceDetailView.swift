@@ -11,6 +11,7 @@ struct DanceDetailView: View {
     @AppStorage(DanceDetailSection.visibilityKey) private var visibleSectionStorage = DanceDetailSection.defaultOrderStorage
     @AppStorage(DanceCribPreferences.orderKey) private var cribOrder = ""
     @AppStorage(DanceCribPreferences.excludedKey) private var excludedCribSources = ""
+    @AppStorage(DanceDiagramPreferences.excludedKey) private var excludedDiagramSources = ""
 
     private var summary: DanceSummary { model.summary }
     private var detail: DanceDetail? { model.detail }
@@ -176,7 +177,8 @@ struct DanceDetailView: View {
                 }
             }
         case .diagram:
-            if detail.diagram != nil {
+            if let diagram = detail.diagram,
+               !DanceDiagramPreferences.excludedSourceIDs(from: excludedDiagramSources).contains(diagram.sourceID) {
                 Section("Diagram") {
                     DiagramImageView(image: model.diagramImage, failed: model.diagramFailed)
                         .contentShape(Rectangle())

@@ -125,6 +125,7 @@ nonisolated struct DanceDetail {
     /// A diagram image for the dance, hosted by Strathspey.
     struct Diagram {
         let danceID: Int
+        let sourceID: Int
         let aspectRatio: Double
 
         /// Rendered PNG, 900 px wide.
@@ -421,7 +422,7 @@ actor DanceDatabase {
         guard !ids.isEmpty else { return [:] }
         let list = ids.map(String.init).joined(separator: ",")
         let rows = try query("SELECT dance_id, aspect_ratio FROM dancediagram WHERE dance_id IN (\(list)) ORDER BY reliability, id") {
-            DanceDetail.Diagram(danceID: $0.int(0), aspectRatio: $0.double(1))
+            DanceDetail.Diagram(danceID: $0.int(0), sourceID: DanceDiagramPreferences.keithRoseSourceID, aspectRatio: $0.double(1))
         }
         return Dictionary(rows.map { ($0.danceID, $0) }, uniquingKeysWith: { _, best in best })
     }
@@ -437,6 +438,22 @@ actor DanceDatabase {
             ORDER BY s.name COLLATE NOCASE, s.id
             """
         ) { DanceCribSource(id: $0.int(0), name: $0.string(1), cribCount: $0.int(2)) }
+    }
+
+    func diagramSources() throws -> [DanceDiagramSource] {
+        try query(
+            """
+            SELECT COUNT(DISTINCT dance_id)
+            FROM dancediagram
+            HAVING COUNT(DISTINCT dance_id) > 0
+            """
+        ) {
+            DanceDiagramSource(
+                id: DanceDiagramPreferences.keithRoseSourceID,
+                name: "Keith Rose",
+                diagramCount: $0.int(0)
+            )
+        }
     }
 
     func detail(id: Int) throws -> DanceDetail? {
@@ -508,7 +525,7 @@ actor DanceDatabase {
         let diagram = try query(
             "SELECT aspect_ratio FROM dancediagram WHERE dance_id = ? ORDER BY reliability DESC, id LIMIT 1",
             binds: [String(id)]
-        ) { DanceDetail.Diagram(danceID: id, aspectRatio: $0.double(0)) }.first
+        ) { DanceDetail.Diagram(danceID: id, sourceID: DanceDiagramPreferences.keithRoseSourceID, aspectRatio: $0.double(0)) }.first
 
         let videos: [DanceDetail.Video] = try query(
             """

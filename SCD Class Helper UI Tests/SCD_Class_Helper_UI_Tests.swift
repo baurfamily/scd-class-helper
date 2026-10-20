@@ -75,8 +75,13 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Publications"].waitForExistence(timeout: 10), "Missing publication stats\n\(app.debugDescription)")
         XCTAssertLessThan(
             app.staticTexts["Dance Details"].frame.minY,
-            app.staticTexts["Enabled (in order of priority)"].frame.minY,
+            app.staticTexts["Crib order"].frame.minY,
             "Crib preferences should follow dance-detail settings"
+        )
+        XCTAssertLessThan(
+            app.staticTexts["Crib order"].frame.minY,
+            app.staticTexts["Diagram order"].frame.minY,
+            "Diagram preferences should follow crib preferences"
         )
         let resetButton = app.buttons["Reset to Defaults"].firstMatch
         var swipes = 0

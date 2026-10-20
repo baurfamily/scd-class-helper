@@ -110,6 +110,15 @@ struct DanceCribPreferencesTests {
     }
 }
 
+struct DanceDiagramPreferencesTests {
+    @Test func ordersSourcesAndDefaultsToEnabled() {
+        let sources = [DanceDiagramSource(id: 1, name: "Keith Rose", diagramCount: 10)]
+        #expect(DanceDiagramPreferences.orderedSources(sources, from: "").map(\.id) == [1])
+        #expect(DanceDiagramPreferences.excludedSourceIDs(from: "").isEmpty)
+        #expect(DanceDiagramPreferences.excludedSourceIDs(from: "1,invalid") == [1])
+    }
+}
+
 struct CribParserTests {
     @Test func parsesBarRanges() throws {
         let text = """
