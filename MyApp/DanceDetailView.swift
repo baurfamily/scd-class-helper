@@ -75,6 +75,8 @@ struct DanceDetailView: View {
                         }
                     }
                 }
+                DanceTeachingNotesSection(danceID: shown.id)
+                    .id(shown.id)
             }
             if let detail {
                 ForEach(Array(detail.cribs.enumerated()), id: \.element.id) { index, crib in
@@ -319,6 +321,72 @@ struct DanceDetailView: View {
         if publication.number > 0 { parts.append("#\(publication.number)") }
         if publication.page > 0 { parts.append("p. \(publication.page)") }
         return parts.isEmpty ? "" : " (" + parts.joined(separator: ", ") + ")"
+    }
+}
+
+private struct DanceTeachingNotesSection: View {
+    let danceID: Int
+
+    @Environment(\.modelContext) private var modelContext
+    @Query private var notes: [DanceTeachingNote]
+    @State private var markdown = ""
+    @State private var showingPreview = false
+
+    init(danceID: Int) {
+        self.danceID = danceID
+        _notes = Query(filter: #Predicate<DanceTeachingNote> { $0.danceID == danceID })
+    }
+
+    var body: some View {
+        Section("Teaching Notes") {
+            if showingPreview {
+                Text((try? AttributedString(markdown: markdown)) ?? AttributedString(markdown))
+                    .frame(maxWidth: .infinity, minHeight: 120, alignment: .topLeading)
+            } else {
+                TextEditor(text: $markdown)
+                    .frame(minHeight: 120)
+                    .accessibilityLabel("Teaching notes")
+                    .accessibilityIdentifier("teaching-notes-editor")
+                Menu("Format Notes", systemImage: "textformat") {
+                    Button("Bold", systemImage: "bold") { append("**Bold text**") }
+                    Button("Italic", systemImage: "italic") { append("*Italic text*") }
+                    Button("Heading", systemImage: "textformat.size.larger") { append("# Heading") }
+                    Button("Subheading", systemImage: "textformat.size") { append("## Subheading") }
+                    Button("Bulleted List", systemImage: "list.bullet") { append("- List item\n- Another item") }
+                }
+            }
+
+            Picker("Notes display", selection: $showingPreview) {
+                Text("Edit").tag(false)
+                Text("Preview").tag(true)
+            }
+            .pickerStyle(.segmented)
+        }
+        .onChange(of: notes.first?.markdown, initial: true) { _, value in
+            markdown = value ?? ""
+        }
+        .onChange(of: markdown) { _, value in
+            save(value)
+        }
+    }
+
+    private func append(_ template: String) {
+        if !markdown.isEmpty && !markdown.hasSuffix("\n") {
+            markdown += "\n"
+        }
+        markdown += template + "\n"
+    }
+
+    private func save(_ value: String) {
+        if let note = notes.first {
+            if value.isEmpty {
+                modelContext.delete(note)
+            } else {
+                note.markdown = value
+            }
+        } else if !value.isEmpty {
+            modelContext.insert(DanceTeachingNote(danceID: danceID, markdown: value))
+        }
     }
 }
 
