@@ -128,9 +128,11 @@ struct DatabaseSettingsView: View {
         }
         .navigationTitle("Settings")
         .toolbar {
+            #if os(iOS)
             ToolbarItem(placement: .primaryAction) {
                 EditButton()
             }
+            #endif
         }
         .confirmationDialog(
             "Reset Settings to Defaults?",

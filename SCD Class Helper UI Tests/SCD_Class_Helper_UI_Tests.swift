@@ -91,7 +91,8 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
         }
         resetButton.tap()
         XCTAssertTrue(app.buttons.matching(identifier: "Reset to Defaults").count >= 2)
-        app.buttons["Reset to Defaults"].lastMatch.tap()
+        let resetButtons = app.buttons.matching(identifier: "Reset to Defaults")
+        resetButtons.element(boundBy: resetButtons.count - 1).tap()
         app.buttons["Done"].tap()
         expectNavBar("My Lists")
     }

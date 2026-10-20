@@ -5,7 +5,7 @@ import SwiftData
 enum TestMode {
     /// Set by the UI tests with the `-UITesting` launch argument. The app then uses a small built-in
     /// dance database and in-memory personal data, and never touches the network or iCloud.
-    static let isUITesting: Bool = {
+    nonisolated static let isUITesting: Bool = {
         #if DEBUG
         ProcessInfo.processInfo.arguments.contains("-UITesting")
         #else

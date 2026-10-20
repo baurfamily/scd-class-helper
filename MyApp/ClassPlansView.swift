@@ -541,7 +541,7 @@ private struct ItemView: View {
                         if item.kind == .dance {
                             Text(summary.displayName).font(.headline)
                         } else {
-                            Label { Text("\(item.kind == .extra ? "Extra" : "Alternative"):").bold() + Text(" ") + Text(summary.displayName) } icon: { Image(systemName: item.kind.symbol) }
+                            Label { Text("\(Text("\(item.kind == .extra ? "Extra" : "Alternative"):").bold()) \(summary.displayName)") } icon: { Image(systemName: item.kind.symbol) }
                                 .font(.headline)
                         }
                         Text([summary.type, summary.bars > 0 ? "\(summary.bars) bars" : ""]

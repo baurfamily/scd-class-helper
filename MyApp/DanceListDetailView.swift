@@ -199,7 +199,7 @@ struct ItemRow: View {
         case .dance, .extra, .alternative:
             VStack(alignment: .leading, spacing: 2) {
                 if let prefix = item.kind.prefix {
-                    Label { Text("\(prefix):").bold() + Text(" ") + Text(item.title) } icon: { Image(systemName: item.kind.symbol) }
+                    Label { Text("\(Text("\(prefix):").bold()) \(item.title)") } icon: { Image(systemName: item.kind.symbol) }
                         .font(.headline)
                 } else {
                     Text(item.title).font(.headline)
