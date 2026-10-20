@@ -7,6 +7,7 @@ struct DatabaseSettingsView: View {
     @AppStorage(DanceCribPreferences.orderKey) private var cribOrder = ""
     @AppStorage(DanceCribPreferences.excludedKey) private var excludedCribSources = ""
     @State private var cribSources: [DanceCribSource] = []
+    @State private var showingResetConfirmation = false
 
     private var orderedSections: [DanceDetailSection] {
         DanceDetailSection.ordered(from: sectionOrder)
@@ -34,25 +35,6 @@ struct DatabaseSettingsView: View {
 
     var body: some View {
         List {
-            Section("Enabled (in order of priority)") {
-                ForEach(enabledCribSources) { source in
-                    sourceToggle(source)
-                }
-                .onMove { source, destination in
-                    var reordered = enabledCribSources
-                    reordered.move(fromOffsets: source, toOffset: destination)
-                    cribOrder = DanceCribPreferences.storageValue(
-                        for: (reordered + disabledCribSources).map(\.id)
-                    )
-                }
-            }
-            .headerProminence(.increased)
-            Section("Disabled") {
-                ForEach(disabledCribSources) { source in
-                    sourceToggle(source)
-                }
-            }
-            .headerProminence(.increased)
             Section("Dance Details") {
                 ForEach(orderedSections) { section in
                     Toggle(section.title, isOn: Binding(
@@ -77,6 +59,28 @@ struct DatabaseSettingsView: View {
                     sectionOrder = DanceDetailSection.storageValue(for: reordered)
                 }
             }
+            Section("Enabled (in order of priority)") {
+                ForEach(enabledCribSources) { source in
+                    sourceToggle(source)
+                }
+                .onMove { source, destination in
+                    var reordered = enabledCribSources
+                    reordered.move(fromOffsets: source, toOffset: destination)
+                    cribOrder = DanceCribPreferences.storageValue(
+                        for: (reordered + disabledCribSources).map(\.id)
+                    )
+                }
+            }
+            .headerProminence(.increased)
+            Section("Disabled") {
+                ForEach(disabledCribSources) { source in
+                    sourceToggle(source)
+                }
+                Button("Reset to Defaults", systemImage: "arrow.counterclockwise") {
+                    showingResetConfirmation = true
+                }
+            }
+            .headerProminence(.increased)
             Section("Dance Database") {
                 if let version = updater.dumpVersion {
                     LabeledContent("Data from", value: formatted(version))
@@ -114,6 +118,15 @@ struct DatabaseSettingsView: View {
                 EditButton()
             }
         }
+        .confirmationDialog(
+            "Reset Settings to Defaults?",
+            isPresented: $showingResetConfirmation,
+            titleVisibility: .visible
+        ) {
+            Button("Reset to Defaults", role: .destructive, action: resetPreferences)
+        } message: {
+            Text("This restores dance-detail sections and crib-source preferences to their default order and visibility.")
+        }
         .task {
             let sources = (try? await DanceDatabase.shared.cribSources()) ?? []
             cribSources = sources
@@ -139,6 +152,13 @@ struct DatabaseSettingsView: View {
             Text("\(source.name) [\(source.cribCount)]")
         }
         .accessibilityIdentifier("cribSource.\(source.id)")
+    }
+
+    private func resetPreferences() {
+        sectionOrder = DanceDetailSection.defaultOrderStorage
+        visibleSectionStorage = DanceDetailSection.defaultOrderStorage
+        cribOrder = ""
+        excludedCribSources = ""
     }
 
     private func formatted(_ version: String) -> String {
