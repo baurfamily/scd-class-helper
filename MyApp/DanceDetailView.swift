@@ -387,15 +387,72 @@ private struct FullScreenCribView: View {
     let summary: DanceSummary
     let crib: DanceDetail.Crib
     let couples: String
+    let progression: String
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     private var parsed: ParsedCrib? { ParsedCrib(text: crib.text, totalBars: summary.bars) }
-    private var metadata: String {
+    private var abbreviatedMetadata: String {
         var parts: [String] = []
-        if !summary.type.isEmpty && summary.type != "(unknown)" { parts.append("Type: \(summary.type)") }
-        if summary.bars > 0 { parts.append("Bars: \(summary.bars)") }
-        if !couples.isEmpty { parts.append("Couples: \(couples)") }
-        if !summary.shape.isEmpty { parts.append("Set formation: \(summary.shape)") }
-        return parts.joined(separator: " · ")
+        let type = summary.typeCode
+        if !type.isEmpty { parts.append(type + (summary.bars > 0 ? String(summary.bars) : "")) }
+        else if summary.bars > 0 { parts.append("\(summary.bars)B") }
+        if !couples.isEmpty {
+            let count = couples.firstMatch(of: #/^(\d+)\s*couple/#)?.output.1
+            parts.append(count.map { "\($0)C" } ?? couples)
+        }
+        if !summary.shape.isEmpty { parts.append(summary.shape) }
+        return parts.joined(separator: " ")
+    }
+
+    private var readableMetadata: String {
+        var parts: [String] = []
+        if !summary.type.isEmpty && summary.type != "(unknown)" { parts.append(summary.type) }
+        if summary.bars > 0 { parts.append("\(summary.bars) bars") }
+        if !couples.isEmpty { parts.append(couples) }
+        let formation = readableFormation
+        if !formation.isEmpty { parts.append("- \(formation)") }
+        return parts.joined(separator: " ")
+    }
+
+    private var readableFormation: String {
+        if let count = summary.shape.firstMatch(of: #/^(\d+)L$/#)?.output.1 { return "Longwise \(count)" }
+        if let count = summary.shape.firstMatch(of: #/^L(\d+)$/#)?.output.1 { return "Longwise \(count)" }
+        if summary.shape == "Sq" { return "Square set" }
+        return summary.shape
+    }
+
+    private var compactProgression: String? {
+        let value = progression.filter { !$0.isWhitespace }
+        return value.isEmpty ? nil : "(\(value))"
+    }
+
+    private var readableProgression: String? {
+        guard let compactProgression else { return nil }
+        return "Progression: \(compactProgression)"
+    }
+
+    private func metadata(_ base: String, progression: String?) -> some View {
+        Text([base, progression].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " "))
+            .font(.system(size: sizeClass == .compact ? 18 : 20))
+            .lineLimit(1)
+            .foregroundStyle(.secondary)
+    }
+
+    @ViewBuilder
+    private var metadataView: some View {
+        if sizeClass == .compact {
+            ViewThatFits(in: .horizontal) {
+                metadata(abbreviatedMetadata, progression: compactProgression)
+                metadata(abbreviatedMetadata, progression: nil)
+            }
+        } else {
+            ViewThatFits(in: .horizontal) {
+                metadata(readableMetadata, progression: readableProgression)
+                metadata(readableMetadata, progression: nil)
+                metadata(abbreviatedMetadata, progression: compactProgression)
+                metadata(abbreviatedMetadata, progression: nil)
+            }
+        }
     }
 
     var body: some View {
@@ -421,11 +478,7 @@ private struct FullScreenCribView: View {
     @ViewBuilder
     private func content(size: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: size * 0.25) {
-            if !metadata.isEmpty {
-                Text(metadata)
-                    .font(.system(size: max(12, size * 0.3)))
-                    .foregroundStyle(.secondary)
-            }
+            if !abbreviatedMetadata.isEmpty || !readableMetadata.isEmpty { metadataView }
             VStack(alignment: .leading, spacing: size * 0.4) {
                 if let parsed {
                     ForEach(parsed.rows) { row in
@@ -619,7 +672,7 @@ private struct DancePageView: View {
             case .crib(let index):
                 if let detail = model.detail {
                     if let crib = detail.cribs[safe: index] {
-                        FullScreenCribView(summary: model.shown, crib: crib, couples: detail.couples)
+                        FullScreenCribView(summary: model.shown, crib: crib, couples: detail.couples, progression: detail.progression)
                     } else {
                         missing(index == 0 ? "No Crib" : "No Crib \(index + 1)", systemImage: "text.alignleft")
                     }
