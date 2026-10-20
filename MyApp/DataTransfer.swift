@@ -72,11 +72,93 @@ nonisolated enum ExportCoding {
     }
 }
 
+/// Reads a book list exported as CSV (`Type,ID,Parent ID,Item,Source,Extra Info`).
+/// `P` rows are publications (ID is the publication id, Item its name) and become one collection.
+/// `D` rows are the dances inside those books, so they're already covered by the books and are ignored.
+nonisolated enum CSVImport {
+    static func decode(_ data: Data, collectionName: String) throws -> ExportFile {
+        guard let text = String(data: data, encoding: .utf8) ?? String(data: data, encoding: .isoLatin1) else {
+            throw ImportError.notReadable
+        }
+        let rows = parse(text)
+        guard let header = rows.first?.map({ $0.trimmingCharacters(in: .whitespaces).lowercased() }),
+              let typeColumn = header.firstIndex(of: "type"),
+              let idColumn = header.firstIndex(of: "id"),
+              let itemColumn = header.firstIndex(of: "item") else {
+            throw ImportError.notOurFile
+        }
+
+        var books: [ExportFile.Book] = []
+        var seen = Set<Int>()
+        for row in rows.dropFirst() where row.count > max(typeColumn, idColumn, itemColumn) {
+            guard row[typeColumn].trimmingCharacters(in: .whitespaces).uppercased() == "P",
+                  let id = Int(row[idColumn].trimmingCharacters(in: .whitespaces)),
+                  seen.insert(id).inserted else { continue }
+            books.append(.init(id: id, name: row[itemColumn]))
+        }
+        guard !books.isEmpty else { throw ImportError.noBooksInCSV }
+
+        var file = ExportFile()
+        file.collections = [.init(name: collectionName, books: books)]
+        return file
+    }
+
+    /// A small RFC 4180 parser: quoted fields, doubled quotes, and commas or newlines inside quotes.
+    static func parse(_ text: String) -> [[String]] {
+        var rows: [[String]] = []
+        var row: [String] = []
+        var field = ""
+        var inQuotes = false
+        var iterator = text.unicodeScalars.makeIterator()
+        var pending: Unicode.Scalar? = nil
+
+        func endRow() {
+            row.append(field)
+            field = ""
+            if !(row.count == 1 && row[0].isEmpty) { rows.append(row) }
+            row = []
+        }
+
+        while let scalar = pending ?? iterator.next() {
+            pending = nil
+            if inQuotes {
+                if scalar == "\"" {
+                    if let next = iterator.next() {
+                        if next == "\"" { field.unicodeScalars.append("\"") } else { inQuotes = false; pending = next }
+                    } else {
+                        inQuotes = false
+                    }
+                } else {
+                    field.unicodeScalars.append(scalar)
+                }
+            } else {
+                switch scalar {
+                case "\"": inQuotes = true
+                case ",": row.append(field); field = ""
+                case "\n": endRow()
+                case "\r":
+                    if let next = iterator.next(), next != "\n" { pending = next }
+                    endRow()
+                default: field.unicodeScalars.append(scalar)
+                }
+            }
+        }
+        if !field.isEmpty || !row.isEmpty { endRow() }
+        if var first = rows.first, let value = first.first, value.hasPrefix("\u{FEFF}") {
+            first[0] = String(value.dropFirst())
+            rows[0] = first
+        }
+        return rows
+    }
+}
+
 nonisolated enum ImportError: LocalizedError {
-    case notOurFile, newerVersion
+    case notOurFile, newerVersion, notReadable, noBooksInCSV
 
     var errorDescription: String? {
         switch self {
+        case .notReadable: "This file couldn't be read as text."
+        case .noBooksInCSV: "No books were found in this CSV file."
         case .notOurFile: "This file wasn't exported from SCD Class Helper."
         case .newerVersion: "This file was made by a newer version of the app."
         }
@@ -163,7 +245,7 @@ private struct ImportDataModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .fileImporter(isPresented: $isPresented, allowedContentTypes: [.json]) { result in
+            .fileImporter(isPresented: $isPresented, allowedContentTypes: [.json, .commaSeparatedText]) { result in
                 Task { await handle(result) }
             }
             .alert("Import", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
@@ -178,7 +260,10 @@ private struct ImportDataModifier: ViewModifier {
             let url = try result.get()
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            let file = try ExportCoding.decode(try Data(contentsOf: url))
+            let data = try Data(contentsOf: url)
+            let file = url.pathExtension.lowercased() == "csv"
+                ? try CSVImport.decode(data, collectionName: url.deletingPathExtension().lastPathComponent)
+                : try ExportCoding.decode(data)
             message = await DataTransfer.importFile(file, into: modelContext)
         } catch {
             message = error.localizedDescription

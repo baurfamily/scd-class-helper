@@ -59,7 +59,7 @@ final class ClassPlan {
                   notes: (list.notes ?? "").decodingHTMLEntities, kind: ListKind(apiType: list.type))
         for item in list.listItems {
             if let summary = item.danceSummary {
-                append(ClassPlanItem(dance: summary, kind: item.kind == .extra ? .extra : .dance))
+                append(ClassPlanItem(dance: summary, kind: item.kind == .extra ? .extra : item.kind == .alternative ? .alternative : .dance))
             } else if !item.title.isEmpty {
                 let kind: ClassPlanItem.Kind = switch item.kind {
                 case .heading: .heading
@@ -100,19 +100,20 @@ final class ClassPlan {
 @Model
 final class ClassPlanItem {
     enum Kind: String, Codable, CaseIterable, Identifiable {
-        case dance, heading, note, extra, step, formation, programme
+        case dance, heading, note, extra, step, formation, programme, alternative
 
         var id: String { rawValue }
 
         /// Order shown in the Add menu.
-        static let addMenu: [Kind] = [.dance, .extra, .step, .formation, .programme, .heading, .note]
+        static let addMenu: [Kind] = [.dance, .extra, .alternative, .step, .formation, .programme, .heading, .note]
 
         /// Items that point at a dance in the database.
-        var hasDance: Bool { self == .dance || self == .extra }
+        var hasDance: Bool { self == .dance || self == .extra || self == .alternative }
 
         var label: String {
             switch self {
             case .dance: "Dance"
+            case .alternative: "Alternative Dance"
             case .heading: "Heading"
             case .note: "Note"
             case .extra: "Extra Dance"
@@ -128,6 +129,7 @@ final class ClassPlanItem {
             case .heading: "textformat"
             case .note: "note.text"
             case .extra: "plus.circle"
+            case .alternative: "arrow.triangle.swap"
             case .step: "shoeprints.fill"
             case .formation: "square.grid.2x2"
             case .programme: "theatermasks"

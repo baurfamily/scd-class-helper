@@ -166,9 +166,9 @@ struct DanceListDetailView: View {
 }
 
 extension DanceListItem {
-    /// A database-lookup handle for dance items; nil for headings and other items.
+    /// A database-lookup handle for any item that carries a dance (dance, extra or alternative).
     nonisolated var danceSummary: DanceSummary? {
-        guard kind == .dance || kind == .extra, let dance else { return nil }
+        guard let dance else { return nil }
         return DanceSummary(id: dance.id, name: dance.name, type: dance.type ?? "", bars: 0, shape: "", devisor: "")
     }
 }
@@ -179,7 +179,7 @@ struct ItemRow: View {
 
     var body: some View {
         HStack {
-            if let dance = item.danceSummary, item.kind == .dance || item.kind == .extra {
+            if let dance = item.danceSummary {
                 content.danceTypeStripe(dance)
             } else {
                 content
@@ -196,9 +196,14 @@ struct ItemRow: View {
         switch item.kind {
         case .heading:
             Text(item.title).font(.headline)
-        case .dance, .extra:
+        case .dance, .extra, .alternative:
             VStack(alignment: .leading, spacing: 2) {
-                Text(item.title).font(.headline)
+                if let prefix = item.kind.prefix {
+                    Label { Text("\(prefix):").bold() + Text(" ") + Text(item.title) } icon: { Image(systemName: item.kind.symbol) }
+                        .font(.headline)
+                } else {
+                    Text(item.title).font(.headline)
+                }
                 if let detail = danceDetail { Text(detail).font(.subheadline).foregroundStyle(.secondary) }
                 if let recording = item.recordings.first {
                     Label(recordingText(recording), systemImage: "music.note")

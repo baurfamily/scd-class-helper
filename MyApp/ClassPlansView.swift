@@ -1,6 +1,15 @@
 import SwiftUI
 import SwiftData
 
+/// Where a list in My Lists comes from.
+enum MyListSource: String, CaseIterable, Identifiable {
+    case local = "Local"
+    case bookmarked = "Bookmarked"
+    case subscribed = "Subscribed"
+
+    var id: String { rawValue }
+}
+
 /// A row in My Lists: either a list the user wrote or a saved public list.
 enum MyListEntry: Hashable, Identifiable {
     case plan(ClassPlan)
@@ -23,6 +32,14 @@ enum MyListEntry: Hashable, Identifiable {
         }
     }
 
+    var source: MyListSource {
+        switch self {
+        case .plan: .local
+        case .saved: .bookmarked
+        case .subscribed: .subscribed
+        }
+    }
+
     var sortDate: Date {
         switch self {
         case .plan(let plan): plan.date
@@ -41,6 +58,7 @@ struct ClassPlansView: View {
     @State private var newDate = Date.now
     @State private var newKind: ListKind = .class
     @State private var filterKind: ListKind?
+    @State private var filterSource: MyListSource?
     @State private var searchText = ""
     @Query(sort: \SavedList.savedAt, order: .reverse) private var savedLists: [SavedList]
     @Query(filter: #Predicate<SubscribedList> { !$0.isDismissed }) private var subscribedLists: [SubscribedList]
@@ -75,10 +93,16 @@ struct ClassPlansView: View {
         plans.map(MyListEntry.plan) + savedLists.map(MyListEntry.saved) + subscribedEntries
     }
 
+    /// Lists dated today, so a list for tonight's class is never shown as past.
+    private var todayEntries: [MyListEntry] {
+        visibleEntries.filter { Calendar.current.isDateInToday($0.sortDate) }.sorted { $0.sortDate < $1.sortDate }
+    }
+
     /// Soonest first.
     private var upcomingEntries: [MyListEntry] {
-        let today = Calendar.current.startOfDay(for: .now)
-        return visibleEntries.filter { $0.sortDate >= today }.sorted { $0.sortDate < $1.sortDate }
+        let startOfToday = Calendar.current.startOfDay(for: .now)
+        let start = Calendar.current.date(byAdding: .day, value: 1, to: startOfToday) ?? startOfToday
+        return visibleEntries.filter { $0.sortDate >= start }.sorted { $0.sortDate < $1.sortDate }
     }
 
     /// Most recent first.
@@ -90,7 +114,9 @@ struct ClassPlansView: View {
     private var visibleEntries: [MyListEntry] {
         let query = searchText.trimmingCharacters(in: .whitespaces)
         return entries.filter { entry in
-            (filterKind == nil || entry.kind == filterKind) && (query.isEmpty || matches(entry, query))
+            (filterKind == nil || entry.kind == filterKind)
+                && (filterSource == nil || entry.source == filterSource)
+                && (query.isEmpty || matches(entry, query))
         }
     }
 
@@ -221,6 +247,7 @@ struct ClassPlansView: View {
 
     private var sidebar: some View {
         List(selection: $selection) {
+            entrySection("Today", entries: todayEntries)
             entrySection("Upcoming", entries: upcomingEntries)
             entrySection("Past", entries: pastEntries)
         }
@@ -233,9 +260,12 @@ struct ClassPlansView: View {
             }
             #endif
             ToolbarItem {
-                FilterMenu(isActive: filterKind != nil) {
+                FilterMenu(isActive: filterKind != nil || filterSource != nil) {
                     FilterSubmenu(title: "Type", selection: $filterKind, valueLabel: { $0.label }) {
                         ForEach(ListKind.allCases) { Text($0.label).tag(Optional($0)) }
+                    }
+                    FilterSubmenu(title: "Source", selection: $filterSource, valueLabel: { $0.rawValue }) {
+                        ForEach(MyListSource.allCases) { Text($0.rawValue).tag(Optional($0)) }
                     }
                 }
             }
@@ -504,12 +534,17 @@ private struct ItemView: View {
         case .step, .formation, .programme:
             Label(item.text, systemImage: item.kind.symbol)
 
-        case .dance, .extra:
+        case .dance, .extra, .alternative:
             if let summary = item.danceSummary {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(summary.displayName).font(.headline)
-                        Text(([item.kind == .extra ? "Extra" : ""] + [summary.type, summary.bars > 0 ? "\(summary.bars) bars" : ""])
+                        if item.kind == .dance {
+                            Text(summary.displayName).font(.headline)
+                        } else {
+                            Label { Text("\(item.kind == .extra ? "Extra" : "Alternative"):").bold() + Text(" ") + Text(summary.displayName) } icon: { Image(systemName: item.kind.symbol) }
+                                .font(.headline)
+                        }
+                        Text([summary.type, summary.bars > 0 ? "\(summary.bars) bars" : ""]
                             .filter { !$0.isEmpty }.joined(separator: " · "))
                             .font(.subheadline).foregroundStyle(.secondary)
                     }

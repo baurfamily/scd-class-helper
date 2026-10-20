@@ -144,4 +144,24 @@ struct PersonalDataTests {
         #expect(CollectionStore.uniqueName("A", existing: ["A"]) == "A (2)")
         #expect(CollectionStore.uniqueName("A", existing: ["A", "A (2)"]) == "A (3)")
     }
+
+    @Test func csvImportBuildsCollectionFromPublicationRows() throws {
+        let csv = "Type,ID,Parent ID,Item,Source,Extra Info\r\n"
+            + "P,1,17762,Book 1,RSCDS,\r\n"
+            + "P,36,17591,\"Book 36 (Frae A' The Airts, Vol 1)\",RSCDS,\r\n"
+            + "P,1,17762,Book 1,RSCDS,\r\n"
+            + "D,29,17781,\"Across \"\"the\"\" Brandywine\",\"Boyd, Iain\",\r\n"
+        let file = try CSVImport.decode(Data(csv.utf8), collectionName: "erics-books")
+        let collection = try #require(file.collections.first)
+        #expect(file.collections.count == 1)
+        #expect(file.classes.isEmpty)
+        #expect(collection.name == "erics-books")
+        #expect(collection.books.map(\.id) == [1, 36])
+        #expect(collection.books[1].name == "Book 36 (Frae A' The Airts, Vol 1)")
+    }
+
+    @Test func csvImportRejectsOtherCSVFiles() {
+        #expect(throws: ImportError.self) { try CSVImport.decode(Data("a,b\n1,2\n".utf8), collectionName: "x") }
+        #expect(throws: ImportError.self) { try CSVImport.decode(Data("Type,ID,Item\nD,1,Foo\n".utf8), collectionName: "x") }
+    }
 }

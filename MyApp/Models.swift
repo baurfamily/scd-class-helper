@@ -55,13 +55,25 @@ nonisolated struct DanceListItem: Codable, Identifiable, Hashable {
     var kind: Kind { Kind(rawValue: type) ?? .other }
 
     enum Kind: String {
-        case dance = "D", extra = "X", step = "S", formation = "F"
+        case dance = "D", extra = "X", alternative = "A", step = "S", formation = "F"
         case programme = "P", heading = "H", other = "O"
+
+        /// Bold lead-in for dances that aren't part of the main run.
+        var prefix: String? {
+            switch self {
+            case .extra: "Extra"
+            case .alternative: "Alternative"
+            default: nil
+            }
+        }
+
+        var symbol: String { self == .alternative ? "arrow.triangle.swap" : "plus.circle" }
 
         var label: String {
             switch self {
             case .dance: "Dance"
             case .extra: "Extra"
+            case .alternative: "Alternative"
             case .step: "Step Practice"
             case .formation: "Formation Practice"
             case .programme: "Programme Item"
