@@ -421,11 +421,11 @@ private struct PDFMarkupView: UIViewRepresentable {
             self.penSize = penSize
             self.inkStyle = inkStyle
             self.history = history
+            pageDrawings = (try? JSONDecoder().decode([PageDrawing].self, from: markupData))
+                .map { Dictionary(uniqueKeysWithValues: $0.map { ($0.page, $0.data) }) } ?? [:]
             super.init()
             history.performUndo = { [weak self] in self?.undo() }
             history.performRedo = { [weak self] in self?.redo() }
-            pageDrawings = (try? JSONDecoder().decode([PageDrawing].self, from: markupData))
-                .map { Dictionary(uniqueKeysWithValues: $0.map { ($0.page, $0.data) }) } ?? [:]
         }
 
         func pdfView(_ pdfView: PDFView, overlayViewFor page: PDFPage) -> UIView? {
