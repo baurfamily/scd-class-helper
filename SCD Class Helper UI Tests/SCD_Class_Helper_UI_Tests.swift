@@ -147,7 +147,7 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
     }
 
     @MainActor
-    func testTeachingNotesCanBeEditedPreviewedAndSavedPerDance() {
+    func testTeachingNotesRenderLiveAndFullscreenAndSavePerDance() {
         openDance("Alpha Reel")
         let disclosure = app.buttons["teaching-notes-disclosure"]
         XCTAssertTrue(disclosure.waitForExistence(timeout: 10), "Teaching notes should be a disclosure row\n\(app.debugDescription)")
