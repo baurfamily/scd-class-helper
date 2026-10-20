@@ -383,9 +383,10 @@ private struct DanceTeachingNotesSection: View {
 
     var body: some View {
         Group {
-            if let markdown = notes.first?.markdown, !markdown.isEmpty {
+            if TeachingNotesText.hasContent(notes.first) {
                 DisclosureGroup(isExpanded: $isExpanded) {
-                    MarkdownText(markdown: markdown)
+                    Text(TeachingNotesText.attributedString(from: notes.first))
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 } label: {
                     HStack {
                         Label("Teaching Notes", systemImage: "note.text")
@@ -433,12 +434,31 @@ private struct DanceTeachingNotesSection: View {
     }
 }
 
-private struct MarkdownText: View {
-    let markdown: String
+private enum TeachingNotesText {
+    static func hasContent(_ note: DanceTeachingNote?) -> Bool {
+        guard let note else { return false }
+        return !note.richTextData.isEmpty || !note.markdown.isEmpty
+    }
 
-    var body: some View {
-        Text((try? AttributedString(markdown: markdown)) ?? AttributedString(markdown))
-            .frame(maxWidth: .infinity, alignment: .leading)
+    static func attributedString(from note: DanceTeachingNote?) -> AttributedString {
+        guard let note else { return AttributedString() }
+        if !note.richTextData.isEmpty,
+           let richText = try? NSAttributedString(
+                data: note.richTextData,
+                options: [.documentType: NSAttributedString.DocumentType.rtf],
+                documentAttributes: nil
+           ) {
+            return AttributedString(richText)
+        }
+        return (try? AttributedString(markdown: note.markdown)) ?? AttributedString(note.markdown)
+    }
+
+    static func data(from text: AttributedString) -> Data? {
+        let richText = NSAttributedString(text)
+        return try? richText.data(
+            from: NSRange(location: 0, length: richText.length),
+            documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf]
+        )
     }
 }
 
@@ -448,11 +468,12 @@ private struct DanceTeachingNotesEditorView: View {
     let onDelete: () -> Void
 
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.fontResolutionContext) private var fontContext
     @Query private var notes: [DanceTeachingNote]
-    @State private var markdown = ""
+    @State private var richText = AttributedString()
+    @State private var selection = AttributedTextSelection()
     @State private var storedNote: DanceTeachingNote?
     @State private var showingDeleteConfirmation = false
-    @State private var showingPreview = false
 
     init(danceID: Int, title: String, onDelete: @escaping () -> Void) {
         self.danceID = danceID
@@ -465,39 +486,35 @@ private struct DanceTeachingNotesEditorView: View {
     var body: some View {
         Form {
             Section {
-                Picker("Notes display", selection: $showingPreview) {
-                    Text("Edit").tag(false)
-                    Text("Preview").tag(true)
-                }
-                .pickerStyle(.segmented)
+                TextEditor(text: $richText, selection: $selection)
+                    .frame(minHeight: 220)
+                    .accessibilityLabel("Teaching notes")
+                    .accessibilityIdentifier("teaching-notes-editor")
 
-                if showingPreview {
-                    MarkdownText(markdown: markdown.isEmpty ? "No teaching notes yet." : markdown)
-                        .frame(maxWidth: .infinity, minHeight: 180, alignment: .topLeading)
-                        .accessibilityIdentifier("live-markdown-rendering")
-                } else {
-                    Text("Markdown formatting is shown in the Preview tab.")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    TextEditor(text: $markdown)
-                        .frame(minHeight: 180)
-                        .accessibilityLabel("Teaching notes")
-                        .accessibilityIdentifier("teaching-notes-editor")
-                    Menu("Format Notes", systemImage: "textformat") {
-                        Button("Title", systemImage: "textformat.size.larger") { append("# Title") }
-                        Button("Heading", systemImage: "textformat.size.larger") { append("## Heading") }
-                        Button("Subheading", systemImage: "textformat.size") { append("### Subheading") }
-                        Button("Sub-subheading", systemImage: "textformat.size") { append("#### Sub-subheading") }
-                        Button("Bold", systemImage: "bold") { append("**Bold text**") }
-                        Button("Italic", systemImage: "italic") { append("*Italic text*") }
-                        Button("Bulleted List", systemImage: "list.bullet") { append("- List item\n- Another item") }
+                HStack(spacing: 18) {
+                    Button("Bold", systemImage: "bold", action: toggleBold)
+                        .accessibilityIdentifier("teaching-notes-bold")
+                    Button("Italic", systemImage: "italic", action: toggleItalic)
+                        .accessibilityIdentifier("teaching-notes-italic")
+                    Menu("Headings", systemImage: "textformat.size") {
+                        Button("Title") { applyFont(.largeTitle) }
+                        Button("Heading") { applyFont(.title) }
+                        Button("Subheading") { applyFont(.title2) }
+                        Button("Body") { applyFont(.body) }
                     }
-                    if !markdown.isEmpty {
-                        Button("Delete Teaching Notes", systemImage: "trash", role: .destructive) {
-                            showingDeleteConfirmation = true
-                        }
-                        .accessibilityIdentifier("delete-teaching-notes")
+                    .accessibilityIdentifier("teaching-notes-headings")
+                    Button("Bulleted List", systemImage: "list.bullet", action: addBullets)
+                        .accessibilityIdentifier("teaching-notes-bulleted-list")
+                }
+                .labelStyle(.iconOnly)
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("Text formatting")
+
+                if TeachingNotesText.hasContent(notes.first) {
+                    Button("Delete Teaching Notes", systemImage: "trash", role: .destructive) {
+                        showingDeleteConfirmation = true
                     }
+                    .accessibilityIdentifier("delete-teaching-notes")
                 }
             }
         }
@@ -516,32 +533,90 @@ private struct DanceTeachingNotesEditorView: View {
             }
             .accessibilityIdentifier("confirm-delete-teaching-notes-editor")
         }
-        .onChange(of: notes.first?.markdown, initial: true) { _, value in
+        .onAppear {
             storedNote = notes.first
-            markdown = value ?? ""
+            richText = TeachingNotesText.attributedString(from: notes.first)
         }
-        .onChange(of: markdown) { _, value in
+        .onChange(of: richText) { _, value in
             save(value)
         }
     }
 
-    private func append(_ template: String) {
-        if !markdown.isEmpty && !markdown.hasSuffix("\n") {
-            markdown += "\n"
+    private func toggleBold() {
+        let attributes = Array(selection.attributes(in: richText))
+        let isBold = !attributes.isEmpty && attributes.allSatisfy {
+            ($0.font ?? .body).resolve(in: fontContext).isBold
         }
-        markdown += template + "\n"
+        richText.transformAttributes(in: &selection) {
+            $0.font = ($0.font ?? .body).bold(!isBold)
+        }
     }
 
-    private func save(_ value: String) {
+    private func toggleItalic() {
+        let attributes = Array(selection.attributes(in: richText))
+        let isItalic = !attributes.isEmpty && attributes.allSatisfy {
+            ($0.font ?? .body).resolve(in: fontContext).isItalic
+        }
+        richText.transformAttributes(in: &selection) {
+            $0.font = ($0.font ?? .body).italic(!isItalic)
+        }
+    }
+
+    private func applyFont(_ font: Font) {
+        richText.transformAttributes(in: &selection) {
+            $0.font = font
+        }
+    }
+
+    private func addBullets() {
+        let ranges: [Range<AttributedString.Index>]
+        switch selection.indices(in: richText) {
+        case .insertionPoint(let index):
+            ranges = [index..<index]
+        case .ranges(let selectedRanges):
+            ranges = Array(selectedRanges)
+        }
+
+        let starts = Set(ranges.flatMap { range -> [AttributedString.Index] in
+            let beforeSelection = richText.characters[..<range.lowerBound]
+            let firstLine = beforeSelection.lastIndex(of: "\n")
+                .map { richText.characters.index(after: $0) } ?? richText.startIndex
+            var lineStarts = [firstLine]
+            if range.lowerBound < range.upperBound {
+                for index in richText.characters[firstLine..<range.upperBound].indices
+                where richText.characters[index] == "\n" {
+                    let next = richText.characters.index(after: index)
+                    if next < range.upperBound {
+                        lineStarts.append(next)
+                    }
+                }
+            }
+            return lineStarts
+        })
+        let orderedStarts = starts.sorted(by: >)
+        for start in orderedStarts {
+            let prefix = String(richText.characters[start...].prefix(2))
+            if prefix != "• " {
+                richText.insert(contentsOf: AttributedString("• "), at: start)
+            }
+        }
+        if let firstLine = orderedStarts.last {
+            let cursor = richText.characters.index(firstLine, offsetBy: 2)
+            selection = AttributedTextSelection(insertionPoint: cursor)
+        }
+    }
+
+    private func save(_ value: AttributedString) {
+        let plainText = String(value.characters)
         if let note = storedNote ?? notes.first {
-            if value.isEmpty {
+            if plainText.isEmpty {
                 modelContext.delete(note)
                 storedNote = nil
-            } else {
-                note.markdown = value
+            } else if let data = TeachingNotesText.data(from: value) {
+                note.richTextData = data
             }
-        } else if !value.isEmpty {
-            let note = DanceTeachingNote(danceID: danceID, markdown: value)
+        } else if !plainText.isEmpty, let data = TeachingNotesText.data(from: value) {
+            let note = DanceTeachingNote(danceID: danceID, richTextData: data)
             modelContext.insert(note)
             storedNote = note
         }
@@ -553,7 +628,7 @@ private struct DanceTeachingNotesEditorView: View {
         if let note {
             modelContext.delete(note)
         }
-        markdown = ""
+        richText = AttributedString()
     }
 }
 
@@ -571,9 +646,9 @@ private struct FullScreenTeachingNotesView: View {
     }
 
     var body: some View {
-        let markdown = notes.first?.markdown ?? ""
+        let noteText = TeachingNotesText.attributedString(from: notes.first)
         ScrollView {
-            MarkdownText(markdown: markdown.isEmpty ? "No teaching notes yet." : markdown)
+            Text(TeachingNotesText.hasContent(notes.first) ? noteText : AttributedString("No teaching notes yet."))
                 .padding()
         }
         .navigationTitle(title)
@@ -667,14 +742,15 @@ private struct FullScreenCribView: View {
     }
 
     var body: some View {
-        let markdown = notes.first?.markdown ?? ""
+        let noteText = TeachingNotesText.attributedString(from: notes.first)
+        let hasNotes = TeachingNotesText.hasContent(notes.first)
         GeometryReader { geometry in
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
                     Text("Crib – \(crib.source)")
                         .font(.headline)
                     Spacer()
-                    if !markdown.isEmpty {
+                    if hasNotes {
                         Button {
                             showingTeachingNotes.toggle()
                         } label: {
@@ -687,8 +763,8 @@ private struct FullScreenCribView: View {
                     }
                 }
 
-                if showingTeachingNotes && !markdown.isEmpty {
-                    fittingCribAndNotes(markdown, landscape: geometry.size.width > geometry.size.height)
+                if showingTeachingNotes && hasNotes {
+                    fittingCribAndNotes(noteText, landscape: geometry.size.width > geometry.size.height)
                 } else {
                     fittingCrib()
                 }
@@ -704,19 +780,19 @@ private struct FullScreenCribView: View {
     }
 
     @ViewBuilder
-    private func fittingCribAndNotes(_ markdown: String, landscape: Bool) -> some View {
+    private func fittingCribAndNotes(_ noteText: AttributedString, landscape: Bool) -> some View {
         ViewThatFits(in: .vertical) {
-            combined(size: 22, markdown: markdown, landscape: landscape)
-            combined(size: 20, markdown: markdown, landscape: landscape)
-            combined(size: 18, markdown: markdown, landscape: landscape)
-            combined(size: 16, markdown: markdown, landscape: landscape)
-            combined(size: 14, markdown: markdown, landscape: landscape)
-            combined(size: 12, markdown: markdown, landscape: landscape)
-            notesContent(markdown, size: 24)
-            notesContent(markdown, size: 20)
-            notesContent(markdown, size: 16)
-            notesContent(markdown, size: 12)
-            notesContent(markdown, size: 9)
+            combined(size: 22, noteText: noteText, landscape: landscape)
+            combined(size: 20, noteText: noteText, landscape: landscape)
+            combined(size: 18, noteText: noteText, landscape: landscape)
+            combined(size: 16, noteText: noteText, landscape: landscape)
+            combined(size: 14, noteText: noteText, landscape: landscape)
+            combined(size: 12, noteText: noteText, landscape: landscape)
+            notesContent(noteText, size: 24)
+            notesContent(noteText, size: 20)
+            notesContent(noteText, size: 16)
+            notesContent(noteText, size: 12)
+            notesContent(noteText, size: 9)
         }
     }
 
@@ -737,12 +813,12 @@ private struct FullScreenCribView: View {
     }
 
     @ViewBuilder
-    private func combined(size: CGFloat, markdown: String, landscape: Bool) -> some View {
+    private func combined(size: CGFloat, noteText: AttributedString, landscape: Bool) -> some View {
         if landscape {
             HStack(alignment: .top, spacing: 20) {
                 content(size: size)
                     .frame(maxWidth: .infinity, alignment: .topLeading)
-                MarkdownText(markdown: markdown)
+                Text(noteText)
                     .font(.system(size: size))
                     .frame(maxWidth: .infinity, alignment: .topLeading)
             }
@@ -750,15 +826,15 @@ private struct FullScreenCribView: View {
         } else {
             VStack(alignment: .leading, spacing: 12) {
                 content(size: size)
-                MarkdownText(markdown: markdown)
+                Text(noteText)
                     .font(.system(size: size))
             }
             .fixedSize(horizontal: false, vertical: true)
         }
     }
 
-    private func notesContent(_ markdown: String, size: CGFloat) -> some View {
-        MarkdownText(markdown: markdown)
+    private func notesContent(_ noteText: AttributedString, size: CGFloat) -> some View {
+        Text(noteText)
             .font(.system(size: size))
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .topLeading)

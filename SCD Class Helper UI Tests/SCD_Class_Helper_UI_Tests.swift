@@ -147,7 +147,7 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
     }
 
     @MainActor
-    func testTeachingNotesRenderLiveAndFullscreenAndSavePerDance() {
+    func testTeachingNotesRichTextEditorAndSavePerDance() {
         openDance("Alpha Reel")
         let addButton = app.buttons["add-teaching-notes"]
         XCTAssertTrue(addButton.waitForExistence(timeout: 10), "Empty notes should offer a direct add action\n\(app.debugDescription)")
@@ -158,15 +158,20 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
         let editor = app.textViews["teaching-notes-editor"]
         XCTAssertTrue(editor.waitForExistence(timeout: 10), "Missing teaching notes editor\n\(app.debugDescription)")
         editor.tap()
-        editor.typeText("# Title\n## Heading\n### Subheading\n#### Detail\n**Remember the cast**\n- Keep moving")
-        app.buttons["Format Notes"].tap()
-        for option in ["Title", "Heading", "Subheading", "Sub-subheading", "Bold", "Italic", "Bulleted List"] {
-            XCTAssertTrue(app.buttons[option].exists, "Missing \(option) formatting option")
+        editor.typeText("Remember the cast\nKeep moving")
+        for identifier in [
+            "teaching-notes-bold",
+            "teaching-notes-italic",
+            "teaching-notes-headings",
+            "teaching-notes-bulleted-list"
+        ] {
+            XCTAssertTrue(app.buttons[identifier].exists, "Missing rich-text formatting control: \(identifier)")
         }
-        app.buttons["Title"].tap()
-        app.buttons["Preview"].tap()
+        app.buttons["teaching-notes-headings"].tap()
+        XCTAssertTrue(app.buttons["Heading"].exists, "The editor should offer heading formatting")
+        app.buttons["Heading"].tap()
         let liveRendering = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Remember the cast")).firstMatch
-        XCTAssertTrue(liveRendering.waitForExistence(timeout: 10), "Preview tab should render Markdown")
+        XCTAssertTrue(liveRendering.waitForExistence(timeout: 10), "The editor should render rich text inline")
 
         navBar("Alpha Reel (R)").buttons.firstMatch.tap()
         let disclosure = app.buttons["teaching-notes-disclosure"]
