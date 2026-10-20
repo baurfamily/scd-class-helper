@@ -9,12 +9,21 @@ struct DanceDetailView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @AppStorage(DanceDetailSection.orderKey) private var sectionOrder = DanceDetailSection.defaultOrderStorage
     @AppStorage(DanceDetailSection.visibilityKey) private var visibleSectionStorage = DanceDetailSection.defaultOrderStorage
+    @AppStorage(DanceCribPreferences.orderKey) private var cribOrder = ""
+    @AppStorage(DanceCribPreferences.excludedKey) private var excludedCribSources = ""
 
     private var summary: DanceSummary { model.summary }
     private var detail: DanceDetail? { model.detail }
     private var errorMessage: String? { model.errorMessage }
     private var orderedSections: [DanceDetailSection] { DanceDetailSection.ordered(from: sectionOrder) }
     private var visibleSections: Set<DanceDetailSection> { DanceDetailSection.visible(from: visibleSectionStorage) }
+    private var orderedCribs: [DanceCribPreferences.OrderedCrib] {
+        DanceCribPreferences.orderedCribs(
+            detail?.cribs ?? [],
+            order: cribOrder,
+            excluded: DanceCribPreferences.excludedSourceIDs(from: excludedCribSources)
+        )
+    }
 
     @Query(sort: \ClassPlan.date, order: .reverse) private var plans: [ClassPlan]
     @Query(filter: #Predicate<BookCollection> { $0.isActive }) private var activeCollections: [BookCollection]
@@ -157,8 +166,14 @@ struct DanceDetailView: View {
         case .summary:
             EmptyView()
         case .cribs:
-            ForEach(Array(detail.cribs.enumerated()), id: \.element.id) { index, crib in
-                CribSection(crib: crib, bars: shown.bars, startsExpanded: index == 0) { page = .crib(index) }
+            ForEach(orderedCribs) { entry in
+                CribSection(
+                    crib: entry.crib,
+                    bars: shown.bars,
+                    startsExpanded: entry.id == orderedCribs.first?.id
+                ) {
+                    page = .crib(entry.index)
+                }
             }
         case .diagram:
             if detail.diagram != nil {

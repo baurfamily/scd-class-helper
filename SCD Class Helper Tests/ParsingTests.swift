@@ -82,6 +82,34 @@ struct DanceDetailSectionTests {
     }
 }
 
+struct DanceCribPreferencesTests {
+    private let sources = [
+        DanceCribSource(id: 1, name: "RSCDS", cribCount: 10),
+        DanceCribSource(id: 2, name: "E-cribs", cribCount: 20),
+        DanceCribSource(id: 3, name: "MiniCribs", cribCount: 30),
+    ]
+
+    @Test func ordersSourcesByPreferenceAndAppendsNewSources() {
+        #expect(DanceCribPreferences.orderedSources(sources, from: "2,1,2") == [
+            sources[1], sources[0], sources[2]
+        ])
+    }
+
+    @Test func prioritizesEnabledCribsAndPreservesSourceOrder() {
+        let cribs = [
+            DanceDetail.Crib(id: 10, sourceID: 1, source: "RSCDS", text: "First"),
+            DanceDetail.Crib(id: 20, sourceID: 2, source: "E-cribs", text: "Second"),
+            DanceDetail.Crib(id: 21, sourceID: 2, source: "E-cribs", text: "Third"),
+            DanceDetail.Crib(id: 30, sourceID: 3, source: "MiniCribs", text: "Fourth"),
+        ]
+
+        let ordered = DanceCribPreferences.orderedCribs(cribs, order: "2,1,3", excluded: [3])
+
+        #expect(ordered.map(\.id) == [20, 21, 10])
+        #expect(ordered.map(\.index) == [1, 2, 0])
+    }
+}
+
 struct CribParserTests {
     @Test func parsesBarRanges() throws {
         let text = """
