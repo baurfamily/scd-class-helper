@@ -149,11 +149,10 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
     @MainActor
     func testTeachingNotesRenderLiveAndFullscreenAndSavePerDance() {
         openDance("Alpha Reel")
-        let disclosure = app.buttons["teaching-notes-disclosure"]
-        XCTAssertTrue(disclosure.waitForExistence(timeout: 10), "Teaching notes should be a disclosure row\n\(app.debugDescription)")
-        XCTAssertFalse(app.buttons["edit-teaching-notes"].exists, "Teaching notes should start collapsed")
-        disclosure.tap()
-        app.buttons["edit-teaching-notes"].tap()
+        let addButton = app.buttons["add-teaching-notes"]
+        XCTAssertTrue(addButton.waitForExistence(timeout: 10), "Empty notes should offer a direct add action\n\(app.debugDescription)")
+        XCTAssertFalse(app.buttons["teaching-notes-disclosure"].exists, "Empty notes should not be expandable")
+        addButton.tap()
         expectNavBar("Alpha Reel (R)")
 
         let editor = app.textViews["teaching-notes-editor"]
@@ -169,23 +168,29 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
         XCTAssertTrue(liveRendering.waitForExistence(timeout: 10), "Markdown should render as it is typed")
 
         navBar("Alpha Reel (R)").buttons.firstMatch.tap()
-        XCTAssertTrue(liveRendering.waitForExistence(timeout: 10), "Saved notes should render inline")
+        let disclosure = app.buttons["teaching-notes-disclosure"]
+        XCTAssertTrue(disclosure.waitForExistence(timeout: 10), "Saved notes should become expandable")
+        XCTAssertTrue(app.buttons["edit-teaching-notes"].exists, "Saved notes should have an adjacent pencil action")
+        XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Remember the cast")).firstMatch.exists, "Collapsed notes should not display inline")
         app.buttons["fullscreen-teaching-notes"].tap()
         expectNavBar("Alpha Reel (R)")
         let fullScreenNotes = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Remember the cast")).firstMatch
         XCTAssertTrue(fullScreenNotes.waitForExistence(timeout: 10), "Full-screen notes should be read-only and rendered")
+        XCTAssertTrue(app.buttons["edit-teaching-notes-toolbar"].waitForExistence(timeout: 10), "Full-screen notes should offer Edit in the toolbar")
+        app.buttons["edit-teaching-notes-toolbar"].tap()
+        XCTAssertTrue(app.textViews["teaching-notes-editor"].waitForExistence(timeout: 10), "Toolbar Edit should navigate to the editor")
         navBar("Alpha Reel (R)").buttons.firstMatch.tap()
-        let inlineNotes = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Remember the cast")).firstMatch
-        XCTAssertTrue(inlineNotes.waitForExistence(timeout: 10), "Saved notes should render inline")
+        navBar("Alpha Reel (R)").buttons.firstMatch.tap()
+        disclosure.tap()
+        XCTAssertTrue(liveRendering.waitForExistence(timeout: 10), "Expanded notes should render inline")
         navBar("Alpha Reel (R)").buttons.firstMatch.tap()
         openDance("Alpha Reel")
         let reopenedNotes = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Remember the cast")).firstMatch
-        if !reopenedNotes.exists {
-            app.buttons["teaching-notes-disclosure"].tap()
-        }
+        XCTAssertFalse(reopenedNotes.exists, "Reopened notes should start collapsed")
+        app.buttons["teaching-notes-disclosure"].tap()
         XCTAssertTrue(reopenedNotes.waitForExistence(timeout: 10), "Teaching notes should persist when reopening a dance")
 
-        let fullScreenCrib = app.buttons["Full Screen"].firstMatch
+        let fullScreenCrib = app.buttons["fullscreen-crib-1"]
         var swipes = 0
         while !fullScreenCrib.isHittable && swipes < 6 {
             app.swipeUp()
@@ -201,6 +206,10 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
         let showCrib = app.buttons["Show Crib"]
         XCTAssertTrue(showCrib.waitForExistence(timeout: 10), "The notes view should offer a way to restore the crib")
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Remember the cast")).firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["edit-teaching-notes-toolbar"].waitForExistence(timeout: 10), "Expanded crib notes should offer Edit in the toolbar")
+        app.buttons["edit-teaching-notes-toolbar"].tap()
+        XCTAssertTrue(app.textViews["teaching-notes-editor"].waitForExistence(timeout: 10), "Crib toolbar Edit should navigate to the editor")
+        navBar("Alpha Reel (R)").buttons.firstMatch.tap()
         showCrib.tap()
         XCTAssertTrue(app.staticTexts["1–8"].waitForExistence(timeout: 10), "Closing teaching notes should restore the crib")
     }

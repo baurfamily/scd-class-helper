@@ -351,27 +351,36 @@ private struct DanceTeachingNotesSection: View {
     }
 
     var body: some View {
-        DisclosureGroup(isExpanded: $isExpanded) {
+        Group {
             if let markdown = notes.first?.markdown, !markdown.isEmpty {
-                MarkdownText(markdown: markdown)
+                DisclosureGroup(isExpanded: $isExpanded) {
+                    MarkdownText(markdown: markdown)
+                } label: {
+                    HStack {
+                        Label("Teaching Notes", systemImage: "note.text")
+                        Spacer()
+                        Button("Edit Teaching Notes", systemImage: "pencil", action: onEdit)
+                            .labelStyle(.iconOnly)
+                            .buttonStyle(.borderless)
+                            .accessibilityIdentifier("edit-teaching-notes")
+                        Button("Full Screen", systemImage: "arrow.up.left.and.arrow.down.right", action: onFullScreen)
+                            .labelStyle(.iconOnly)
+                            .buttonStyle(.borderless)
+                            .accessibilityIdentifier("fullscreen-teaching-notes")
+                    }
+                    .contentShape(Rectangle())
+                }
+                .accessibilityIdentifier("teaching-notes-disclosure")
             } else {
-                Text("No teaching notes yet.")
-                    .foregroundStyle(.secondary)
+                Button(action: onEdit) {
+                    Label("Add Teaching Notes", systemImage: "plus")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("add-teaching-notes")
             }
-            Button("Edit", systemImage: "pencil", action: onEdit)
-                .accessibilityIdentifier("edit-teaching-notes")
-        } label: {
-            HStack {
-                Label("Teaching Notes", systemImage: "note.text")
-                Spacer()
-                Button("Full Screen", systemImage: "arrow.up.left.and.arrow.down.right", action: onFullScreen)
-                    .labelStyle(.iconOnly)
-                    .buttonStyle(.borderless)
-                    .accessibilityIdentifier("fullscreen-teaching-notes")
-            }
-            .contentShape(Rectangle())
         }
-        .accessibilityIdentifier("teaching-notes-disclosure")
     }
 }
 
@@ -486,6 +495,17 @@ private struct FullScreenTeachingNotesView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
         #endif
+        .toolbar {
+            ToolbarItem {
+                NavigationLink {
+                    DanceTeachingNotesEditorView(danceID: danceID, title: title)
+                        .id(danceID)
+                } label: {
+                    Label("Edit Teaching Notes", systemImage: "pencil")
+                }
+                .accessibilityIdentifier("edit-teaching-notes-toolbar")
+            }
+        }
     }
 }
 
@@ -539,6 +559,7 @@ private struct CribSection: View {
                     Button("Full Screen", systemImage: "arrow.up.left.and.arrow.down.right", action: onOpen)
                         .labelStyle(.iconOnly)
                         .buttonStyle(.borderless)
+                        .accessibilityIdentifier("fullscreen-crib-\(crib.id)")
                     Image(systemName: "chevron.right")
                         .rotationEffect(.degrees(isExpanded ? 90 : 0))
                 }
@@ -605,6 +626,19 @@ private struct FullScreenCribView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
         #endif
+        .toolbar {
+            if showingTeachingNotes {
+                ToolbarItem {
+                    NavigationLink {
+                        DanceTeachingNotesEditorView(danceID: danceID, title: title)
+                            .id(danceID)
+                    } label: {
+                        Label("Edit Teaching Notes", systemImage: "pencil")
+                    }
+                    .accessibilityIdentifier("edit-teaching-notes-toolbar")
+                }
+            }
+        }
     }
 
     @ViewBuilder
@@ -871,7 +905,12 @@ private struct DancePageView: View {
             case .crib(let index):
                 if let detail = model.detail {
                     if let crib = detail.cribs[safe: index] {
-                        FullScreenCribView(title: summary.titleWithType, crib: crib, bars: model.shown.bars, danceID: model.shown.id)
+                        FullScreenCribView(
+                            title: summary.titleWithType,
+                            crib: crib,
+                            bars: model.shown.bars,
+                            danceID: model.shown.id
+                        )
                     } else {
                         missing(index == 0 ? "No Crib" : "No Crib \(index + 1)", systemImage: "text.alignleft")
                     }
