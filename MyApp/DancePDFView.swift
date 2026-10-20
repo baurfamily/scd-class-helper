@@ -179,7 +179,7 @@ private struct DanceAttachmentReader: View {
                         pdfData: selection.data,
                         markupData: selection.markupData,
                         modelContext: modelContext,
-                        penColor: penColor.color,
+                        penColor: penColor,
                         penSize: penSize,
                         inkStyle: inkStyle
                     )
@@ -210,7 +210,7 @@ private struct AttachmentMarkupToolbar: View {
     @Binding var penColor: MarkupColor
     @Binding var inkStyle: InkStyle
 
-    private let sizes: [CGFloat] = [2, 5, 9]
+    private let sizes: [CGFloat] = [2, 5, 9, 14]
 
     var body: some View {
         HStack(spacing: 14) {
@@ -220,7 +220,7 @@ private struct AttachmentMarkupToolbar: View {
                 } label: {
                     Capsule()
                         .fill(penSize == size ? Color.accentColor : Color.primary)
-                        .frame(width: 24, height: [3, 6, 9][index])
+                        .frame(width: 24, height: [3, 6, 9, 13][index])
                         .frame(width: 32, height: 36)
                         .background {
                             if penSize == size {
@@ -230,7 +230,7 @@ private struct AttachmentMarkupToolbar: View {
                         }
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(["Fine", "Medium", "Broad"][index] + " stroke")
+                .accessibilityLabel(["Fine", "Medium", "Broad", "Extra Broad"][index] + " stroke")
             }
 
             Divider().frame(height: 28)
@@ -264,9 +264,10 @@ private struct AttachmentMarkupToolbar: View {
                         .fill(color.color)
                         .frame(width: 22, height: 22)
                         .overlay {
-                            if penColor == color {
-                                Circle().strokeBorder(.primary, lineWidth: 2)
-                            }
+                            Circle().strokeBorder(
+                                penColor == color ? Color.accentColor : (color == .white ? .gray : .clear),
+                                lineWidth: penColor == color ? 2 : 1
+                            )
                         }
                         .frame(width: 30, height: 36)
                 }
@@ -287,16 +288,23 @@ private enum InkStyle: String, CaseIterable, Identifiable {
 }
 
 private enum MarkupColor: String, CaseIterable, Identifiable {
-    case black, red, blue, green
+    case black, white, red, blue, green, yellow
 
     var id: String { rawValue }
-    var color: Color {
+    var rgb: (Double, Double, Double) {
         switch self {
-        case .black: .black
-        case .red: .red
-        case .blue: .blue
-        case .green: .green
+        case .black: (0, 0, 0)
+        case .white: (1, 1, 1)
+        case .red: (1, 0.23, 0.19)
+        case .blue: (0, 0.48, 1)
+        case .green: (0.20, 0.78, 0.35)
+        case .yellow: (1, 0.80, 0)
         }
+    }
+
+    var color: Color {
+        let (red, green, blue) = rgb
+        return Color(red: red, green: green, blue: blue)
     }
 }
 
@@ -309,7 +317,7 @@ private struct PDFMarkupView: UIViewRepresentable {
     let pdfData: Data
     let markupData: Data
     let modelContext: ModelContext
-    let penColor: Color
+    let penColor: MarkupColor
     let penSize: CGFloat
     let inkStyle: InkStyle
 
@@ -356,7 +364,7 @@ private struct PDFMarkupView: UIViewRepresentable {
         private var pageIndexes: [ObjectIdentifier: Int] = [:]
         private var canvases: [Int: PKCanvasView] = [:]
         private var saveWorkItem: DispatchWorkItem?
-        private var penColor: Color
+        private var penColor: MarkupColor
         private var penSize: CGFloat
         private var inkStyle: InkStyle
         private var hasChanges = false
@@ -365,7 +373,7 @@ private struct PDFMarkupView: UIViewRepresentable {
             danceID: Int,
             markupData: Data,
             modelContext: ModelContext,
-            penColor: Color,
+            penColor: MarkupColor,
             penSize: CGFloat,
             inkStyle: InkStyle
         ) {
@@ -411,7 +419,7 @@ private struct PDFMarkupView: UIViewRepresentable {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.8, execute: workItem)
         }
 
-        func updateTool(color: Color, size: CGFloat, style: InkStyle) {
+        func updateTool(color: MarkupColor, size: CGFloat, style: InkStyle) {
             penColor = color
             penSize = size
             inkStyle = style
@@ -437,7 +445,13 @@ private struct PDFMarkupView: UIViewRepresentable {
         }
 
         private func updateTool(on canvas: PKCanvasView) {
-            let color = UIColor(penColor).withAlphaComponent(inkStyle == .highlighter ? 0.35 : 1)
+            let (red, green, blue) = penColor.rgb
+            let color = UIColor(
+                red: CGFloat(red),
+                green: CGFloat(green),
+                blue: CGFloat(blue),
+                alpha: inkStyle == .highlighter ? 0.35 : 1
+            )
             let type: PKInkingTool.InkType = inkStyle == .highlighter ? .marker : .pen
             canvas.tool = PKInkingTool(type, color: color, width: penSize)
         }
