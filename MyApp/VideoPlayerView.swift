@@ -246,6 +246,12 @@ struct VideoPlayerView: View {
             await controller?.run()
         }
         .onChange(of: controller?.isPlaying) { scheduleHide() }
+        #if os(iOS)
+        // Follow the window's shape (not this view's, which shares space with the sidebar on iPad).
+        .onGeometryChange(for: Bool.self) { _ in Self.windowIsLandscape } action: { landscape in
+            setFullscreen(landscape)
+        }
+        #endif
         .onDisappear {
             hideTask?.cancel()
             if isFullscreen { setFullscreen(false) }
@@ -359,6 +365,16 @@ struct VideoPlayerView: View {
         }
         #endif
     }
+
+    #if os(iOS)
+    private static var windowIsLandscape: Bool {
+        let scene = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .first { $0.activationState == .foregroundActive }
+        guard let bounds = scene?.keyWindow?.bounds else { return false }
+        return bounds.width > bounds.height
+    }
+    #endif
 
     private static func format(_ seconds: Double) -> String {
         let total = Int(seconds.isFinite ? seconds : 0)
