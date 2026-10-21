@@ -169,7 +169,9 @@ extension DanceListItem {
     /// A database-lookup handle for any item that carries a dance (dance, extra or alternative).
     nonisolated var danceSummary: DanceSummary? {
         guard let dance else { return nil }
-        return DanceSummary(id: dance.id, name: dance.name, type: dance.type ?? "", bars: 0, shape: "", devisor: "")
+        // The API gives the bar count inside the type code, e.g. "S32".
+        let bars = dance.type?.firstMatch(of: #/\d+/#).flatMap { Int($0.output) } ?? 0
+        return DanceSummary(id: dance.id, name: dance.name, type: dance.type ?? "", bars: bars, shape: dance.set ?? "", devisor: "")
     }
 }
 
@@ -224,7 +226,7 @@ struct ItemRow: View {
     private var danceDetail: String? {
         guard let dance = item.dance else { return nil }
         let parts = [dance.type, dance.set].compactMap { $0 }.filter { !$0.isEmpty }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        return parts.isEmpty ? nil : parts.joined(separator: " ")
     }
 
     private func recordingText(_ recording: Recording) -> String {

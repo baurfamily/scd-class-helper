@@ -578,8 +578,7 @@ private struct ItemView: View {
                             Label { Text("\(Text("\(item.kind == .extra ? "Extra" : "Alternative"):").bold()) \(summary.displayName)") } icon: { Image(systemName: item.kind.symbol) }
                                 .font(.headline)
                         }
-                        Text([summary.type, summary.bars > 0 ? "\(summary.bars) bars" : ""]
-                            .filter { !$0.isEmpty }.joined(separator: " · "))
+                        Text(summary.formatCode)
                             .font(.subheadline).foregroundStyle(.secondary)
                     }
                     .danceTypeStripe(summary)
@@ -587,8 +586,19 @@ private struct ItemView: View {
                     Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
                 }
                 .tag(summary)
+                .task(id: summary.id) { await fillMissingDetails(of: summary) }
             }
         }
+    }
+
+    /// Lists copied from the server can lack the bar count and set shape; fill them in from the database.
+    private func fillMissingDetails(of summary: DanceSummary) async {
+        guard summary.bars == 0 || summary.shape.isEmpty || summary.devisor.isEmpty || summary.couples == 0,
+              let full = try? await DanceDatabase.shared.danceSummary(id: summary.id) else { return }
+        if item.danceBars == 0 { item.danceBars = full.bars }
+        if item.danceShape.isEmpty { item.danceShape = full.shape }
+        if item.danceDevisor.isEmpty { item.danceDevisor = full.devisor }
+        if item.danceCouples == 0 { item.danceCouples = full.couples }
     }
 }
 

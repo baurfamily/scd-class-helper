@@ -8,6 +8,8 @@ nonisolated struct DanceSummary: Identifiable, Hashable {
     let bars: Int
     let shape: String
     let devisor: String
+    /// Couples dancing at once (the "3" in "3/4L"); 0 when unknown.
+    var couples: Int = 0
 
     var displayName: String { name.movingTrailingArticleToFront }
 
@@ -18,6 +20,15 @@ nonisolated struct DanceSummary: Identifiable, Hashable {
 
     /// e.g. "Findlays' Jig, The (J)".
     var titleWithType: String { typeCode.isEmpty ? displayName : "\(displayName) (\(typeCode))" }
+
+    /// The type, bar count and set shape as one string, e.g. "S32 3/4L".
+    var formatCode: String {
+        let code = typeCode + (bars > 0 ? (typeCode.count > 1 ? " " : "") + String(bars) : "")
+        // The database writes longwise sets as "L4"; the server writes "4L".
+        let shape = self.shape.firstMatch(of: #/^L(\d+)$/#).map { "\($0.output.1)L" } ?? self.shape
+        let set = couples > 0 && !shape.isEmpty && !shape.contains("/") ? "\(couples)/\(shape)" : shape
+        return [code, set].filter { !$0.isEmpty }.joined(separator: " ")
+    }
 }
 
 /// A dance's type, read from either a database name ("Strathspey") or an API code ("S32").
@@ -612,7 +623,8 @@ actor DanceDatabase {
 
     private static let summarySelect =
         """
-        SELECT d.id, d.name, dt.name, d.barsperrepeat, COALESCE(s.shortname, ''), COALESCE(p.name, '')
+        SELECT d.id, d.name, dt.name, d.barsperrepeat, COALESCE(s.shortname, ''), COALESCE(p.name, ''),
+               COALESCE(CAST((SELECT c.name FROM couples c WHERE c.id = d.couples_id) AS INTEGER), 0)
         FROM dance d
         JOIN dancetype dt ON dt.id = d.type_id
         LEFT JOIN shape s ON s.id = d.shape_id
@@ -620,7 +632,7 @@ actor DanceDatabase {
         """
 
     private static func summary(_ row: Row) -> DanceSummary {
-        DanceSummary(id: row.int(0), name: row.string(1), type: row.string(2), bars: row.int(3), shape: row.string(4), devisor: row.string(5))
+        DanceSummary(id: row.int(0), name: row.string(1), type: row.string(2), bars: row.int(3), shape: row.string(4), devisor: row.string(5), couples: row.int(6))
     }
 
     private func open() throws -> OpaquePointer {

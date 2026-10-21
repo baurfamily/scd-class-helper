@@ -148,6 +148,7 @@ final class ClassPlanItem {
     var danceBars: Int = 0
     var danceShape: String = ""
     var danceDevisor: String = ""
+    var danceCouples: Int = 0
 
     init(kind: Kind, text: String, order: Int = 0) {
         self.kind = kind
@@ -166,10 +167,11 @@ final class ClassPlanItem {
         danceBars = dance.bars
         danceShape = dance.shape
         danceDevisor = dance.devisor
+        danceCouples = dance.couples
     }
 
     var danceSummary: DanceSummary? {
         guard kind.hasDance, let danceID else { return nil }
-        return DanceSummary(id: danceID, name: text, type: danceType, bars: danceBars, shape: danceShape, devisor: danceDevisor)
+        return DanceSummary(id: danceID, name: text, type: danceType, bars: danceBars, shape: danceShape, devisor: danceDevisor, couples: danceCouples)
     }
 }
