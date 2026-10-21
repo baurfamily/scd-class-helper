@@ -6,6 +6,10 @@
 	objectVersion = 90;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		3FF67216308956D600249ABE /* YouTubePlayerKit in Frameworks */ = {isa = PBXBuildFile; productRef = 3FF67215308956D600249ABE /* YouTubePlayerKit */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		3FF671443085351D00249ABE /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -53,6 +57,7 @@
 		000000000000000130000000 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			files = (
+				3FF67216308956D600249ABE /* YouTubePlayerKit in Frameworks */,
 			);
 		};
 		3FF6713D3085351D00249ABE /* Frameworks */ = {
@@ -107,6 +112,9 @@
 				000000000000000000000010 /* MyApp */,
 			);
 			name = "SCD Class Helper";
+			packageProductDependencies = (
+				3FF67215308956D600249ABE /* YouTubePlayerKit */,
+			);
 			productName = MyApp;
 			productReference = 000000000000000000000120 /* SCD Class Helper.app */;
 			productType = "com.apple.product-type.application";
@@ -185,6 +193,9 @@
 			);
 			mainGroup = 000000000000000000000001;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				3FF67214308956D600249ABE /* XCRemoteSwiftPackageReference "YouTubePlayerKit" */,
+			);
 			preferredProjectObjectVersion = 90;
 			productRefGroup = 000000000000000000000020 /* Products */;
 			projectDirPath = "";
@@ -619,6 +630,25 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		3FF67214308956D600249ABE /* XCRemoteSwiftPackageReference "YouTubePlayerKit" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/SvenTiigi/YouTubePlayerKit";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.0.5;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		3FF67215308956D600249ABE /* YouTubePlayerKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 3FF67214308956D600249ABE /* XCRemoteSwiftPackageReference "YouTubePlayerKit" */;
+			productName = YouTubePlayerKit;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 000000000000000000000000 /* Project object */;
 }

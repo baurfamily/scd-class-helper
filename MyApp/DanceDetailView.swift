@@ -1320,25 +1320,6 @@ private struct FullScreenCribView: View {
     }
 }
 
-private struct VideoPlayerView: View {
-    let video: DanceDetail.Video
-
-    var body: some View {
-        WebView(url: video.url)
-            .navigationTitle(video.title.isEmpty ? "Video" : video.title)
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar {
-                ToolbarItem {
-                    Link(destination: video.url) {
-                        Label("Open in Browser", systemImage: "arrow.up.right.square")
-                    }
-                }
-            }
-    }
-}
-
 private extension Array {
     subscript(safe index: Int) -> Element? {
         indices.contains(index) ? self[index] : nil
