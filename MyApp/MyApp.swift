@@ -4,6 +4,18 @@ import SwiftData
 @main struct SCDClassHelperApp: App {
     @State private var updater = DatabaseUpdater()
 
+    init() {
+        #if DEBUG
+        if TestMode.isUITesting {
+            UserRole.teacher.apply()
+            UserDefaults.standard.set(true, forKey: UserRole.answeredKey)
+            for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasPrefix("last.") {
+                UserDefaults.standard.removeObject(forKey: key)
+            }
+        }
+        #endif
+    }
+
     var body: some Scene {
         WindowGroup {
             ContentView()

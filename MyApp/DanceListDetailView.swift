@@ -169,7 +169,9 @@ extension DanceListItem {
     /// A database-lookup handle for any item that carries a dance (dance, extra or alternative).
     nonisolated var danceSummary: DanceSummary? {
         guard let dance else { return nil }
-        return DanceSummary(id: dance.id, name: dance.name, type: dance.type ?? "", bars: 0, shape: "", devisor: "")
+        // The API gives the bar count inside the type code, e.g. "S32".
+        let bars = dance.type?.firstMatch(of: #/\d+/#).flatMap { Int($0.output) } ?? 0
+        return DanceSummary(id: dance.id, name: dance.name, type: dance.type ?? "", bars: bars, shape: dance.set ?? "", devisor: "")
     }
 }
 
@@ -199,7 +201,7 @@ struct ItemRow: View {
         case .dance, .extra, .alternative:
             VStack(alignment: .leading, spacing: 2) {
                 if let prefix = item.kind.prefix {
-                    Label { Text("\(prefix):").bold() + Text(" ") + Text(item.title) } icon: { Image(systemName: item.kind.symbol) }
+                    Label { Text("\(Text("\(prefix):").bold()) \(item.title)") } icon: { Image(systemName: item.kind.symbol) }
                         .font(.headline)
                 } else {
                     Text(item.title).font(.headline)
@@ -224,7 +226,7 @@ struct ItemRow: View {
     private var danceDetail: String? {
         guard let dance = item.dance else { return nil }
         let parts = [dance.type, dance.set].compactMap { $0 }.filter { !$0.isEmpty }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
+        return parts.isEmpty ? nil : parts.joined(separator: " ")
     }
 
     private func recordingText(_ recording: Recording) -> String {

@@ -17,7 +17,7 @@ extension DanceSummary {
     var styledTitle: Text {
         guard !typeCode.isEmpty else { return Text(displayName) }
         let letter = Text(" (\(typeCode))")
-        return Text(displayName) + (typeColor.map { letter.foregroundStyle($0) } ?? letter)
+        return Text("\(displayName)\(typeColor.map { letter.foregroundStyle($0) } ?? letter)")
     }
 }
 

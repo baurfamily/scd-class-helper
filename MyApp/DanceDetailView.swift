@@ -8,7 +8,7 @@ struct DanceDetailView: View {
     @State private var model: DanceDetailModel
     @Environment(\.horizontalSizeClass) private var sizeClass
     @AppStorage(DanceDetailSection.orderKey) private var sectionOrder = DanceDetailSection.defaultOrderStorage
-    @AppStorage(DanceDetailSection.visibilityKey) private var visibleSectionStorage = DanceDetailSection.defaultOrderStorage
+    @AppStorage(DanceDetailSection.visibilityKey) private var visibleSectionStorage = DanceDetailSection.defaultVisibleStorage
     @AppStorage(DanceCribPreferences.orderKey) private var cribOrder = ""
     @AppStorage(DanceCribPreferences.excludedKey) private var excludedCribSources = ""
     @AppStorage(DanceDiagramPreferences.excludedKey) private var excludedDiagramSources = ""
@@ -28,8 +28,6 @@ struct DanceDetailView: View {
 
     @Query(sort: \ClassPlan.date, order: .reverse) private var plans: [ClassPlan]
     @Query(filter: #Predicate<BookCollection> { $0.isActive }) private var activeCollections: [BookCollection]
-    @AppStorage("showDanceAttachments") private var showDanceAttachments = true
-    @AppStorage("showTeachingNotes") private var showTeachingNotes = true
     @State private var musicRecording: DanceDetail.DanceRecording?
     @State private var notesExpanded = false
     @State private var teachingNotesExpanded = false
@@ -55,47 +53,70 @@ struct DanceDetailView: View {
     private let siblings: [DanceSummary]
     private let onSelect: ((DanceSummary) -> Void)?
 
-    init(summary: DanceSummary, page: Binding<Page?>, siblings: [DanceSummary] = [], onSelect: ((DanceSummary) -> Void)? = nil) {
+    /// A non-interactive copy shown behind the page while swiping to this dance.
+    private let isPreview: Bool
+
+    init(summary: DanceSummary, page: Binding<Page?>, siblings: [DanceSummary] = [], isPreview: Bool = false, onSelect: ((DanceSummary) -> Void)? = nil) {
         start = summary
         _model = State(initialValue: DanceDetailModel(summary: summary))
         _page = page
         self.siblings = siblings
+        self.isPreview = isPreview
         self.onSelect = onSelect
     }
 
 
     private var shown: DanceSummary { detail?.summary ?? summary }
-    private var active: BookCollection? { activeCollections.first }
+    @AppStorage(BookTracking.key) private var trackBooks = true
+    private var active: BookCollection? { trackBooks ? activeCollections.first : nil }
 
     private func inActive(_ publication: DanceDetail.Publication) -> Bool {
         active?.contains(publication.publicationID) == true
     }
 
-    /// The publication to quote in the summary: one from the active collection if possible.
-    private var primaryPublication: DanceDetail.Publication? {
-        detail?.publications.first(where: inActive) ?? detail?.publications.first
-    }
-
     @State private var playingVideo: DanceDetail.Video?
     @State private var describedVideo: DanceDetail.Video?
 
-    var body: some View {
+    private var list: some View {
         List {
             if let errorMessage {
                 Text(errorMessage).foregroundStyle(.red)
             }
-            ForEach(orderedSections.filter { visibleSections.contains($0) }) { section in
-                if section == .summary {
-                    summarySection(detail)
-                } else if let detail {
-                    detailSection(section, detail: detail)
+            if let detail {
+                Section("Summary") {
+                    summaryRow
+                    ForEach(sections(inSummary: true, detail: detail)) { rowItem($0, detail: detail) }
                 }
-            }
-            if detail == nil && errorMessage == nil {
-                ProgressView()
+                ForEach(pinnedSections(detail)) { detailSection($0, detail: detail) }
+            } else {
+                Section("Summary") { summaryRow }
+                if errorMessage == nil { ProgressView() }
             }
         }
-        .navigationTitle(summary.titleWithType)
+    }
+
+    var body: some View {
+        if isPreview {
+            if let page {
+                DancePageView(
+                    model: model,
+                    page: page,
+                    showingTeachingNotesInCrib: .constant(false),
+                    onDoneEditing: {},
+                    onDeleteTeachingNotes: {},
+                    onEditTeachingNotes: {},
+                    isPreview: true,
+                    info: { summaryPage }
+                )
+                .task { model.show(start) }
+                .allowsHitTesting(false)
+            } else {
+                list.task { model.show(start) }.allowsHitTesting(false)
+            }
+        } else {
+            list
+        .navigationTitle(summary.displayName)
+        .swipeToStep(model)
         .sheet(item: $describedVideo) { video in
             NavigationStack {
                 ScrollView {
@@ -131,7 +152,8 @@ struct DanceDetailView: View {
                     showingTeachingNotesInCrib = false
                     page = nil
                 },
-                onEditTeachingNotes: { page = .teachingNotes }
+                onEditTeachingNotes: { page = .teachingNotes },
+                info: { summaryPage }
             )
         }
         .sheet(item: $musicRecording) { MusicMatchView(recording: $0) }
@@ -157,9 +179,14 @@ struct DanceDetailView: View {
             showAllRecordings = false
             showAllVideos = false
             teachingNotesExpanded = false
-            showingTeachingNotesInCrib = false
+            // Keep teaching notes showing when stepping between cribs.
+            if case .crib = page {} else { showingTeachingNotesInCrib = false }
         }
         .onChange(of: page) { oldPage, newPage in
+            // Selection was held back while a page was open; catch the host up on return.
+            if oldPage != nil, newPage == nil, sizeClass != .compact, !isPreview, model.shown.id != start.id {
+                onSelect?(model.shown)
+            }
             if case .teachingNotes = oldPage, newPage == nil {
                 teachingNotesExpanded = !deletingTeachingNotes
                 deletingTeachingNotes = false
@@ -167,48 +194,116 @@ struct DanceDetailView: View {
             }
         }
         .task(id: start.id) {
-            // On iPhone the host's selection isn't touched while stepping, since changing it rebuilds the pushed detail.
+            // The host's selection isn't touched while a page is pushed (or on iPhone), since changing it rebuilds the pushed detail.
             model.onStep = { dance in
-                if sizeClass != .compact { onSelect?(dance) }
+                if sizeClass != .compact, page == nil { onSelect?(dance) }
             }
             // Runs again when returning from a pushed page, so only load on first appearance.
             if model.startedID != start.id { model.startedID = start.id; model.show(start) }
         }
+        }
+    }
+
+    /// The summary parts that are switched on (`inSummary`, on the main page) or off (the drill-down), in order.
+    private func sections(inSummary: Bool, detail: DanceDetail) -> [DanceDetailSection] {
+        orderedSections.filter {
+            $0.isSummaryPart && visibleSections.contains($0) == inSummary && hasContent($0, detail)
+        }
+    }
+
+    /// Cribs, diagram, videos, recordings and links that are switched on, in order.
+    private func pinnedSections(_ detail: DanceDetail) -> [DanceDetailSection] {
+        orderedSections.filter { !$0.isSummaryPart && visibleSections.contains($0) && hasContent($0, detail) }
+    }
+
+    private func hasContent(_ section: DanceDetailSection, _ detail: DanceDetail) -> Bool {
+        switch section {
+        case .intensity: !IntensitySummary.text(perTurn: detail.intensityPerTurn, wholeDance: detail.intensity).isEmpty
+        case .notes: !detail.notes.isEmpty
+        case .teachingNotes, .attachments: true
+        case .cribs: !orderedCribs.isEmpty
+        case .diagram:
+            detail.diagram.map {
+                !DanceDiagramPreferences.excludedSourceIDs(from: excludedDiagramSources).contains($0.sourceID)
+            } ?? false
+        case .videos: !detail.videos.isEmpty
+        case .recordings: !detail.recordings.isEmpty
+        case .links: !detail.links.isEmpty
+        case .details:
+            shown.bars > 0 || !detail.couples.isEmpty || !detail.progression.isEmpty
+                || detail.devised != nil || !shown.devisor.isEmpty
+        case .formations: !detail.formations.isEmpty
+        case .steps: !detail.steps.isEmpty
+        }
     }
 
     @ViewBuilder
-    private func summarySection(_ detail: DanceDetail?) -> some View {
-        Section("Summary") {
-            summaryRow
+    private func rowItem(_ section: DanceDetailSection, detail: DanceDetail) -> some View {
+        switch section {
+        case .intensity:
+            intensityRow(detail)
+        case .notes:
+            DisclosureGroup(isExpanded: $notesExpanded) {
+                Text(detail.notes)
+            } label: {
+                Label("Notes", systemImage: "note.text")
+            }
+        case .teachingNotes:
+            DanceTeachingNotesSection(
+                danceID: shown.id,
+                isExpanded: $teachingNotesExpanded,
+                onEdit: { page = .teachingNotes },
+                onFullScreen: { page = .fullScreenTeachingNotes }
+            )
+            .id(shown.id)
+        case .attachments:
+            DanceAttachmentRow(danceID: summary.id)
+        case .details:
+            if shown.bars > 0 { LabeledContent("Bars", value: String(shown.bars)) }
+            if !detail.couples.isEmpty { LabeledContent("Couples", value: detail.couples) }
+            if !detail.progression.isEmpty { LabeledContent("Progression", value: detail.progression) }
+            if let devised = detail.devised { LabeledContent("Devised", value: devised) }
+            if !shown.devisor.isEmpty { LabeledContent("Devisor", value: shown.devisor) }
+        case .formations:
+            listedRow("Formations", detail.formations)
+        case .steps:
+            listedRow("Steps", detail.steps)
+        case .cribs, .diagram, .videos, .recordings, .links:
+            EmptyView()
+        }
+    }
+
+    private func listedRow(_ title: String, _ values: [String]) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).foregroundStyle(.secondary)
+            ForEach(values, id: \.self) { Text($0) }
+        }
+    }
+
+    /// The Summary drill-down: the summary parts switched off, then where the dance is published.
+    @ViewBuilder
+    private var summaryPage: some View {
+        List {
             if let detail {
-                intensityRow(detail)
-                if !detail.notes.isEmpty {
-                    DisclosureGroup(isExpanded: $notesExpanded) {
-                        Text(detail.notes)
-                    } label: {
-                        Label("Notes", systemImage: "note.text")
-                    }
+                let rows = sections(inSummary: false, detail: detail)
+                if !rows.isEmpty {
+                    Section { ForEach(rows) { rowItem($0, detail: detail) } }
                 }
-                if showTeachingNotes {
-                    DanceTeachingNotesSection(
-                        danceID: shown.id,
-                        isExpanded: $teachingNotesExpanded,
-                        onEdit: { page = .teachingNotes },
-                        onFullScreen: { page = .fullScreenTeachingNotes }
-                    )
-                    .id(shown.id)
-                }
-                if showDanceAttachments {
-                    DanceAttachmentRow(danceID: summary.id)
-                }
+                publicationsSection(detail)
+            } else {
+                ProgressView()
             }
         }
+        .navigationTitle(shown.displayName)
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
     }
 
     @ViewBuilder
     private func detailSection(_ section: DanceDetailSection, detail: DanceDetail) -> some View {
         switch section {
-        case .summary:
+        case .intensity, .notes, .teachingNotes, .attachments, .details, .formations, .steps:
             EmptyView()
         case .cribs:
             ForEach(orderedCribs) { entry in
@@ -305,8 +400,6 @@ struct DanceDetailView: View {
                     }
                 }
             }
-        case .publications:
-            publicationsSection(detail)
         }
     }
 
@@ -342,8 +435,8 @@ struct DanceDetailView: View {
                     descriptionText(abbreviated: true)
                 }
                 Spacer()
-                if let primaryPublication {
-                    Text(primaryPublication.shortName.isEmpty ? primaryPublication.name : primaryPublication.shortName)
+                if !shown.devisor.isEmpty {
+                    Text(shown.devisor)
                         .foregroundStyle(.secondary).lineLimit(1)
                 }
                 Image(systemName: "chevron.right")
@@ -484,7 +577,7 @@ private struct DanceTeachingNotesSection: View {
     }
 }
 
-private enum TeachingNotesText {
+enum TeachingNotesText {
     static func hasContent(_ note: DanceTeachingNote?) -> Bool {
         guard let note else { return false }
         return !note.richTextData.isEmpty || !note.markdown.isEmpty
@@ -1124,7 +1217,7 @@ private struct FullScreenCribView: View {
             .padding()
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .navigationTitle(summary.titleWithType)
+        .navigationTitle(summary.displayName)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
@@ -1246,41 +1339,6 @@ private struct VideoPlayerView: View {
     }
 }
 
-/// The dance's descriptive fields, shown on their own page.
-private struct DanceInfoView: View {
-    let summary: DanceSummary
-    let detail: DanceDetail?
-
-    var body: some View {
-        List {
-            if summary.bars > 0 { LabeledContent("Bars", value: String(summary.bars)) }
-            if let detail {
-                if !detail.couples.isEmpty { LabeledContent("Couples", value: detail.couples) }
-                if !detail.progression.isEmpty { LabeledContent("Progression", value: detail.progression) }
-                if let devised = detail.devised { LabeledContent("Devised", value: devised) }
-            }
-            if !summary.devisor.isEmpty { LabeledContent("Devisor", value: summary.devisor) }
-            if let detail {
-                if !detail.formations.isEmpty { listedRow("Formations", detail.formations) }
-                if !detail.steps.isEmpty { listedRow("Steps", detail.steps) }
-            } else {
-                ProgressView()
-            }
-        }
-        .navigationTitle(summary.titleWithType)
-        #if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
-        #endif
-    }
-
-    private func listedRow(_ title: String, _ values: [String]) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).foregroundStyle(.secondary)
-            ForEach(values, id: \.self) { Text($0) }
-        }
-    }
-}
-
 private extension Array {
     subscript(safe index: Int) -> Element? {
         indices.contains(index) ? self[index] : nil
@@ -1344,6 +1402,121 @@ final class DanceDetailModel {
         show(dance)
         onStep?(dance)
     }
+    /// Steps straight to a chosen dance in the list.
+    func jump(to dance: DanceSummary) {
+        show(dance)
+        onStep?(dance)
+    }
+}
+
+/// Swiping left goes to the next dance in the list and swiping right to the previous one, like the stepper buttons.
+/// The page follows the finger and a preview of the dance being swiped to is revealed behind it.
+private extension View {
+    func swipeToStep(_ model: DanceDetailModel, page: DanceDetailView.Page? = nil, isEnabled: Bool = true) -> some View {
+        modifier(SwipeToStep(model: model, page: page, isEnabled: isEnabled))
+    }
+}
+
+private struct SwipeToStep: ViewModifier {
+    let model: DanceDetailModel
+    /// The pushed page being swiped, so the preview shows the same page of the other dance; nil on the main page.
+    let page: DanceDetailView.Page?
+    let isEnabled: Bool
+
+    @State private var offset: CGFloat = 0
+    @State private var width: CGFloat = 400
+    /// The dance being swiped to; its page is rendered behind the current one.
+    @State private var preview: DanceSummary?
+    /// True from the step until the new dance has loaded, so the preview isn't swapped for a spinner.
+    @State private var settling = false
+
+    private func canMove(_ direction: Int) -> Bool {
+        guard let index = model.index else { return false }
+        return model.orderedSiblings.indices.contains(index + direction)
+    }
+
+    private func neighbour(_ direction: Int) -> DanceSummary? {
+        guard let index = model.index else { return nil }
+        return model.orderedSiblings[safe: index + direction]
+    }
+
+    private func finishSettling() {
+        settling = false
+        preview = nil
+    }
+
+    #if os(iOS)
+    private static let titleWidth: CGFloat = 240
+
+    /// The nav bar title, sliding with the page: the current name leaves as the destination's arrives.
+    private var slidingTitle: some View {
+        let shift = offset * Self.titleWidth / max(width, 1)
+        let incoming = shift < 0 ? Self.titleWidth : -Self.titleWidth
+        return ZStack {
+            Text(model.summary.displayName).offset(x: shift)
+            if let preview {
+                Text(preview.displayName).offset(x: shift + incoming)
+            }
+        }
+        .font(.headline)
+        .lineLimit(1)
+        .frame(width: Self.titleWidth)
+        .clipped()
+    }
+
+    func body(content: Content) -> some View {
+        ZStack {
+            if let preview {
+                DanceDetailView(summary: preview, page: .constant(page), isPreview: true)
+                    .id(preview.id)
+                    .background { Color(uiColor: .systemBackground).ignoresSafeArea() }
+            }
+            content
+                .background { Color(uiColor: .systemBackground).ignoresSafeArea() }
+                .offset(x: offset)
+                .opacity(settling ? 0 : 1)
+        }
+        .navigationTitle(model.summary.displayName)
+        .toolbar {
+            ToolbarItem(placement: .principal) { slidingTitle }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .onChange(of: model.detail?.summary.id) { if settling, model.detail != nil { finishSettling() } }
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 20)
+                .onChanged { drag in
+                    let across = drag.translation.width
+                    guard isEnabled, !settling, abs(across) > abs(drag.translation.height) * 2 else { return }
+                    let direction = across < 0 ? 1 : -1
+                    let target = neighbour(direction)
+                    if preview?.id != target?.id { preview = target }
+                    // Resist when there's no dance in that direction.
+                    offset = target != nil ? across : across * 0.15
+                }
+                .onEnded { drag in
+                    let across = drag.translation.width
+                    let step = across < 0 ? 1 : -1
+                    guard isEnabled, !settling, abs(across) > abs(drag.translation.height) * 2, abs(across) > 80, canMove(step) else {
+                        withAnimation(.spring(duration: 0.3)) { offset = 0 } completion: { if !settling { preview = nil } }
+                        return
+                    }
+                    withAnimation(.easeOut(duration: 0.2)) {
+                        offset = CGFloat(-step) * width
+                    } completion: {
+                        settling = true
+                        model.move(by: step)
+                        offset = 0
+                        Task {
+                            try? await Task.sleep(for: .seconds(2))
+                            if settling { finishSettling() }
+                        }
+                    }
+                }
+        )
+    }
+    #else
+    func body(content: Content) -> some View { content }
+    #endif
 }
 
 private struct DanceStepperToolbar: ToolbarContent {
@@ -1357,21 +1530,52 @@ private struct DanceStepperToolbar: ToolbarContent {
                 Button("Edit Teaching Notes", systemImage: "pencil", action: onEditTeachingNotes)
                     .accessibilityIdentifier("edit-teaching-notes-toolbar")
             }
-            Button("Previous Dance", systemImage: "chevron.up") { model.move(by: -1) }
-                .disabled(model.index == nil || model.index == 0)
-            Button("Next Dance", systemImage: "chevron.down") { model.move(by: 1) }
-                .disabled(model.index == nil || model.index == model.orderedSiblings.count - 1)
+            stepMenu("Previous Dance", systemImage: "chevron.up", direction: -1)
+            stepMenu("Next Dance", systemImage: "chevron.down", direction: 1)
         }
+    }
+
+    /// A step button that lists the dances in that direction on long press, like Safari's back and forward buttons.
+    private func stepMenu(_ title: String, systemImage: String, direction: Int) -> some View {
+        let ordered = model.orderedSiblings
+        let isDisabled: Bool = if let index = model.index {
+            direction < 0 ? index == 0 : index == ordered.count - 1
+        } else {
+            true
+        }
+        return Menu {
+            ForEach(dances(in: direction), id: \.id) { dance in
+                Button(dance.titleWithType) { model.jump(to: dance) }
+            }
+        } label: {
+            Label(title, systemImage: systemImage)
+        } primaryAction: {
+            model.move(by: direction)
+        }
+        .disabled(isDisabled)
+    }
+
+    /// The dances before or after the current one, nearest first.
+    private func dances(in direction: Int) -> [DanceSummary] {
+        let ordered = model.orderedSiblings
+        guard let index = model.index else { return [] }
+        let limit = 40
+        if direction < 0 {
+            return ordered[max(0, index - limit)..<index].reversed()
+        }
+        return Array(ordered[(index + 1)..<min(ordered.count, index + 1 + limit)])
     }
 }
 
-private struct DancePageView: View {
+private struct DancePageView<Info: View>: View {
     let model: DanceDetailModel
     let page: DanceDetailView.Page
     @Binding var showingTeachingNotesInCrib: Bool
     let onDoneEditing: () -> Void
     let onDeleteTeachingNotes: () -> Void
     let onEditTeachingNotes: () -> Void
+    var isPreview = false
+    @ViewBuilder let info: () -> Info
 
     private var showsTeachingNotesEdit: Bool {
         switch page {
@@ -1381,39 +1585,43 @@ private struct DancePageView: View {
         }
     }
 
+    private var isEditingNotes: Bool {
+        if case .teachingNotes = page { true } else { false }
+    }
+
     var body: some View {
         let summary = model.summary
         Group {
             switch page {
             case .info:
-                DanceInfoView(summary: model.shown, detail: model.detail)
+                info()
             case .intensity:
                 if let detail = model.detail {
                     if let profile = IntensityProfile(detail.intensityBars) {
-                        IntensityView(title: summary.titleWithType, bars: model.shown.bars, profile: profile,
+                        IntensityView(title: summary.displayName, bars: model.shown.bars, profile: profile,
                                       perTurn: detail.intensityPerTurn, wholeDance: detail.intensity)
                     } else {
                         missing("No Intensity Data", systemImage: "chart.bar")
                     }
                 } else {
-                    ProgressView().navigationTitle(summary.titleWithType)
+                    ProgressView().navigationTitle(summary.displayName)
                 }
             case .diagram:
                 if let detail = model.detail {
-                    FullScreenDiagramView(title: summary.titleWithType, diagram: detail.diagram, preloaded: model.diagramImage)
+                    FullScreenDiagramView(title: summary.displayName, diagram: detail.diagram, preloaded: model.diagramImage)
                 } else {
-                    ProgressView().navigationTitle(summary.titleWithType)
+                    ProgressView().navigationTitle(summary.displayName)
                 }
             case .teachingNotes:
                 DanceTeachingNotesEditorView(
                     danceID: model.shown.id,
-                    title: model.shown.titleWithType,
+                    title: model.shown.displayName,
                     onDelete: onDeleteTeachingNotes
                 )
                     .id(model.shown.id)
             case .fullScreenTeachingNotes:
                 FullScreenTeachingNotesView(
-                    title: model.shown.titleWithType,
+                    title: model.shown.displayName,
                     danceID: model.shown.id
                 )
                     .id(model.shown.id)
@@ -1431,12 +1639,15 @@ private struct DancePageView: View {
                         missing(index == 0 ? "No Crib" : "No Crib \(index + 1)", systemImage: "text.alignleft")
                     }
                 } else {
-                    ProgressView().navigationTitle(summary.titleWithType)
+                    ProgressView().navigationTitle(summary.displayName)
                 }
             }
         }
+        .swipeToStep(model, page: page, isEnabled: !isEditingNotes && !isPreview)
         .toolbar {
-            if case .teachingNotes = page {
+            if isPreview {
+                // The real page supplies the toolbar.
+            } else if case .teachingNotes = page {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done", action: onDoneEditing)
                         .accessibilityIdentifier("teaching-notes-done")
@@ -1453,7 +1664,7 @@ private struct DancePageView: View {
 
     private func missing(_ title: String, systemImage: String) -> some View {
         ContentUnavailableView(title, systemImage: systemImage, description: Text("This dance doesn't have any."))
-            .navigationTitle(model.summary.titleWithType)
+            .navigationTitle(model.summary.displayName)
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif

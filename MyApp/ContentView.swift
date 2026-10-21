@@ -5,20 +5,42 @@ struct ContentView: View {
     @Environment(DatabaseUpdater.self) private var updater
     @Environment(\.modelContext) private var modelContext
 
+    private enum AppTab: String {
+        case lists, books, dances, publicLists
+    }
+
+    /// The tab the user last had open; the first launch opens My Lists.
+    @AppStorage("last.tab") private var selectedTab = AppTab.lists.rawValue
+    /// Empty until the user answers the first-launch question.
+    @AppStorage(BookTracking.key) private var trackBooks = true
+    @AppStorage(UserRole.answeredKey) private var hasChosenRole = false
+
+    private var tabSelection: Binding<AppTab> {
+        Binding(
+            get: {
+                let tab = AppTab(rawValue: selectedTab) ?? .lists
+                return tab == .books && !trackBooks ? .lists : tab
+            },
+            set: { selectedTab = $0.rawValue }
+        )
+    }
+
     var body: some View {
         Group {
             if updater.state == .ready {
-                TabView {
-                    Tab("My Lists", systemImage: "list.bullet.clipboard") {
+                TabView(selection: tabSelection) {
+                    Tab("My Lists", systemImage: "list.bullet.clipboard", value: AppTab.lists) {
                         ClassPlansView()
                     }
-                    Tab("Books", systemImage: "books.vertical") {
-                        PublicationsView()
+                    if trackBooks {
+                        Tab("Books", systemImage: "books.vertical", value: AppTab.books) {
+                            PublicationsView()
+                        }
                     }
-                    Tab("Dances", systemImage: "figure.dance") {
+                    Tab("Dances", systemImage: "figure.dance", value: AppTab.dances) {
                         DanceSearchView()
                     }
-                    Tab("Public Lists", systemImage: "magnifyingglass") {
+                    Tab("Public Lists", systemImage: "magnifyingglass", value: AppTab.publicLists) {
                         PublicListsView()
                     }
                 }
@@ -29,6 +51,13 @@ struct ContentView: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { NowPlayingBar() }
+        .sheet(isPresented: Binding(get: { !hasChosenRole }, set: { _ in })) {
+            UserRolePrompt { role in
+                role.apply()
+                hasChosenRole = true
+            }
+            .interactiveDismissDisabled()
+        }
         .task {
             CollectionStore.prepare(modelContext)
             await updater.start()

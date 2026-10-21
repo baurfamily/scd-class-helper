@@ -71,11 +71,20 @@ struct DanceAttachmentRow: View {
         } message: {
             Text(importError ?? "")
         }
+        #if os(macOS)
+        .sheet(item: $selectedAttachment) { selection in
+            NavigationStack {
+                DanceAttachmentReader(selection: selection)
+            }
+            .frame(minWidth: 600, minHeight: 700)
+        }
+        #else
         .fullScreenCover(item: $selectedAttachment) { selection in
             NavigationStack {
                 DanceAttachmentReader(selection: selection)
             }
         }
+        #endif
         .quickLookPreview($previewURL)
         .onChange(of: previewURL) { oldURL, newURL in
             if newURL == nil, let oldURL {

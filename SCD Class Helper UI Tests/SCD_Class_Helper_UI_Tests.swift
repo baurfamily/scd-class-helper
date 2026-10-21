@@ -83,15 +83,15 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
             app.staticTexts["Diagram order"].frame.minY,
             "Diagram preferences should follow crib preferences"
         )
-        let resetButton = app.buttons["Reset to Defaults"].firstMatch
+        let resetButton = app.buttons["Reset defaults"].firstMatch
         var swipes = 0
         while !resetButton.isHittable && swipes < 5 {
             app.swipeUp()
             swipes += 1
         }
         resetButton.tap()
-        XCTAssertTrue(app.buttons.matching(identifier: "Reset to Defaults").count >= 2)
-        app.buttons["Reset to Defaults"].lastMatch.tap()
+        XCTAssertTrue(app.buttons["userRole.cancel"].exists)
+        app.buttons["userRole.teacher"].tap()
         app.buttons["Done"].tap()
         expectNavBar("My Lists")
     }

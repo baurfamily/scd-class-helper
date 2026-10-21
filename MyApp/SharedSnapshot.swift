@@ -44,12 +44,42 @@ enum SharedSnapshot {
     }
 
     /// Downloads the snapshot's database file to a temporary location the caller must delete.
-    static func download(_ info: Info) async throws -> URL {
-        let record = try await database.record(for: info.recordID)
+    /// `progress` receives the fraction of the file downloaded so far.
+    static func download(_ info: Info, progress: (@Sendable (Double) -> Void)? = nil) async throws -> URL {
+        let record = try await fetchRecord(info.recordID, progress: progress)
         guard let source = (record["file"] as? CKAsset)?.fileURL else { throw URLError(.cannotDecodeContentData) }
         let copy = FileManager.default.temporaryDirectory.appending(path: "snapshot-\(UUID().uuidString).sqlite")
         try FileManager.default.copyItem(at: source, to: copy)
         return copy
+    }
+
+    private final class RecordBox: @unchecked Sendable {
+        var record: CKRecord?
+    }
+
+    /// Fetches a record with its assets, reporting asset download progress.
+    private static func fetchRecord(_ id: CKRecord.ID, progress: (@Sendable (Double) -> Void)?) async throws -> CKRecord {
+        let box = RecordBox()
+        return try await withCheckedThrowingContinuation { continuation in
+            let operation = CKFetchRecordsOperation(recordIDs: [id])
+            operation.perRecordProgressBlock = { _, fraction in progress?(fraction) }
+            operation.perRecordResultBlock = { _, result in
+                if case .success(let record) = result { box.record = record }
+            }
+            operation.fetchRecordsResultBlock = { result in
+                switch result {
+                case .success:
+                    if let record = box.record {
+                        continuation.resume(returning: record)
+                    } else {
+                        continuation.resume(throwing: URLError(.cannotDecodeContentData))
+                    }
+                case .failure(let error):
+                    continuation.resume(throwing: error)
+                }
+            }
+            database.add(operation)
+        }
     }
 
     /// Whether a `yyyyMMdd` version is too old to prefer over the official server.

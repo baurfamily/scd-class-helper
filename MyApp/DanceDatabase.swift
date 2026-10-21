@@ -8,6 +8,8 @@ nonisolated struct DanceSummary: Identifiable, Hashable {
     let bars: Int
     let shape: String
     let devisor: String
+    /// Couples dancing at once (the "3" in "3/4L"); 0 when unknown.
+    var couples: Int = 0
 
     var displayName: String { name.movingTrailingArticleToFront }
 
@@ -18,6 +20,15 @@ nonisolated struct DanceSummary: Identifiable, Hashable {
 
     /// e.g. "Findlays' Jig, The (J)".
     var titleWithType: String { typeCode.isEmpty ? displayName : "\(displayName) (\(typeCode))" }
+
+    /// The type, bar count and set shape as one string, e.g. "S32 3/4L".
+    var formatCode: String {
+        let code = typeCode + (bars > 0 ? (typeCode.count > 1 ? " " : "") + String(bars) : "")
+        // The database writes longwise sets as "L4"; the server writes "4L".
+        let shape = self.shape.firstMatch(of: #/^L(\d+)$/#).map { "\($0.output.1)L" } ?? self.shape
+        let set = couples > 0 && !shape.isEmpty && !shape.contains("/") ? "\(couples)/\(shape)" : shape
+        return [code, set].filter { !$0.isEmpty }.joined(separator: " ")
+    }
 }
 
 /// A dance's type, read from either a database name ("Strathspey") or an API code ("S32").
@@ -187,7 +198,8 @@ actor DanceDatabase {
     // MARK: Import
 
     /// Builds a fresh database from an SQL dump and swaps it in for the current one.
-    func importDump(at sqlURL: URL) throws {
+    /// `progress` is called with the fraction of the dump imported so far.
+    func importDump(at sqlURL: URL, progress: (@Sendable (Double) -> Void)? = nil) throws {
         close()
         let tempURL = fileURL.deletingLastPathComponent().appending(path: "import-\(UUID().uuidString).sqlite")
         defer { try? FileManager.default.removeItem(at: tempURL) }
@@ -202,13 +214,49 @@ actor DanceDatabase {
         // otherwise be read as part of the comment and skipped.
         let script = try String(contentsOf: sqlURL, encoding: .utf8)
             .replacingOccurrences(of: "-- START METADATA", with: "-- START METADATA\n")
-        var errorPointer: UnsafeMutablePointer<CChar>?
-        let result = sqlite3_exec(handle, script, nil, nil, &errorPointer)
-        if result != SQLITE_OK {
-            let message = errorPointer.map { String(cString: $0) } ?? "Import failed"
-            sqlite3_free(errorPointer)
+        // Statements run one at a time to report progress, so batch them in one transaction unless the dump has its own.
+        let needsTransaction = script.range(of: "BEGIN", options: .caseInsensitive) == nil
+        do {
+            try script.withCString { start in
+                func run(_ sql: String) throws {
+                    var errorPointer: UnsafeMutablePointer<CChar>?
+                    guard sqlite3_exec(handle, sql, nil, nil, &errorPointer) == SQLITE_OK else {
+                        let message = errorPointer.map { String(cString: $0) } ?? "Import failed"
+                        sqlite3_free(errorPointer)
+                        throw DanceDatabaseError.sqlite(message)
+                    }
+                }
+                let total = Double(strlen(start))
+                var lastReported = 0.0
+                var cursor: UnsafePointer<CChar>? = start
+                if needsTransaction { try run("BEGIN") }
+                while let current = cursor, current.pointee != 0 {
+                    var statement: OpaquePointer?
+                    var tail: UnsafePointer<CChar>?
+                    guard sqlite3_prepare_v2(handle, current, -1, &statement, &tail) == SQLITE_OK else {
+                        throw DanceDatabaseError.sqlite(String(cString: sqlite3_errmsg(handle)))
+                    }
+                    if let statement {
+                        var step = sqlite3_step(statement)
+                        while step == SQLITE_ROW { step = sqlite3_step(statement) }
+                        let message = String(cString: sqlite3_errmsg(handle))
+                        sqlite3_finalize(statement)
+                        guard step == SQLITE_DONE else { throw DanceDatabaseError.sqlite(message) }
+                    }
+                    cursor = tail
+                    if let progress, let tail, total > 0 {
+                        let fraction = Double(tail - start) / total
+                        if fraction - lastReported >= 0.01 {
+                            lastReported = fraction
+                            progress(min(fraction, 1))
+                        }
+                    }
+                }
+                if needsTransaction { try run("COMMIT") }
+            }
+        } catch {
             sqlite3_close(handle)
-            throw DanceDatabaseError.sqlite(message)
+            throw error
         }
         sqlite3_exec(handle, "CREATE INDEX IF NOT EXISTS dance_ucname ON dance(ucname)", nil, nil, nil)
         sqlite3_close(handle)
@@ -404,6 +452,10 @@ actor DanceDatabase {
         return try query(Self.summarySelect + " WHERE d.ucname = ? ORDER BY d.id LIMIT 1", binds: [name.uppercased()], map: Self.summary).first
     }
 
+    func danceSummary(id: Int) throws -> DanceSummary? {
+        try query(Self.summarySelect + " WHERE d.id = ?", binds: [String(id)], map: Self.summary).first
+    }
+
     /// Dances in a publication, in book order.
     func dances(inPublication id: Int) throws -> [DanceSummary] {
         try query(
@@ -571,7 +623,8 @@ actor DanceDatabase {
 
     private static let summarySelect =
         """
-        SELECT d.id, d.name, dt.name, d.barsperrepeat, COALESCE(s.shortname, ''), COALESCE(p.name, '')
+        SELECT d.id, d.name, dt.name, d.barsperrepeat, COALESCE(s.shortname, ''), COALESCE(p.name, ''),
+               COALESCE(CAST((SELECT c.name FROM couples c WHERE c.id = d.couples_id) AS INTEGER), 0)
         FROM dance d
         JOIN dancetype dt ON dt.id = d.type_id
         LEFT JOIN shape s ON s.id = d.shape_id
@@ -579,7 +632,7 @@ actor DanceDatabase {
         """
 
     private static func summary(_ row: Row) -> DanceSummary {
-        DanceSummary(id: row.int(0), name: row.string(1), type: row.string(2), bars: row.int(3), shape: row.string(4), devisor: row.string(5))
+        DanceSummary(id: row.int(0), name: row.string(1), type: row.string(2), bars: row.int(3), shape: row.string(4), devisor: row.string(5), couples: row.int(6))
     }
 
     private func open() throws -> OpaquePointer {

@@ -40,6 +40,16 @@ enum MyListEntry: Hashable, Identifiable {
         }
     }
 
+    /// A stable key for remembering which list was open between launches.
+    var restorationKey: String? {
+        switch self {
+        case .plan(let plan):
+            (try? JSONEncoder().encode(plan.persistentModelID)).flatMap { String(data: $0, encoding: .utf8) }.map { "plan:" + $0 }
+        case .saved(let saved): "saved:\(saved.listID)"
+        case .subscribed(let list): "subscribed:\(list.listID)"
+        }
+    }
+
     var sortDate: Date {
         switch self {
         case .plan(let plan): plan.date
@@ -64,6 +74,9 @@ struct ClassPlansView: View {
     @Query(filter: #Predicate<SubscribedList> { !$0.isDismissed }) private var subscribedLists: [SubscribedList]
     @State private var selection: MyListEntry?
     @State private var selectedDance: DanceSummary?
+    @State private var restoredDance: DanceSummary?
+    @AppStorage("last.lists.entry") private var lastEntryKey = ""
+    @AppStorage("last.lists.dance") private var lastDanceID = 0
     @State private var detailPage: DanceDetailView.Page?
     @State private var showingImporter = false
     @State private var importAfterNew = false
@@ -166,8 +179,29 @@ struct ClassPlansView: View {
                 ContentUnavailableView("Select a Dance", systemImage: "figure.dance")
             }
         }
-        .onChange(of: selection) { selectedDance = nil }
-        .onChange(of: selectedDance) { if selectedDance == nil { detailPage = nil } }
+        .onChange(of: selection) {
+            selectedDance = restoredDance
+            restoredDance = nil
+            lastEntryKey = selection?.restorationKey ?? ""
+        }
+        .onChange(of: selectedDance) {
+            if selectedDance == nil { detailPage = nil }
+            lastDanceID = selectedDance?.id ?? 0
+        }
+        .task { await restoreSelection() }
+    }
+
+    /// Reopens the last list (and dance) the user had showing, else the list with the next upcoming date, preferring today's.
+    private func restoreSelection() async {
+        guard selection == nil else { return }
+        if !lastEntryKey.isEmpty, let entry = entries.first(where: { $0.restorationKey == lastEntryKey }) {
+            if lastDanceID != 0 {
+                restoredDance = try? await DanceDatabase.shared.danceSummary(id: lastDanceID)
+            }
+            selection = entry
+        } else if let entry = todayEntries.first ?? upcomingEntries.first {
+            selection = entry
+        }
     }
 
     @ViewBuilder
@@ -541,11 +575,10 @@ private struct ItemView: View {
                         if item.kind == .dance {
                             Text(summary.displayName).font(.headline)
                         } else {
-                            Label { Text("\(item.kind == .extra ? "Extra" : "Alternative"):").bold() + Text(" ") + Text(summary.displayName) } icon: { Image(systemName: item.kind.symbol) }
+                            Label { Text("\(Text("\(item.kind == .extra ? "Extra" : "Alternative"):").bold()) \(summary.displayName)") } icon: { Image(systemName: item.kind.symbol) }
                                 .font(.headline)
                         }
-                        Text([summary.type, summary.bars > 0 ? "\(summary.bars) bars" : ""]
-                            .filter { !$0.isEmpty }.joined(separator: " · "))
+                        Text(summary.formatCode)
                             .font(.subheadline).foregroundStyle(.secondary)
                     }
                     .danceTypeStripe(summary)
@@ -553,8 +586,19 @@ private struct ItemView: View {
                     Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
                 }
                 .tag(summary)
+                .task(id: summary.id) { await fillMissingDetails(of: summary) }
             }
         }
+    }
+
+    /// Lists copied from the server can lack the bar count and set shape; fill them in from the database.
+    private func fillMissingDetails(of summary: DanceSummary) async {
+        guard summary.bars == 0 || summary.shape.isEmpty || summary.devisor.isEmpty || summary.couples == 0,
+              let full = try? await DanceDatabase.shared.danceSummary(id: summary.id) else { return }
+        if item.danceBars == 0 { item.danceBars = full.bars }
+        if item.danceShape.isEmpty { item.danceShape = full.shape }
+        if item.danceDevisor.isEmpty { item.danceDevisor = full.devisor }
+        if item.danceCouples == 0 { item.danceCouples = full.couples }
     }
 }
 

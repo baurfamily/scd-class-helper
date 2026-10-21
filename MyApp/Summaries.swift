@@ -3,12 +3,14 @@ import SwiftData
 
 enum SummaryKind: String, Hashable {
     case cribs = "Cribs"
+    case cribsWithNotes = "Cribs with Notes"
     case diagrams = "Diagrams"
     case intensity = "Intensity"
 
     var icon: String {
         switch self {
         case .cribs: "list.number"
+        case .cribsWithNotes: "note.text"
         case .diagrams: "square.grid.3x1.below.line.grid.1x2"
         case .intensity: "gauge.with.dots.needle.50percent"
         }
@@ -23,7 +25,15 @@ struct SummariesSection: View {
     private var dances: [DanceSummary] { items.compactMap(\.dance) }
 
     @Query(sort: \BookCollection.createdAt) private var collections: [BookCollection]
+    @AppStorage(BookTracking.key) private var trackBooks = true
     @State private var needed: BooksNeeded?
+    @Query private var teachingNotes: [DanceTeachingNote]
+
+    private var kinds: [SummaryKind] {
+        let ids = Set(dances.map(\.id))
+        let hasNotes = teachingNotes.contains { ids.contains($0.danceID) && TeachingNotesText.hasContent($0) }
+        return hasNotes ? [.cribs, .cribsWithNotes, .diagrams, .intensity] : [.cribs, .diagrams, .intensity]
+    }
 
     private var allowed: Set<Int>? { collections.first(where: \.isActive)?.publicationIDs }
 
@@ -37,25 +47,28 @@ struct SummariesSection: View {
     var body: some View {
         if !dances.isEmpty {
             Section("Summaries") {
-                ForEach([SummaryKind.cribs, .diagrams, .intensity], id: \.self) { kind in
+                ForEach(kinds, id: \.self) { kind in
                     NavigationLink {
                         ListSummaryView(kind: kind, listName: listName, items: items)
                     } label: {
                         Label(kind.rawValue, systemImage: kind.icon)
                     }
                 }
-                NavigationLink {
-                    BooksNeededDetail(dances: dances)
-                } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Label("Books Needed", systemImage: "books.vertical")
-                        if let booksSummary {
-                            Text(booksSummary).font(.subheadline).foregroundStyle(.secondary)
+                if trackBooks {
+                    NavigationLink {
+                        BooksNeededDetail(dances: dances)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Label("Books Needed", systemImage: "books.vertical")
+                            if let booksSummary {
+                                Text(booksSummary).font(.subheadline).foregroundStyle(.secondary)
+                            }
                         }
                     }
                 }
             }
             .task(id: BooksNeededDetail.NeededKey(danceIDs: dances.map(\.id), allowed: allowed)) {
+                guard trackBooks else { return }
                 needed = try? await DanceDatabase.shared.booksNeeded(for: dances, allowedBooks: allowed)
             }
         }
@@ -106,6 +119,7 @@ struct SummaryEntry: Identifiable {
     let item: SummaryItem
     let detail: DanceDetail?
     var diagram: DanceDetail.Diagram?
+    var teachingNote: AttributedString?
 
     var dance: DanceSummary? { item.dance }
 }
@@ -117,7 +131,7 @@ final class SummaryModel {
     var isLoading = true
     var pdfURL: URL?
 
-    func load(kind: SummaryKind, listName: String, items: [SummaryItem]) async {
+    func load(kind: SummaryKind, listName: String, items: [SummaryItem], teachingNotes: [Int: AttributedString] = [:]) async {
         isLoading = true
         pdfURL = nil
         images = [:]
@@ -128,7 +142,8 @@ final class SummaryModel {
         } else {
             for item in items {
                 let detail = if let dance = item.dance { try? await DanceDatabase.shared.detail(id: dance.id) } else { nil as DanceDetail? }
-                loaded.append(SummaryEntry(id: item.id, item: item, detail: detail, diagram: detail?.diagram))
+                let note = kind == .cribsWithNotes ? item.dance.flatMap { teachingNotes[$0.id] } : nil
+                loaded.append(SummaryEntry(id: item.id, item: item, detail: detail, diagram: detail?.diagram, teachingNote: note))
             }
         }
         entries = loaded
@@ -174,12 +189,30 @@ struct ListSummaryView: View {
 
     @State private var model = SummaryModel()
     @State private var openEntry: Int?
+    @State private var landscape = false
+    @Query private var allNotes: [DanceTeachingNote]
+
+    /// Teaching notes with content for the dances in this list.
+    private var teachingNotes: [Int: AttributedString] {
+        guard kind == .cribsWithNotes else { return [:] }
+        let ids = Set(items.compactMap { $0.dance?.id })
+        var result: [Int: AttributedString] = [:]
+        for note in allNotes where ids.contains(note.danceID) && TeachingNotesText.hasContent(note) {
+            result[note.danceID] = TeachingNotesText.attributedString(from: note)
+        }
+        return result
+    }
+
+    private struct LoadKey: Equatable {
+        let items: [SummaryItem]
+        let notes: [Int: AttributedString]
+    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 ForEach(model.entries) { entry in
-                    SummaryBlock(kind: kind, entry: entry, image: model.images[entry.diagram?.danceID ?? -1])
+                    SummaryBlock(kind: kind, entry: entry, image: model.images[entry.diagram?.danceID ?? -1], sideBySide: landscape)
                         .contentShape(Rectangle())
                         .onTapGesture { if kind == .diagrams, entry.diagram != nil { openEntry = entry.id } }
                 }
@@ -189,6 +222,7 @@ struct ListSummaryView: View {
             }
             .padding()
         }
+        .onGeometryChange(for: Bool.self) { $0.size.width > $0.size.height } action: { landscape = $0 }
         .navigationTitle(kind.rawValue)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -203,8 +237,8 @@ struct ListSummaryView: View {
         .navigationDestination(item: $openEntry) { start in
             DiagramPagerView(entries: model.entries, start: start)
         }
-        .task(id: items) {
-            await model.load(kind: kind, listName: listName, items: items)
+        .task(id: LoadKey(items: items, notes: teachingNotes)) {
+            await model.load(kind: kind, listName: listName, items: items, teachingNotes: teachingNotes)
         }
     }
 }
@@ -214,12 +248,14 @@ struct SummaryBlock: View {
     let kind: SummaryKind
     let entry: SummaryEntry
     let image: PlatformImage?
+    /// Puts teaching notes beside the crib rather than below it.
+    var sideBySide = false
 
     var body: some View {
         if let dance = entry.dance {
             VStack(alignment: .leading, spacing: 8) {
                 switch kind {
-                case .cribs: cribContent(dance)
+                case .cribs, .cribsWithNotes: cribContent(dance)
                 case .diagrams: diagramContent(dance)
                 case .intensity: intensityContent(dance)
                 }
@@ -267,9 +303,35 @@ struct SummaryBlock: View {
     private func cribContent(_ dance: DanceSummary) -> some View {
         dance.styledTitle.font(.title3.bold())
             .underline(true, color: dance.typeColor ?? .secondary)
+        if let note = entry.teachingNote {
+            if sideBySide {
+                HStack(alignment: .top, spacing: 20) {
+                    cribBody(dance).frame(maxWidth: .infinity, alignment: .topLeading)
+                    teachingNoteBody(note).frame(maxWidth: .infinity, alignment: .topLeading)
+                }
+            } else {
+                cribBody(dance)
+                teachingNoteBody(note)
+            }
+        } else {
+            cribBody(dance)
+        }
+    }
+
+    private func teachingNoteBody(_ note: AttributedString) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Teaching Notes").font(.caption).foregroundStyle(.secondary)
+            Text(note).font(.callout)
+        }
+    }
+
+    @ViewBuilder
+    private func cribBody(_ dance: DanceSummary) -> some View {
         if let crib = entry.detail?.cribs.first {
-            Text("Crib – \(crib.source)").font(.caption).foregroundStyle(.secondary)
-            CribTable(crib: crib, bars: entry.detail?.summary.bars ?? dance.bars)
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Crib – \(crib.source)").font(.caption).foregroundStyle(.secondary)
+                CribTable(crib: crib, bars: entry.detail?.summary.bars ?? dance.bars)
+            }
         } else {
             Text("No crib available").foregroundStyle(.secondary)
         }
@@ -396,7 +458,7 @@ struct DiagramPagerView: View {
     }
 
     var body: some View {
-        FullScreenDiagramView(title: entries[index].dance?.titleWithType ?? "", diagram: entries[index].diagram)
+        FullScreenDiagramView(title: entries[index].dance?.displayName ?? "", diagram: entries[index].diagram)
             .toolbar {
                 ToolbarItemGroup {
                     Button("Previous Dance", systemImage: "chevron.up") { index -= 1 }

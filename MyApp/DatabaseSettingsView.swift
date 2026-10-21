@@ -2,17 +2,16 @@ import SwiftUI
 
 struct DatabaseSettingsView: View {
     @Environment(DatabaseUpdater.self) private var updater
-    @AppStorage("showDanceAttachments") private var showDanceAttachments = true
-    @AppStorage("showTeachingNotes") private var showTeachingNotes = true
     @AppStorage(DanceDetailSection.orderKey) private var sectionOrder = DanceDetailSection.defaultOrderStorage
-    @AppStorage(DanceDetailSection.visibilityKey) private var visibleSectionStorage = DanceDetailSection.defaultOrderStorage
+    @AppStorage(DanceDetailSection.visibilityKey) private var visibleSectionStorage = DanceDetailSection.defaultVisibleStorage
     @AppStorage(DanceCribPreferences.orderKey) private var cribOrder = ""
     @AppStorage(DanceCribPreferences.excludedKey) private var excludedCribSources = ""
     @AppStorage(DanceDiagramPreferences.orderKey) private var diagramOrder = ""
     @AppStorage(DanceDiagramPreferences.excludedKey) private var excludedDiagramSources = ""
     @State private var cribSources: [DanceCribSource] = []
     @State private var diagramSources: [DanceDiagramSource] = []
-    @State private var showingResetConfirmation = false
+    @State private var showingRolePrompt = false
+    @AppStorage(BookTracking.key) private var trackBooks = true
 
     private var orderedSections: [DanceDetailSection] {
         DanceDetailSection.ordered(from: sectionOrder)
@@ -20,6 +19,36 @@ struct DatabaseSettingsView: View {
 
     private var visibleSections: Set<DanceDetailSection> {
         DanceDetailSection.visible(from: visibleSectionStorage)
+    }
+
+    private var summaryParts: [DanceDetailSection] { orderedSections.filter(\.isSummaryPart) }
+    private var detailParts: [DanceDetailSection] { orderedSections.filter { !$0.isSummaryPart } }
+
+    /// Toggles that reorder within their own group; the two groups never mix on the dance page.
+    private func sectionToggles(_ sections: [DanceDetailSection]) -> some View {
+        ForEach(sections) { section in
+            Toggle(section.title, isOn: Binding(
+                get: { visibleSections.contains(section) },
+                set: { isVisible in
+                    var visible = visibleSections
+                    if isVisible {
+                        visible.insert(section)
+                    } else {
+                        visible.remove(section)
+                    }
+                    visibleSectionStorage = DanceDetailSection.storageValue(
+                        for: DanceDetailSection.allCases.filter { visible.contains($0) }
+                    )
+                }
+            ))
+            .accessibilityIdentifier("danceDetailSection.\(section.rawValue)")
+        }
+        .onMove { source, destination in
+            var reordered = sections
+            reordered.move(fromOffsets: source, toOffset: destination)
+            let isSummary = sections.first?.isSummaryPart ?? true
+            sectionOrder = DanceDetailSection.storageValue(for: isSummary ? reordered + detailParts : summaryParts + reordered)
+        }
     }
 
     private var orderedCribSources: [DanceCribSource] {
@@ -41,37 +70,29 @@ struct DatabaseSettingsView: View {
     var body: some View {
         List {
             Section {
-                Button("Reset to Defaults", systemImage: "arrow.counterclockwise") {
-                    showingResetConfirmation = true
+                Button("Reset defaults", systemImage: "arrow.counterclockwise") {
+                    showingRolePrompt = true
                 }
             }
-            Section("Dance Details") {
-                Toggle("Show Teaching Notes", isOn: $showTeachingNotes)
-                    .accessibilityIdentifier("danceDetailSection.teachingNotes")
-                Toggle("Show Attachments", isOn: $showDanceAttachments)
-                    .accessibilityIdentifier("danceDetailSection.attachments")
-                ForEach(orderedSections) { section in
-                    Toggle(section.title, isOn: Binding(
-                        get: { visibleSections.contains(section) },
-                        set: { isVisible in
-                            var visible = visibleSections
-                            if isVisible {
-                                visible.insert(section)
-                            } else {
-                                visible.remove(section)
-                            }
-                            visibleSectionStorage = DanceDetailSection.storageValue(
-                                for: DanceDetailSection.allCases.filter { visible.contains($0) }
-                            )
-                        }
-                    ))
-                    .accessibilityIdentifier("danceDetailSection.\(section.rawValue)")
-                }
-                .onMove { source, destination in
-                    var reordered = orderedSections
-                    reordered.move(fromOffsets: source, toOffset: destination)
-                    sectionOrder = DanceDetailSection.storageValue(for: reordered)
-                }
+            Section {
+                sectionToggles(summaryParts)
+            } header: {
+                Text("Dance Summary")
+            } footer: {
+                Text("On shows it in the Summary section of the dance's page; off moves it to the Summary page.")
+            }
+            Section {
+                sectionToggles(detailParts)
+            } header: {
+                Text("Dance Info")
+            } footer: {
+                Text("Off hides it.")
+            }
+            Section {
+                Toggle("Track Books", isOn: $trackBooks)
+                    .accessibilityIdentifier("trackBooks")
+            } footer: {
+                Text("Shows the Books tab, the My Books Only filter and Books Needed. Your collections are kept when this is off.")
             }
             Section("Crib order") {
                 ForEach(orderedCribSources) { source in
@@ -115,8 +136,8 @@ struct DatabaseSettingsView: View {
                     Task { await updater.update() }
                 }
                 .disabled(updater.state == .downloading || updater.state == .importing)
-                if updater.state == .downloading { ProgressView("Downloading…") }
-                if updater.state == .importing { ProgressView("Importing…") }
+                if updater.state == .downloading { ProgressView("Downloading…", value: updater.progress) }
+                if updater.state == .importing { ProgressView("Importing…", value: updater.progress) }
                 if let error = updater.lastUpdateError {
                     Text("Last update failed: \(error)").foregroundStyle(.red).textSelection(.enabled)
                 }
@@ -128,18 +149,18 @@ struct DatabaseSettingsView: View {
         }
         .navigationTitle("Settings")
         .toolbar {
+            #if os(iOS)
             ToolbarItem(placement: .primaryAction) {
                 EditButton()
             }
+            #endif
         }
-        .confirmationDialog(
-            "Reset Settings to Defaults?",
-            isPresented: $showingResetConfirmation,
-            titleVisibility: .visible
-        ) {
-            Button("Reset to Defaults", role: .destructive, action: resetPreferences)
-        } message: {
-            Text("This restores dance-detail sections, attachments, crib sources, and diagram sources to their default order and visibility.")
+        .sheet(isPresented: $showingRolePrompt) {
+            UserRolePrompt(onCancel: { showingRolePrompt = false }) { role in
+                resetPreferences()
+                role.apply()
+                showingRolePrompt = false
+            }
         }
         .task {
             let sources = (try? await DanceDatabase.shared.cribSources()) ?? []
@@ -194,9 +215,8 @@ struct DatabaseSettingsView: View {
 
     private func resetPreferences() {
         sectionOrder = DanceDetailSection.defaultOrderStorage
-        visibleSectionStorage = DanceDetailSection.defaultOrderStorage
-        showDanceAttachments = true
-        showTeachingNotes = true
+        visibleSectionStorage = DanceDetailSection.defaultVisibleStorage
+        trackBooks = true
         excludedCribSources = ""
         diagramOrder = ""
         excludedDiagramSources = ""
@@ -220,13 +240,27 @@ struct DatabaseGateView: View {
                 Button("Try Again") { Task { await updater.update() } }
                     .buttonStyle(.borderedProminent)
             case .importing:
-                ProgressView()
+                progressBar(value: updater.progress)
                 Text("Preparing the dance database…")
             default:
-                ProgressView()
+                progressBar(value: updater.progress)
                 Text("Downloading the dance database (about 40 MB)…")
             }
         }
         .padding()
+    }
+
+    @ViewBuilder
+    private func progressBar(value: Double?) -> some View {
+        if let value {
+            ProgressView(value: value) {
+                EmptyView()
+            } currentValueLabel: {
+                Text(value, format: .percent.precision(.fractionLength(0)))
+            }
+            .frame(maxWidth: 280)
+        } else {
+            ProgressView()
+        }
     }
 }
