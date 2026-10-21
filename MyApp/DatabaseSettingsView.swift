@@ -12,7 +12,7 @@ struct DatabaseSettingsView: View {
     @AppStorage(DanceDiagramPreferences.excludedKey) private var excludedDiagramSources = ""
     @State private var cribSources: [DanceCribSource] = []
     @State private var diagramSources: [DanceDiagramSource] = []
-    @State private var showingResetConfirmation = false
+    @State private var showingRolePrompt = false
 
     private var orderedSections: [DanceDetailSection] {
         DanceDetailSection.ordered(from: sectionOrder)
@@ -41,8 +41,8 @@ struct DatabaseSettingsView: View {
     var body: some View {
         List {
             Section {
-                Button("Reset to Defaults", systemImage: "arrow.counterclockwise") {
-                    showingResetConfirmation = true
+                Button("Reset defaults", systemImage: "arrow.counterclockwise") {
+                    showingRolePrompt = true
                 }
             }
             Section("Dance Details") {
@@ -134,14 +134,12 @@ struct DatabaseSettingsView: View {
             }
             #endif
         }
-        .confirmationDialog(
-            "Reset Settings to Defaults?",
-            isPresented: $showingResetConfirmation,
-            titleVisibility: .visible
-        ) {
-            Button("Reset to Defaults", role: .destructive, action: resetPreferences)
-        } message: {
-            Text("This restores dance-detail sections, attachments, crib sources, and diagram sources to their default order and visibility.")
+        .sheet(isPresented: $showingRolePrompt) {
+            UserRolePrompt(onCancel: { showingRolePrompt = false }) { role in
+                resetPreferences()
+                role.apply()
+                showingRolePrompt = false
+            }
         }
         .task {
             let sources = (try? await DanceDatabase.shared.cribSources()) ?? []

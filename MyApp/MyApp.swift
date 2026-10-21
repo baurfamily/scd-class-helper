@@ -7,6 +7,8 @@ import SwiftData
     init() {
         #if DEBUG
         if TestMode.isUITesting {
+            UserRole.teacher.apply()
+            UserDefaults.standard.set(true, forKey: UserRole.answeredKey)
             for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasPrefix("last.") {
                 UserDefaults.standard.removeObject(forKey: key)
             }

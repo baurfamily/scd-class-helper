@@ -11,6 +11,8 @@ struct ContentView: View {
 
     /// The tab the user last had open; the first launch opens My Lists.
     @AppStorage("last.tab") private var selectedTab = AppTab.lists.rawValue
+    /// Empty until the user answers the first-launch question.
+    @AppStorage(UserRole.answeredKey) private var hasChosenRole = false
 
     private var tabSelection: Binding<AppTab> {
         Binding(
@@ -43,6 +45,13 @@ struct ContentView: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { NowPlayingBar() }
+        .sheet(isPresented: Binding(get: { !hasChosenRole }, set: { _ in })) {
+            UserRolePrompt { role in
+                role.apply()
+                hasChosenRole = true
+            }
+            .interactiveDismissDisabled()
+        }
         .task {
             CollectionStore.prepare(modelContext)
             await updater.start()
