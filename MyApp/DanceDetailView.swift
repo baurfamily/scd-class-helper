@@ -53,11 +53,15 @@ struct DanceDetailView: View {
     private let siblings: [DanceSummary]
     private let onSelect: ((DanceSummary) -> Void)?
 
-    init(summary: DanceSummary, page: Binding<Page?>, siblings: [DanceSummary] = [], onSelect: ((DanceSummary) -> Void)? = nil) {
+    /// A non-interactive copy shown behind the page while swiping to this dance.
+    private let isPreview: Bool
+
+    init(summary: DanceSummary, page: Binding<Page?>, siblings: [DanceSummary] = [], isPreview: Bool = false, onSelect: ((DanceSummary) -> Void)? = nil) {
         start = summary
         _model = State(initialValue: DanceDetailModel(summary: summary))
         _page = page
         self.siblings = siblings
+        self.isPreview = isPreview
         self.onSelect = onSelect
     }
 
@@ -73,7 +77,7 @@ struct DanceDetailView: View {
     @State private var playingVideo: DanceDetail.Video?
     @State private var describedVideo: DanceDetail.Video?
 
-    var body: some View {
+    private var list: some View {
         List {
             if let errorMessage {
                 Text(errorMessage).foregroundStyle(.red)
@@ -89,7 +93,30 @@ struct DanceDetailView: View {
                 if errorMessage == nil { ProgressView() }
             }
         }
+    }
+
+    var body: some View {
+        if isPreview {
+            if let page {
+                DancePageView(
+                    model: model,
+                    page: page,
+                    showingTeachingNotesInCrib: .constant(false),
+                    onDoneEditing: {},
+                    onDeleteTeachingNotes: {},
+                    onEditTeachingNotes: {},
+                    isPreview: true,
+                    info: { summaryPage }
+                )
+                .task { model.show(start) }
+                .allowsHitTesting(false)
+            } else {
+                list.task { model.show(start) }.allowsHitTesting(false)
+            }
+        } else {
+            list
         .navigationTitle(summary.titleWithType)
+        .swipeToStep(model)
         .sheet(item: $describedVideo) { video in
             NavigationStack {
                 ScrollView {
@@ -169,6 +196,7 @@ struct DanceDetailView: View {
             }
             // Runs again when returning from a pushed page, so only load on first appearance.
             if model.startedID != start.id { model.startedID = start.id; model.show(start) }
+        }
         }
     }
 
@@ -1377,6 +1405,94 @@ final class DanceDetailModel {
     }
 }
 
+/// Swiping left goes to the next dance in the list and swiping right to the previous one, like the stepper buttons.
+/// The page follows the finger and a preview of the dance being swiped to is revealed behind it.
+private extension View {
+    func swipeToStep(_ model: DanceDetailModel, page: DanceDetailView.Page? = nil, isEnabled: Bool = true) -> some View {
+        modifier(SwipeToStep(model: model, page: page, isEnabled: isEnabled))
+    }
+}
+
+private struct SwipeToStep: ViewModifier {
+    let model: DanceDetailModel
+    /// The pushed page being swiped, so the preview shows the same page of the other dance; nil on the main page.
+    let page: DanceDetailView.Page?
+    let isEnabled: Bool
+
+    @State private var offset: CGFloat = 0
+    @State private var width: CGFloat = 400
+    /// The dance being swiped to; its page is rendered behind the current one.
+    @State private var preview: DanceSummary?
+    /// True from the step until the new dance has loaded, so the preview isn't swapped for a spinner.
+    @State private var settling = false
+
+    private func canMove(_ direction: Int) -> Bool {
+        guard let index = model.index else { return false }
+        return model.orderedSiblings.indices.contains(index + direction)
+    }
+
+    private func neighbour(_ direction: Int) -> DanceSummary? {
+        guard let index = model.index else { return nil }
+        return model.orderedSiblings[safe: index + direction]
+    }
+
+    private func finishSettling() {
+        settling = false
+        preview = nil
+    }
+
+    #if os(iOS)
+    func body(content: Content) -> some View {
+        ZStack {
+            if let preview {
+                DanceDetailView(summary: preview, page: .constant(page), isPreview: true)
+                    .id(preview.id)
+                    .background { Color(uiColor: .systemBackground).ignoresSafeArea() }
+            }
+            content
+                .background { Color(uiColor: .systemBackground).ignoresSafeArea() }
+                .offset(x: offset)
+                .opacity(settling ? 0 : 1)
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+        .onChange(of: model.detail?.summary.id) { if settling, model.detail != nil { finishSettling() } }
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 20)
+                .onChanged { drag in
+                    let across = drag.translation.width
+                    guard isEnabled, !settling, abs(across) > abs(drag.translation.height) * 2 else { return }
+                    let direction = across < 0 ? 1 : -1
+                    let target = neighbour(direction)
+                    if preview?.id != target?.id { preview = target }
+                    // Resist when there's no dance in that direction.
+                    offset = target != nil ? across : across * 0.15
+                }
+                .onEnded { drag in
+                    let across = drag.translation.width
+                    let step = across < 0 ? 1 : -1
+                    guard isEnabled, !settling, abs(across) > abs(drag.translation.height) * 2, abs(across) > 80, canMove(step) else {
+                        withAnimation(.spring(duration: 0.3)) { offset = 0 } completion: { if !settling { preview = nil } }
+                        return
+                    }
+                    withAnimation(.easeOut(duration: 0.2)) {
+                        offset = CGFloat(-step) * width
+                    } completion: {
+                        settling = true
+                        model.move(by: step)
+                        offset = 0
+                        Task {
+                            try? await Task.sleep(for: .seconds(2))
+                            if settling { finishSettling() }
+                        }
+                    }
+                }
+        )
+    }
+    #else
+    func body(content: Content) -> some View { content }
+    #endif
+}
+
 private struct DanceStepperToolbar: ToolbarContent {
     let model: DanceDetailModel
     var showsTeachingNotesEdit = false
@@ -1432,6 +1548,7 @@ private struct DancePageView<Info: View>: View {
     let onDoneEditing: () -> Void
     let onDeleteTeachingNotes: () -> Void
     let onEditTeachingNotes: () -> Void
+    var isPreview = false
     @ViewBuilder let info: () -> Info
 
     private var showsTeachingNotesEdit: Bool {
@@ -1440,6 +1557,10 @@ private struct DancePageView<Info: View>: View {
         case .crib: showingTeachingNotesInCrib
         default: false
         }
+    }
+
+    private var isEditingNotes: Bool {
+        if case .teachingNotes = page { true } else { false }
     }
 
     var body: some View {
@@ -1496,8 +1617,11 @@ private struct DancePageView<Info: View>: View {
                 }
             }
         }
+        .swipeToStep(model, page: page, isEnabled: !isEditingNotes && !isPreview)
         .toolbar {
-            if case .teachingNotes = page {
+            if isPreview {
+                // The real page supplies the toolbar.
+            } else if case .teachingNotes = page {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done", action: onDoneEditing)
                         .accessibilityIdentifier("teaching-notes-done")
