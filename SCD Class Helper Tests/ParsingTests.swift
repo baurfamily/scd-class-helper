@@ -65,20 +65,37 @@ struct TextHelperTests {
 }
 
 struct DanceDetailSectionTests {
-    @Test func defaultsToAllSectionsInStandardOrder() {
+    @Test func defaultsToStandardOrderWithDetailsInTheSummary() {
         #expect(DanceDetailSection.ordered(from: "") == DanceDetailSection.allCases)
-        #expect(DanceDetailSection.visible(from: DanceDetailSection.defaultOrderStorage) == Set(DanceDetailSection.allCases))
+        #expect(DanceDetailSection.visible(from: DanceDetailSection.defaultVisibleStorage) == DanceDetailSection.teacherDefault)
+        #expect(!DanceDetailSection.teacherDefault.contains(.details))
     }
 
     @Test func restoresMissingAndInvalidOrderEntries() {
         #expect(DanceDetailSection.ordered(from: "videos,unknown,summary,videos") == [
-            .videos, .summary, .cribs, .diagram, .recordings, .links, .publications
+            .videos, .intensity, .details, .formations, .steps, .notes, .teachingNotes, .attachments,
+            .cribs, .diagram, .recordings, .links
         ])
     }
 
     @Test func visibilityCanSelectSectionsIndependently() {
-        #expect(DanceDetailSection.visible(from: "summary,recordings") == [.summary, .recordings])
+        #expect(DanceDetailSection.visible(from: "intensity,recordings") == [.intensity, .recordings])
         #expect(DanceDetailSection.visible(from: "").isEmpty)
+    }
+
+    @Test func onlySummaryPartsCanMoveToTheDrillDown() {
+        #expect(DanceDetailSection.allCases.filter { !$0.isSummaryPart } == [.cribs, .diagram, .videos, .recordings, .links])
+    }
+
+    @Test func dancersKeepIntensityButNotTeachingToolsOnTheMainPage() throws {
+        let defaults = try #require(UserDefaults(suiteName: "UserRoleTests"))
+        defer { defaults.removePersistentDomain(forName: "UserRoleTests") }
+        UserRole.dancer.apply(to: defaults)
+        let stored = defaults.string(forKey: DanceDetailSection.visibilityKey) ?? ""
+        #expect(DanceDetailSection.visible(from: stored) == [.intensity, .cribs, .diagram, .videos, .links])
+        UserRole.teacher.apply(to: defaults)
+        let teacher = defaults.string(forKey: DanceDetailSection.visibilityKey) ?? ""
+        #expect(DanceDetailSection.visible(from: teacher) == DanceDetailSection.teacherDefault)
     }
 }
 

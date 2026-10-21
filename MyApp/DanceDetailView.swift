@@ -8,7 +8,7 @@ struct DanceDetailView: View {
     @State private var model: DanceDetailModel
     @Environment(\.horizontalSizeClass) private var sizeClass
     @AppStorage(DanceDetailSection.orderKey) private var sectionOrder = DanceDetailSection.defaultOrderStorage
-    @AppStorage(DanceDetailSection.visibilityKey) private var visibleSectionStorage = DanceDetailSection.defaultOrderStorage
+    @AppStorage(DanceDetailSection.visibilityKey) private var visibleSectionStorage = DanceDetailSection.defaultVisibleStorage
     @AppStorage(DanceCribPreferences.orderKey) private var cribOrder = ""
     @AppStorage(DanceCribPreferences.excludedKey) private var excludedCribSources = ""
     @AppStorage(DanceDiagramPreferences.excludedKey) private var excludedDiagramSources = ""
@@ -28,8 +28,6 @@ struct DanceDetailView: View {
 
     @Query(sort: \ClassPlan.date, order: .reverse) private var plans: [ClassPlan]
     @Query(filter: #Predicate<BookCollection> { $0.isActive }) private var activeCollections: [BookCollection]
-    @AppStorage("showDanceAttachments") private var showDanceAttachments = true
-    @AppStorage("showTeachingNotes") private var showTeachingNotes = true
     @State private var musicRecording: DanceDetail.DanceRecording?
     @State private var notesExpanded = false
     @State private var teachingNotesExpanded = false
@@ -79,15 +77,15 @@ struct DanceDetailView: View {
             if let errorMessage {
                 Text(errorMessage).foregroundStyle(.red)
             }
-            ForEach(orderedSections.filter { visibleSections.contains($0) }) { section in
-                if section == .summary {
-                    summarySection(detail)
-                } else if let detail {
-                    detailSection(section, detail: detail)
+            if let detail {
+                Section("Summary") {
+                    summaryRow
+                    ForEach(sections(inSummary: true, detail: detail)) { rowItem($0, detail: detail) }
                 }
-            }
-            if detail == nil && errorMessage == nil {
-                ProgressView()
+                ForEach(pinnedSections(detail)) { detailSection($0, detail: detail) }
+            } else {
+                Section("Summary") { summaryRow }
+                if errorMessage == nil { ProgressView() }
             }
         }
         .navigationTitle(summary.titleWithType)
@@ -126,7 +124,8 @@ struct DanceDetailView: View {
                     showingTeachingNotesInCrib = false
                     page = nil
                 },
-                onEditTeachingNotes: { page = .teachingNotes }
+                onEditTeachingNotes: { page = .teachingNotes },
+                info: { summaryPage }
             )
         }
         .sheet(item: $musicRecording) { MusicMatchView(recording: $0) }
@@ -172,39 +171,106 @@ struct DanceDetailView: View {
         }
     }
 
+    /// The summary parts that are switched on (`inSummary`, on the main page) or off (the drill-down), in order.
+    private func sections(inSummary: Bool, detail: DanceDetail) -> [DanceDetailSection] {
+        orderedSections.filter {
+            $0.isSummaryPart && visibleSections.contains($0) == inSummary && hasContent($0, detail)
+        }
+    }
+
+    /// Cribs, diagram, videos, recordings and links that are switched on, in order.
+    private func pinnedSections(_ detail: DanceDetail) -> [DanceDetailSection] {
+        orderedSections.filter { !$0.isSummaryPart && visibleSections.contains($0) && hasContent($0, detail) }
+    }
+
+    private func hasContent(_ section: DanceDetailSection, _ detail: DanceDetail) -> Bool {
+        switch section {
+        case .intensity: !IntensitySummary.text(perTurn: detail.intensityPerTurn, wholeDance: detail.intensity).isEmpty
+        case .notes: !detail.notes.isEmpty
+        case .teachingNotes, .attachments: true
+        case .cribs: !orderedCribs.isEmpty
+        case .diagram:
+            detail.diagram.map {
+                !DanceDiagramPreferences.excludedSourceIDs(from: excludedDiagramSources).contains($0.sourceID)
+            } ?? false
+        case .videos: !detail.videos.isEmpty
+        case .recordings: !detail.recordings.isEmpty
+        case .links: !detail.links.isEmpty
+        case .details:
+            shown.bars > 0 || !detail.couples.isEmpty || !detail.progression.isEmpty
+                || detail.devised != nil || !shown.devisor.isEmpty
+        case .formations: !detail.formations.isEmpty
+        case .steps: !detail.steps.isEmpty
+        }
+    }
+
     @ViewBuilder
-    private func summarySection(_ detail: DanceDetail?) -> some View {
-        Section("Summary") {
-            summaryRow
+    private func rowItem(_ section: DanceDetailSection, detail: DanceDetail) -> some View {
+        switch section {
+        case .intensity:
+            intensityRow(detail)
+        case .notes:
+            DisclosureGroup(isExpanded: $notesExpanded) {
+                Text(detail.notes)
+            } label: {
+                Label("Notes", systemImage: "note.text")
+            }
+        case .teachingNotes:
+            DanceTeachingNotesSection(
+                danceID: shown.id,
+                isExpanded: $teachingNotesExpanded,
+                onEdit: { page = .teachingNotes },
+                onFullScreen: { page = .fullScreenTeachingNotes }
+            )
+            .id(shown.id)
+        case .attachments:
+            DanceAttachmentRow(danceID: summary.id)
+        case .details:
+            if shown.bars > 0 { LabeledContent("Bars", value: String(shown.bars)) }
+            if !detail.couples.isEmpty { LabeledContent("Couples", value: detail.couples) }
+            if !detail.progression.isEmpty { LabeledContent("Progression", value: detail.progression) }
+            if let devised = detail.devised { LabeledContent("Devised", value: devised) }
+            if !shown.devisor.isEmpty { LabeledContent("Devisor", value: shown.devisor) }
+        case .formations:
+            listedRow("Formations", detail.formations)
+        case .steps:
+            listedRow("Steps", detail.steps)
+        case .cribs, .diagram, .videos, .recordings, .links:
+            EmptyView()
+        }
+    }
+
+    private func listedRow(_ title: String, _ values: [String]) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).foregroundStyle(.secondary)
+            ForEach(values, id: \.self) { Text($0) }
+        }
+    }
+
+    /// The Summary drill-down: the summary parts switched off, then where the dance is published.
+    @ViewBuilder
+    private var summaryPage: some View {
+        List {
             if let detail {
-                intensityRow(detail)
-                if !detail.notes.isEmpty {
-                    DisclosureGroup(isExpanded: $notesExpanded) {
-                        Text(detail.notes)
-                    } label: {
-                        Label("Notes", systemImage: "note.text")
-                    }
+                let rows = sections(inSummary: false, detail: detail)
+                if !rows.isEmpty {
+                    Section { ForEach(rows) { rowItem($0, detail: detail) } }
                 }
-                if showTeachingNotes {
-                    DanceTeachingNotesSection(
-                        danceID: shown.id,
-                        isExpanded: $teachingNotesExpanded,
-                        onEdit: { page = .teachingNotes },
-                        onFullScreen: { page = .fullScreenTeachingNotes }
-                    )
-                    .id(shown.id)
-                }
-                if showDanceAttachments {
-                    DanceAttachmentRow(danceID: summary.id)
-                }
+                publicationsSection(detail)
+            } else {
+                ProgressView()
             }
         }
+        .navigationTitle(shown.titleWithType)
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
     }
 
     @ViewBuilder
     private func detailSection(_ section: DanceDetailSection, detail: DanceDetail) -> some View {
         switch section {
-        case .summary:
+        case .intensity, .notes, .teachingNotes, .attachments, .details, .formations, .steps:
             EmptyView()
         case .cribs:
             ForEach(orderedCribs) { entry in
@@ -301,8 +367,6 @@ struct DanceDetailView: View {
                     }
                 }
             }
-        case .publications:
-            publicationsSection(detail)
         }
     }
 
@@ -1242,41 +1306,6 @@ private struct VideoPlayerView: View {
     }
 }
 
-/// The dance's descriptive fields, shown on their own page.
-private struct DanceInfoView: View {
-    let summary: DanceSummary
-    let detail: DanceDetail?
-
-    var body: some View {
-        List {
-            if summary.bars > 0 { LabeledContent("Bars", value: String(summary.bars)) }
-            if let detail {
-                if !detail.couples.isEmpty { LabeledContent("Couples", value: detail.couples) }
-                if !detail.progression.isEmpty { LabeledContent("Progression", value: detail.progression) }
-                if let devised = detail.devised { LabeledContent("Devised", value: devised) }
-            }
-            if !summary.devisor.isEmpty { LabeledContent("Devisor", value: summary.devisor) }
-            if let detail {
-                if !detail.formations.isEmpty { listedRow("Formations", detail.formations) }
-                if !detail.steps.isEmpty { listedRow("Steps", detail.steps) }
-            } else {
-                ProgressView()
-            }
-        }
-        .navigationTitle(summary.titleWithType)
-        #if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
-        #endif
-    }
-
-    private func listedRow(_ title: String, _ values: [String]) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).foregroundStyle(.secondary)
-            ForEach(values, id: \.self) { Text($0) }
-        }
-    }
-}
-
 private extension Array {
     subscript(safe index: Int) -> Element? {
         indices.contains(index) ? self[index] : nil
@@ -1395,13 +1424,14 @@ private struct DanceStepperToolbar: ToolbarContent {
     }
 }
 
-private struct DancePageView: View {
+private struct DancePageView<Info: View>: View {
     let model: DanceDetailModel
     let page: DanceDetailView.Page
     @Binding var showingTeachingNotesInCrib: Bool
     let onDoneEditing: () -> Void
     let onDeleteTeachingNotes: () -> Void
     let onEditTeachingNotes: () -> Void
+    @ViewBuilder let info: () -> Info
 
     private var showsTeachingNotesEdit: Bool {
         switch page {
@@ -1416,7 +1446,7 @@ private struct DancePageView: View {
         Group {
             switch page {
             case .info:
-                DanceInfoView(summary: model.shown, detail: model.detail)
+                info()
             case .intensity:
                 if let detail = model.detail {
                     if let profile = IntensityProfile(detail.intensityBars) {

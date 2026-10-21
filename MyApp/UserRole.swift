@@ -30,18 +30,17 @@ enum UserRole: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Dance detail sections hidden for this role.
-    private var hiddenSections: Set<DanceDetailSection> {
-        self == .dancer ? [.recordings] : []
+    /// Dancers keep only intensity on the main page and don't see recordings.
+    private var enabledSections: Set<DanceDetailSection> {
+        self == .dancer
+            ? DanceDetailSection.teacherDefault.subtracting([.notes, .teachingNotes, .attachments, .recordings])
+            : DanceDetailSection.teacherDefault
     }
 
-    /// Turns features on or off to suit the role. Settings can still change them afterwards.
+    /// Chooses the dance detail layout to suit the role. Settings can still change it afterwards.
     func apply(to defaults: UserDefaults = .standard) {
-        let isTeacher = self == .teacher
-        defaults.set(isTeacher, forKey: "showTeachingNotes")
-        defaults.set(isTeacher, forKey: "showDanceAttachments")
         defaults.set(
-            DanceDetailSection.storageValue(for: DanceDetailSection.allCases.filter { !hiddenSections.contains($0) }),
+            DanceDetailSection.storageValue(for: DanceDetailSection.allCases.filter(enabledSections.contains)),
             forKey: DanceDetailSection.visibilityKey
         )
     }

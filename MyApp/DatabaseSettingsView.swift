@@ -2,10 +2,8 @@ import SwiftUI
 
 struct DatabaseSettingsView: View {
     @Environment(DatabaseUpdater.self) private var updater
-    @AppStorage("showDanceAttachments") private var showDanceAttachments = true
-    @AppStorage("showTeachingNotes") private var showTeachingNotes = true
     @AppStorage(DanceDetailSection.orderKey) private var sectionOrder = DanceDetailSection.defaultOrderStorage
-    @AppStorage(DanceDetailSection.visibilityKey) private var visibleSectionStorage = DanceDetailSection.defaultOrderStorage
+    @AppStorage(DanceDetailSection.visibilityKey) private var visibleSectionStorage = DanceDetailSection.defaultVisibleStorage
     @AppStorage(DanceCribPreferences.orderKey) private var cribOrder = ""
     @AppStorage(DanceCribPreferences.excludedKey) private var excludedCribSources = ""
     @AppStorage(DanceDiagramPreferences.orderKey) private var diagramOrder = ""
@@ -20,6 +18,36 @@ struct DatabaseSettingsView: View {
 
     private var visibleSections: Set<DanceDetailSection> {
         DanceDetailSection.visible(from: visibleSectionStorage)
+    }
+
+    private var summaryParts: [DanceDetailSection] { orderedSections.filter(\.isSummaryPart) }
+    private var detailParts: [DanceDetailSection] { orderedSections.filter { !$0.isSummaryPart } }
+
+    /// Toggles that reorder within their own group; the two groups never mix on the dance page.
+    private func sectionToggles(_ sections: [DanceDetailSection]) -> some View {
+        ForEach(sections) { section in
+            Toggle(section.title, isOn: Binding(
+                get: { visibleSections.contains(section) },
+                set: { isVisible in
+                    var visible = visibleSections
+                    if isVisible {
+                        visible.insert(section)
+                    } else {
+                        visible.remove(section)
+                    }
+                    visibleSectionStorage = DanceDetailSection.storageValue(
+                        for: DanceDetailSection.allCases.filter { visible.contains($0) }
+                    )
+                }
+            ))
+            .accessibilityIdentifier("danceDetailSection.\(section.rawValue)")
+        }
+        .onMove { source, destination in
+            var reordered = sections
+            reordered.move(fromOffsets: source, toOffset: destination)
+            let isSummary = sections.first?.isSummaryPart ?? true
+            sectionOrder = DanceDetailSection.storageValue(for: isSummary ? reordered + detailParts : summaryParts + reordered)
+        }
     }
 
     private var orderedCribSources: [DanceCribSource] {
@@ -45,33 +73,19 @@ struct DatabaseSettingsView: View {
                     showingRolePrompt = true
                 }
             }
-            Section("Dance Details") {
-                Toggle("Show Teaching Notes", isOn: $showTeachingNotes)
-                    .accessibilityIdentifier("danceDetailSection.teachingNotes")
-                Toggle("Show Attachments", isOn: $showDanceAttachments)
-                    .accessibilityIdentifier("danceDetailSection.attachments")
-                ForEach(orderedSections) { section in
-                    Toggle(section.title, isOn: Binding(
-                        get: { visibleSections.contains(section) },
-                        set: { isVisible in
-                            var visible = visibleSections
-                            if isVisible {
-                                visible.insert(section)
-                            } else {
-                                visible.remove(section)
-                            }
-                            visibleSectionStorage = DanceDetailSection.storageValue(
-                                for: DanceDetailSection.allCases.filter { visible.contains($0) }
-                            )
-                        }
-                    ))
-                    .accessibilityIdentifier("danceDetailSection.\(section.rawValue)")
-                }
-                .onMove { source, destination in
-                    var reordered = orderedSections
-                    reordered.move(fromOffsets: source, toOffset: destination)
-                    sectionOrder = DanceDetailSection.storageValue(for: reordered)
-                }
+            Section {
+                sectionToggles(summaryParts)
+            } header: {
+                Text("Dance Summary")
+            } footer: {
+                Text("On shows it in the Summary section of the dance's page; off moves it to the Summary page.")
+            }
+            Section {
+                sectionToggles(detailParts)
+            } header: {
+                Text("Dance Info")
+            } footer: {
+                Text("Off hides it.")
             }
             Section("Crib order") {
                 ForEach(orderedCribSources) { source in
@@ -194,9 +208,7 @@ struct DatabaseSettingsView: View {
 
     private func resetPreferences() {
         sectionOrder = DanceDetailSection.defaultOrderStorage
-        visibleSectionStorage = DanceDetailSection.defaultOrderStorage
-        showDanceAttachments = true
-        showTeachingNotes = true
+        visibleSectionStorage = DanceDetailSection.defaultVisibleStorage
         excludedCribSources = ""
         diagramOrder = ""
         excludedDiagramSources = ""
