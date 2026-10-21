@@ -189,7 +189,16 @@ final class VimeoPlaybackController: VideoPlaybackController {
 
 /// Shows only the video, with our own play/pause, scrub, speed and full screen controls.
 struct VideoPlayerView: View {
-    let video: DanceDetail.Video
+    /// All of the dance's videos, so the player can step between them.
+    let videos: [DanceDetail.Video]
+    @State private var video: DanceDetail.Video
+
+    init(videos: [DanceDetail.Video], selected: DanceDetail.Video) {
+        self.videos = videos
+        _video = State(initialValue: selected)
+    }
+
+    private var videoIndex: Int? { videos.firstIndex { $0.id == video.id } }
 
     @State private var controller: VideoPlaybackController?
     @State private var controlsVisible = true
@@ -227,6 +236,7 @@ struct VideoPlayerView: View {
         }
         .ignoresSafeArea(isFullscreen ? .all : [])
         .navigationTitle(video.title.isEmpty ? "Video" : video.title)
+        .navigationSubtitle(videoIndex.map { videos.count > 1 ? "Video \($0 + 1) of \(videos.count)" : "" } ?? "")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarVisibility(isFullscreen ? .hidden : .automatic, for: .navigationBar)
@@ -234,6 +244,14 @@ struct VideoPlayerView: View {
         .statusBarHidden(isFullscreen)
         #endif
         .toolbar {
+            if videos.count > 1, let index = videoIndex {
+                ToolbarItemGroup {
+                    Button("Previous Video", systemImage: "chevron.left") { show(videos[index - 1]) }
+                        .disabled(index == 0)
+                    Button("Next Video", systemImage: "chevron.right") { show(videos[index + 1]) }
+                        .disabled(index == videos.count - 1)
+                }
+            }
             ToolbarItem {
                 Link(destination: video.url) {
                     Label("Open in Browser", systemImage: "arrow.up.right.square")
@@ -340,6 +358,15 @@ struct VideoPlayerView: View {
         .foregroundStyle(.white)
         .padding()
         .background(.black.opacity(0.55))
+    }
+
+    private func show(_ next: DanceDetail.Video) {
+        let old = controller
+        controller = nil
+        scrubTime = nil
+        controlsVisible = true
+        video = next
+        if let old { Task { await old.pause() } }
     }
 
     private func toggleControls() {

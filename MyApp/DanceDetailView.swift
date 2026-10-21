@@ -135,8 +135,7 @@ struct DanceDetailView: View {
             .presentationDetents([.medium, .large])
         }
         .navigationDestination(item: $playingVideo) { video in
-            VideoPlayerView(video: video)
-                .toolbar { DanceStepperToolbar(model: model) }
+            VideoPlayerView(videos: detail?.videos ?? [video], selected: video)
         }
         .navigationDestination(item: $page) {
             DancePageView(
