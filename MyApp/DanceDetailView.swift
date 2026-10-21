@@ -135,8 +135,7 @@ struct DanceDetailView: View {
             .presentationDetents([.medium, .large])
         }
         .navigationDestination(item: $playingVideo) { video in
-            VideoPlayerView(video: video)
-                .toolbar { DanceStepperToolbar(model: model) }
+            VideoPlayerView(videos: detail?.videos ?? [video], selected: video)
         }
         .navigationDestination(item: $page) {
             DancePageView(
@@ -1317,25 +1316,6 @@ private struct FullScreenCribView: View {
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .topLeading)
-    }
-}
-
-private struct VideoPlayerView: View {
-    let video: DanceDetail.Video
-
-    var body: some View {
-        WebView(url: video.url)
-            .navigationTitle(video.title.isEmpty ? "Video" : video.title)
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar {
-                ToolbarItem {
-                    Link(destination: video.url) {
-                        Label("Open in Browser", systemImage: "arrow.up.right.square")
-                    }
-                }
-            }
     }
 }
 
