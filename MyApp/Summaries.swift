@@ -23,6 +23,7 @@ struct SummariesSection: View {
     private var dances: [DanceSummary] { items.compactMap(\.dance) }
 
     @Query(sort: \BookCollection.createdAt) private var collections: [BookCollection]
+    @AppStorage(BookTracking.key) private var trackBooks = true
     @State private var needed: BooksNeeded?
 
     private var allowed: Set<Int>? { collections.first(where: \.isActive)?.publicationIDs }
@@ -44,18 +45,21 @@ struct SummariesSection: View {
                         Label(kind.rawValue, systemImage: kind.icon)
                     }
                 }
-                NavigationLink {
-                    BooksNeededDetail(dances: dances)
-                } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Label("Books Needed", systemImage: "books.vertical")
-                        if let booksSummary {
-                            Text(booksSummary).font(.subheadline).foregroundStyle(.secondary)
+                if trackBooks {
+                    NavigationLink {
+                        BooksNeededDetail(dances: dances)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Label("Books Needed", systemImage: "books.vertical")
+                            if let booksSummary {
+                                Text(booksSummary).font(.subheadline).foregroundStyle(.secondary)
+                            }
                         }
                     }
                 }
             }
             .task(id: BooksNeededDetail.NeededKey(danceIDs: dances.map(\.id), allowed: allowed)) {
+                guard trackBooks else { return }
                 needed = try? await DanceDatabase.shared.booksNeeded(for: dances, allowedBooks: allowed)
             }
         }

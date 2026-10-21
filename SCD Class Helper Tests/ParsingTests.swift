@@ -93,7 +93,9 @@ struct DanceDetailSectionTests {
         UserRole.dancer.apply(to: defaults)
         let stored = defaults.string(forKey: DanceDetailSection.visibilityKey) ?? ""
         #expect(DanceDetailSection.visible(from: stored) == [.intensity, .cribs, .diagram, .videos, .links])
+        #expect(!defaults.bool(forKey: BookTracking.key))
         UserRole.teacher.apply(to: defaults)
+        #expect(defaults.bool(forKey: BookTracking.key))
         let teacher = defaults.string(forKey: DanceDetailSection.visibilityKey) ?? ""
         #expect(DanceDetailSection.visible(from: teacher) == DanceDetailSection.teacherDefault)
     }

@@ -11,6 +11,7 @@ struct DanceSearchView: View {
     @State private var detailPage: DanceDetailView.Page?
     @Query(filter: #Predicate<BookCollection> { $0.isActive }) private var activeCollections: [BookCollection]
     @AppStorage("onlyMyBooks") private var onlyMyBooks = false
+    @AppStorage(BookTracking.key) private var trackBooks = true
     @AppStorage("last.dances.dance") private var lastDanceID = 0
 
     var body: some View {
@@ -53,8 +54,10 @@ struct DanceSearchView: View {
         .navigationSubtitle("\(results.count.formatted()) dances")
         .searchable(text: $text, prompt: "Dance name")
         .toolbar {
-            ToolbarItem {
-                Toggle("My Books Only", systemImage: "books.vertical", isOn: $onlyMyBooks)
+            if trackBooks {
+                ToolbarItem {
+                    Toggle("My Books Only", systemImage: "books.vertical", isOn: $onlyMyBooks)
+                }
             }
             ToolbarItem {
                 FilterMenu(isActive: filter.isActive) {
@@ -95,7 +98,7 @@ struct DanceSearchView: View {
     }
 
     private var publicationFilter: [Int]? {
-        onlyMyBooks ? activeCollections.first.map { $0.publicationIDs.sorted() } ?? [] : nil
+        trackBooks && onlyMyBooks ? activeCollections.first.map { $0.publicationIDs.sorted() } ?? [] : nil
     }
 
     private struct SearchKey: Hashable {

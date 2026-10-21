@@ -12,11 +12,15 @@ struct ContentView: View {
     /// The tab the user last had open; the first launch opens My Lists.
     @AppStorage("last.tab") private var selectedTab = AppTab.lists.rawValue
     /// Empty until the user answers the first-launch question.
+    @AppStorage(BookTracking.key) private var trackBooks = true
     @AppStorage(UserRole.answeredKey) private var hasChosenRole = false
 
     private var tabSelection: Binding<AppTab> {
         Binding(
-            get: { AppTab(rawValue: selectedTab) ?? .lists },
+            get: {
+                let tab = AppTab(rawValue: selectedTab) ?? .lists
+                return tab == .books && !trackBooks ? .lists : tab
+            },
             set: { selectedTab = $0.rawValue }
         )
     }
@@ -28,8 +32,10 @@ struct ContentView: View {
                     Tab("My Lists", systemImage: "list.bullet.clipboard", value: AppTab.lists) {
                         ClassPlansView()
                     }
-                    Tab("Books", systemImage: "books.vertical", value: AppTab.books) {
-                        PublicationsView()
+                    if trackBooks {
+                        Tab("Books", systemImage: "books.vertical", value: AppTab.books) {
+                            PublicationsView()
+                        }
                     }
                     Tab("Dances", systemImage: "figure.dance", value: AppTab.dances) {
                         DanceSearchView()

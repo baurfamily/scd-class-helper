@@ -1,6 +1,11 @@
 import Foundation
 import SwiftData
 
+/// Whether book collections are used at all: the Books tab, "My Books Only", and books needed.
+enum BookTracking {
+    static let key = "trackBooks"
+}
+
 /// A named set of owned books. Exactly one collection is active at a time.
 @Model
 final class BookCollection {

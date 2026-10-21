@@ -63,7 +63,8 @@ struct DanceDetailView: View {
 
 
     private var shown: DanceSummary { detail?.summary ?? summary }
-    private var active: BookCollection? { activeCollections.first }
+    @AppStorage(BookTracking.key) private var trackBooks = true
+    private var active: BookCollection? { trackBooks ? activeCollections.first : nil }
 
     private func inActive(_ publication: DanceDetail.Publication) -> Bool {
         active?.contains(publication.publicationID) == true

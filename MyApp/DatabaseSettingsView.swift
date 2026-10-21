@@ -11,6 +11,7 @@ struct DatabaseSettingsView: View {
     @State private var cribSources: [DanceCribSource] = []
     @State private var diagramSources: [DanceDiagramSource] = []
     @State private var showingRolePrompt = false
+    @AppStorage(BookTracking.key) private var trackBooks = true
 
     private var orderedSections: [DanceDetailSection] {
         DanceDetailSection.ordered(from: sectionOrder)
@@ -86,6 +87,12 @@ struct DatabaseSettingsView: View {
                 Text("Dance Info")
             } footer: {
                 Text("Off hides it.")
+            }
+            Section {
+                Toggle("Track Books", isOn: $trackBooks)
+                    .accessibilityIdentifier("trackBooks")
+            } footer: {
+                Text("Shows the Books tab, the My Books Only filter and Books Needed. Your collections are kept when this is off.")
             }
             Section("Crib order") {
                 ForEach(orderedCribSources) { source in
@@ -209,6 +216,7 @@ struct DatabaseSettingsView: View {
     private func resetPreferences() {
         sectionOrder = DanceDetailSection.defaultOrderStorage
         visibleSectionStorage = DanceDetailSection.defaultVisibleStorage
+        trackBooks = true
         excludedCribSources = ""
         diagramOrder = ""
         excludedDiagramSources = ""
