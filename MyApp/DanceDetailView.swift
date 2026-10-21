@@ -71,11 +71,6 @@ struct DanceDetailView: View {
         active?.contains(publication.publicationID) == true
     }
 
-    /// The publication to quote in the summary: one from the active collection if possible.
-    private var primaryPublication: DanceDetail.Publication? {
-        detail?.publications.first(where: inActive) ?? detail?.publications.first
-    }
-
     @State private var playingVideo: DanceDetail.Video?
     @State private var describedVideo: DanceDetail.Video?
 
@@ -343,8 +338,8 @@ struct DanceDetailView: View {
                     descriptionText(abbreviated: true)
                 }
                 Spacer()
-                if let primaryPublication {
-                    Text(primaryPublication.shortName.isEmpty ? primaryPublication.name : primaryPublication.shortName)
+                if !shown.devisor.isEmpty {
+                    Text(shown.devisor)
                         .foregroundStyle(.secondary).lineLimit(1)
                 }
                 Image(systemName: "chevron.right")
