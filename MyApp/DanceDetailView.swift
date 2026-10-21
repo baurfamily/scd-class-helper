@@ -183,6 +183,10 @@ struct DanceDetailView: View {
             if case .crib = page {} else { showingTeachingNotesInCrib = false }
         }
         .onChange(of: page) { oldPage, newPage in
+            // Selection was held back while a page was open; catch the host up on return.
+            if oldPage != nil, newPage == nil, sizeClass != .compact, !isPreview, model.shown.id != start.id {
+                onSelect?(model.shown)
+            }
             if case .teachingNotes = oldPage, newPage == nil {
                 teachingNotesExpanded = !deletingTeachingNotes
                 deletingTeachingNotes = false
@@ -190,9 +194,9 @@ struct DanceDetailView: View {
             }
         }
         .task(id: start.id) {
-            // On iPhone the host's selection isn't touched while stepping, since changing it rebuilds the pushed detail.
+            // The host's selection isn't touched while a page is pushed (or on iPhone), since changing it rebuilds the pushed detail.
             model.onStep = { dance in
-                if sizeClass != .compact { onSelect?(dance) }
+                if sizeClass != .compact, page == nil { onSelect?(dance) }
             }
             // Runs again when returning from a pushed page, so only load on first appearance.
             if model.startedID != start.id { model.startedID = start.id; model.show(start) }
