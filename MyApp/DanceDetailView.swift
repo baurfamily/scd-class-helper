@@ -545,7 +545,7 @@ private struct DanceTeachingNotesSection: View {
     }
 }
 
-private enum TeachingNotesText {
+enum TeachingNotesText {
     static func hasContent(_ note: DanceTeachingNote?) -> Bool {
         guard let note else { return false }
         return !note.richTextData.isEmpty || !note.markdown.isEmpty
