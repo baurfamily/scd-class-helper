@@ -115,7 +115,7 @@ struct DanceDetailView: View {
             }
         } else {
             list
-        .navigationTitle(summary.titleWithType)
+        .navigationTitle(summary.displayName)
         .swipeToStep(model)
         .sheet(item: $describedVideo) { video in
             NavigationStack {
@@ -290,7 +290,7 @@ struct DanceDetailView: View {
                 ProgressView()
             }
         }
-        .navigationTitle(shown.titleWithType)
+        .navigationTitle(shown.displayName)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
@@ -1213,7 +1213,7 @@ private struct FullScreenCribView: View {
             .padding()
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .navigationTitle(summary.titleWithType)
+        .navigationTitle(summary.displayName)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)
@@ -1442,6 +1442,24 @@ private struct SwipeToStep: ViewModifier {
     }
 
     #if os(iOS)
+    private static let titleWidth: CGFloat = 240
+
+    /// The nav bar title, sliding with the page: the current name leaves as the destination's arrives.
+    private var slidingTitle: some View {
+        let shift = offset * Self.titleWidth / max(width, 1)
+        let incoming = shift < 0 ? Self.titleWidth : -Self.titleWidth
+        return ZStack {
+            Text(model.summary.displayName).offset(x: shift)
+            if let preview {
+                Text(preview.displayName).offset(x: shift + incoming)
+            }
+        }
+        .font(.headline)
+        .lineLimit(1)
+        .frame(width: Self.titleWidth)
+        .clipped()
+    }
+
     func body(content: Content) -> some View {
         ZStack {
             if let preview {
@@ -1453,6 +1471,10 @@ private struct SwipeToStep: ViewModifier {
                 .background { Color(uiColor: .systemBackground).ignoresSafeArea() }
                 .offset(x: offset)
                 .opacity(settling ? 0 : 1)
+        }
+        .navigationTitle(model.summary.displayName)
+        .toolbar {
+            ToolbarItem(placement: .principal) { slidingTitle }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .onChange(of: model.detail?.summary.id) { if settling, model.detail != nil { finishSettling() } }
@@ -1572,30 +1594,30 @@ private struct DancePageView<Info: View>: View {
             case .intensity:
                 if let detail = model.detail {
                     if let profile = IntensityProfile(detail.intensityBars) {
-                        IntensityView(title: summary.titleWithType, bars: model.shown.bars, profile: profile,
+                        IntensityView(title: summary.displayName, bars: model.shown.bars, profile: profile,
                                       perTurn: detail.intensityPerTurn, wholeDance: detail.intensity)
                     } else {
                         missing("No Intensity Data", systemImage: "chart.bar")
                     }
                 } else {
-                    ProgressView().navigationTitle(summary.titleWithType)
+                    ProgressView().navigationTitle(summary.displayName)
                 }
             case .diagram:
                 if let detail = model.detail {
-                    FullScreenDiagramView(title: summary.titleWithType, diagram: detail.diagram, preloaded: model.diagramImage)
+                    FullScreenDiagramView(title: summary.displayName, diagram: detail.diagram, preloaded: model.diagramImage)
                 } else {
-                    ProgressView().navigationTitle(summary.titleWithType)
+                    ProgressView().navigationTitle(summary.displayName)
                 }
             case .teachingNotes:
                 DanceTeachingNotesEditorView(
                     danceID: model.shown.id,
-                    title: model.shown.titleWithType,
+                    title: model.shown.displayName,
                     onDelete: onDeleteTeachingNotes
                 )
                     .id(model.shown.id)
             case .fullScreenTeachingNotes:
                 FullScreenTeachingNotesView(
-                    title: model.shown.titleWithType,
+                    title: model.shown.displayName,
                     danceID: model.shown.id
                 )
                     .id(model.shown.id)
@@ -1613,7 +1635,7 @@ private struct DancePageView<Info: View>: View {
                         missing(index == 0 ? "No Crib" : "No Crib \(index + 1)", systemImage: "text.alignleft")
                     }
                 } else {
-                    ProgressView().navigationTitle(summary.titleWithType)
+                    ProgressView().navigationTitle(summary.displayName)
                 }
             }
         }
@@ -1638,7 +1660,7 @@ private struct DancePageView<Info: View>: View {
 
     private func missing(_ title: String, systemImage: String) -> some View {
         ContentUnavailableView(title, systemImage: systemImage, description: Text("This dance doesn't have any."))
-            .navigationTitle(model.summary.titleWithType)
+            .navigationTitle(model.summary.displayName)
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif

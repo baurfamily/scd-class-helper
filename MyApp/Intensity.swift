@@ -43,7 +43,8 @@ struct IntensityView: View {
     let wholeDance: Int
 
     @State private var selectedCouple = 0
-    @State private var selectedTotal = 0
+    // Starts on "Whole dance", the second of the two totals when both exist.
+    @State private var selectedTotal = 1
 
     var body: some View {
         GeometryReader { proxy in

@@ -458,7 +458,7 @@ struct DiagramPagerView: View {
     }
 
     var body: some View {
-        FullScreenDiagramView(title: entries[index].dance?.titleWithType ?? "", diagram: entries[index].diagram)
+        FullScreenDiagramView(title: entries[index].dance?.displayName ?? "", diagram: entries[index].diagram)
             .toolbar {
                 ToolbarItemGroup {
                     Button("Previous Dance", systemImage: "chevron.up") { index -= 1 }
