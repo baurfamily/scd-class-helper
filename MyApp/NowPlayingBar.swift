@@ -48,7 +48,7 @@ struct NowPlayingBar: View {
                     get: { music.rewindOnPause },
                     set: { music.rewindOnPause = $0 }
                 ))
-                Button("Stop", systemImage: "stop.fill") { music.stop() }
+                Button("Dismiss Player", systemImage: "xmark.circle") { music.stop() }
             }
         }
         .labelStyle(.iconOnly)
