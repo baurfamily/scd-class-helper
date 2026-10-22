@@ -72,10 +72,33 @@ struct DanceMusicSection: View {
                         Image(systemName: music.nowPlaying?.id.rawValue == song.songID ? "speaker.wave.2.fill" : "play.circle")
                     }
                 }
+                .claimsRowSwipes()
                 .swipeActions {
                     Button("Remove", systemImage: "trash", role: .destructive) { modelContext.delete(song) }
                 }
             }
         }
+    }
+}
+
+/// Rows with swipe actions claim the touch they start, so the dance switcher doesn't also act on it.
+@MainActor
+enum RowSwipe {
+    private static var lastClaim = Date.distantPast
+
+    static func claims(_ drag: DragGesture.Value) -> Bool {
+        abs(drag.time.timeIntervalSince(lastClaim)) < 0.6
+    }
+
+    static func claim(_ drag: DragGesture.Value) { lastClaim = drag.time }
+}
+
+extension View {
+    func claimsRowSwipes() -> some View {
+        simultaneousGesture(
+            DragGesture(minimumDistance: 5)
+                .onChanged { RowSwipe.claim($0) }
+                .onEnded { RowSwipe.claim($0) }
+        )
     }
 }

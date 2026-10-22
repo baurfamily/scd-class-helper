@@ -108,23 +108,6 @@ struct DanceDetailView: View {
         }
     }
 
-    /// When stepping to another dance, the music follows: its saved songs replace what's playing.
-    private func switchMusic(to dance: DanceSummary) {
-        let music = MusicService.shared
-        guard music.nowPlaying != nil else { return }
-        let id = dance.id
-        let saved = (try? modelContext.fetch(FetchDescriptor<DanceMusic>(
-            predicate: #Predicate { $0.danceID == id },
-            sortBy: [SortDescriptor(\.createdAt)]
-        ))) ?? []
-        guard !saved.isEmpty else { return }
-        if music.isPlaying {
-            Task { await music.play(saved: saved) }
-        } else {
-            music.stop()
-        }
-    }
-
     var body: some View {
         if isPreview {
             if let page {
@@ -201,6 +184,10 @@ struct DanceDetailView: View {
             }
         }
         .onChange(of: siblings, initial: true) { model.siblings = siblings }
+        .onChange(of: summary.id) {
+            // Picking another dance from the list beside the detail doesn't go through stepping.
+            MusicService.shared.stop()
+        }
         .onChange(of: summary.id, initial: true) {
             playingVideo = nil
             describedVideo = nil
@@ -211,6 +198,14 @@ struct DanceDetailView: View {
             teachingNotesExpanded = summary.isPlanItem
             // Keep teaching notes showing when stepping between cribs.
             if case .crib = page {} else { showingTeachingNotesInCrib = false }
+        }
+        .onChange(of: playingVideo) { _, video in
+            // A video has its own sound.
+            if video != nil { MusicService.shared.stop() }
+        }
+        .onDisappear {
+            // Leaving the dance for good (not for one of its pages or a video) closes the player.
+            if page == nil, playingVideo == nil { MusicService.shared.stop() }
         }
         .onChange(of: page) { oldPage, newPage in
             // Selection was held back while a page was open; catch the host up on return.
@@ -226,7 +221,8 @@ struct DanceDetailView: View {
         .task(id: start.id) {
             // The host's selection isn't touched while a page is pushed (or on iPhone), since changing it rebuilds the pushed detail.
             model.onStep = { dance in
-                switchMusic(to: dance)
+                // The player closes when stepping; music can be started again from the new dance.
+                MusicService.shared.stop()
                 if sizeClass != .compact, page == nil { onSelect?(dance) }
             }
             // Runs again when returning from a pushed page, so only load on first appearance.
@@ -1496,7 +1492,7 @@ private struct SwipeToStep: ViewModifier {
             DragGesture(minimumDistance: 20)
                 .onChanged { drag in
                     let across = drag.translation.width
-                    guard isEnabled, !settling, abs(across) > abs(drag.translation.height) * 2 else { return }
+                    guard isEnabled, !settling, !RowSwipe.claims(drag), abs(across) > abs(drag.translation.height) * 2 else { return }
                     let direction = across < 0 ? 1 : -1
                     let target = neighbour(direction)
                     if preview?.id != target?.id { preview = target }
@@ -1506,7 +1502,7 @@ private struct SwipeToStep: ViewModifier {
                 .onEnded { drag in
                     let across = drag.translation.width
                     let step = across < 0 ? 1 : -1
-                    guard isEnabled, !settling, abs(across) > abs(drag.translation.height) * 2, abs(across) > 80, canMove(step) else {
+                    guard isEnabled, !settling, !RowSwipe.claims(drag), abs(across) > abs(drag.translation.height) * 2, abs(across) > 80, canMove(step) else {
                         withAnimation(.spring(duration: 0.3)) { offset = 0 } completion: { if !settling { preview = nil } }
                         return
                     }
