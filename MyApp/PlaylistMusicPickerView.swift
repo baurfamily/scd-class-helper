@@ -16,6 +16,12 @@ struct PlaylistMusicPickerView: View {
     @State private var selected: Set<String>
     /// Every song shown so far, across the playlists opened, so ticks survive moving between them.
     @State private var seen: [MusicItemID: MusicSearchModel.Candidate] = [:]
+    @State private var filter = ""
+
+    private var shownPlaylists: [Playlist] {
+        let term = filter.trimmingCharacters(in: .whitespaces)
+        return term.isEmpty ? playlists : playlists.filter { $0.name.localizedStandardContains(term) }
+    }
 
     init(key: Int, saved: [DanceMusic]) {
         self.key = key
@@ -29,7 +35,7 @@ struct PlaylistMusicPickerView: View {
                 if let errorMessage {
                     Text(errorMessage).foregroundStyle(.red)
                 }
-                ForEach(playlists) { playlist in
+                ForEach(shownPlaylists) { playlist in
                     NavigationLink(playlist.name) {
                         PlaylistSongsList(playlist: playlist, selected: $selected, seen: $seen)
                     }
@@ -39,8 +45,11 @@ struct PlaylistMusicPickerView: View {
                 } else if playlists.isEmpty, errorMessage == nil {
                     ContentUnavailableView("No Playlists", systemImage: "music.note.list",
                                            description: Text("Your library doesn't have any playlists."))
+                } else if !playlists.isEmpty, shownPlaylists.isEmpty {
+                    ContentUnavailableView.search(text: filter)
                 }
             }
+            .searchable(text: $filter, prompt: "Filter Playlists")
             .navigationTitle("Choose a Playlist")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
