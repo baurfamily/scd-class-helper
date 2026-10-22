@@ -91,7 +91,10 @@ final class ClassPlan {
 
     func delete(at offsets: IndexSet, in context: ModelContext) {
         let sorted = sortedItems
-        for index in offsets { context.delete(sorted[index]) }
+        for index in offsets {
+            sorted[index].deleteAttachedContent(in: context)
+            context.delete(sorted[index])
+        }
         let remaining = sorted.enumerated().filter { !offsets.contains($0.offset) }.map(\.element)
         for (index, item) in remaining.enumerated() { item.order = index }
     }
@@ -142,6 +145,10 @@ final class ClassPlanItem {
     var text: String = ""
     var plan: ClassPlan?
 
+    /// Stands in for a dance ID so non-dance items can have their own music, teaching notes and attachments.
+    /// Negative, so it can't collide with a dance; 0 means an older item that hasn't been given one yet.
+    var itemKey: Int = 0
+
     // Snapshot of the dance, so the plan still reads well if the database changes.
     var danceID: Int?
     var danceType: String = ""
@@ -154,6 +161,7 @@ final class ClassPlanItem {
         self.kind = kind
         self.text = text
         self.order = order
+        self.itemKey = Self.newKey()
         self.danceType = ""
         self.danceBars = 0
         self.danceShape = ""
@@ -168,6 +176,31 @@ final class ClassPlanItem {
         danceShape = dance.shape
         danceDevisor = dance.devisor
         danceCouples = dance.couples
+    }
+
+    private static func newKey() -> Int { -Int.random(in: 1...(1 << 53)) }
+
+    /// Makes sure items from before keys existed have one before anything is attached to them.
+    func ensureItemKey() {
+        if itemKey == 0 { itemKey = Self.newKey() }
+    }
+
+    /// Removes the music, teaching notes and attachments that belong to this item.
+    func deleteAttachedContent(in context: ModelContext) {
+        guard itemKey != 0, !kind.hasDance else { return }
+        let key = itemKey
+        for song in (try? context.fetch(FetchDescriptor<DanceMusic>(predicate: #Predicate { $0.danceID == key }))) ?? [] { context.delete(song) }
+        for note in (try? context.fetch(FetchDescriptor<DanceTeachingNote>(predicate: #Predicate { $0.danceID == key }))) ?? [] { context.delete(note) }
+        for file in (try? context.fetch(FetchDescriptor<DanceAttachment>(predicate: #Predicate { $0.danceID == key }))) ?? [] { context.delete(file) }
+    }
+
+    /// The key music, notes and attachments are stored under: the dance's ID, or this item's own key.
+    var contentKey: Int { danceID.flatMap { kind.hasDance ? $0 : nil } ?? itemKey }
+
+    /// What the list selects when this isn't a dance, so it opens, steps and swipes like one.
+    var selectionSummary: DanceSummary? {
+        guard !kind.hasDance, itemKey != 0 else { return nil }
+        return DanceSummary(id: itemKey, name: text, type: "", bars: 0, shape: "", devisor: "")
     }
 
     var danceSummary: DanceSummary? {

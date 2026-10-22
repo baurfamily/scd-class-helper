@@ -76,7 +76,21 @@ struct DanceDetailView: View {
     @State private var playingVideo: DanceDetail.Video?
     @State private var describedVideo: DanceDetail.Video?
 
+    @ViewBuilder
     private var list: some View {
+        if summary.isPlanItem {
+            PlanItemPage(
+                summary: summary,
+                notesExpanded: $teachingNotesExpanded,
+                onEditNotes: { page = .teachingNotes },
+                onFullScreenNotes: { page = .fullScreenTeachingNotes }
+            )
+        } else {
+            danceList
+        }
+    }
+
+    private var danceList: some View {
         List {
             if let errorMessage {
                 Text(errorMessage).foregroundStyle(.red)
@@ -174,12 +188,14 @@ struct DanceDetailView: View {
         .toolbar {
             DanceStepperToolbar(model: model)
             ToolbarItem {
-                Menu("Add to Class", systemImage: "plus") {
-                    if plans.isEmpty {
-                        Text("Create a class first")
-                    }
-                    ForEach(plans) { plan in
-                        Button(plan.name) { plan.append(ClassPlanItem(dance: summary)) }
+                if !summary.isPlanItem {
+                    Menu("Add to Class", systemImage: "plus") {
+                        if plans.isEmpty {
+                            Text("Create a class first")
+                        }
+                        ForEach(plans) { plan in
+                            Button(plan.name) { plan.append(ClassPlanItem(dance: summary)) }
+                        }
                     }
                 }
             }
@@ -515,7 +531,7 @@ struct DanceDetailView: View {
     }
 }
 
-private struct DanceTeachingNotesSection: View {
+struct DanceTeachingNotesSection: View {
     let danceID: Int
     @Binding var isExpanded: Bool
     let onEdit: () -> Void
@@ -660,7 +676,7 @@ enum TeachingNotesText {
     }
 }
 
-private struct DanceTeachingNotesEditorView: View {
+struct DanceTeachingNotesEditorView: View {
     let danceID: Int
     let title: String
     let onDelete: () -> Void
@@ -1021,7 +1037,7 @@ private struct DanceTeachingNotesEditorView: View {
     }
 }
 
-private struct FullScreenTeachingNotesView: View {
+struct FullScreenTeachingNotesView: View {
     let title: String
     let danceID: Int
 
@@ -1361,6 +1377,8 @@ final class DanceDetailModel {
         diagramImage = nil
         diagramFailed = false
         loadTask?.cancel()
+        // Plan items aren't in the database.
+        if dance.isPlanItem { return }
         loadTask = Task {
             do {
                 let loaded = try await DanceDatabase.shared.detail(id: dance.id)
@@ -1588,9 +1606,19 @@ private struct DancePageView<Info: View>: View {
         if case .crib = page { true } else { false }
     }
 
+    private var isTeachingNotesPage: Bool {
+        switch page {
+        case .teachingNotes, .fullScreenTeachingNotes: true
+        default: false
+        }
+    }
+
     var body: some View {
         let summary = model.summary
         Group {
+            if summary.isPlanItem, !isTeachingNotesPage {
+                missing("Nothing Here", systemImage: "square.dashed")
+            } else {
             switch page {
             case .info:
                 info()
@@ -1640,6 +1668,7 @@ private struct DancePageView<Info: View>: View {
                 } else {
                     ProgressView().navigationTitle(summary.displayName)
                 }
+            }
             }
         }
         .swipeToStep(model, page: page, isEnabled: !isEditingNotes && !isPreview)

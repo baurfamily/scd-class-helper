@@ -5,7 +5,8 @@ import MusicKit
 struct RecordingsPlaylistView: View {
     struct Entry: Identifiable {
         let id: Int
-        let dance: DanceSummary
+        let title: String
+        let isDance: Bool
         let songs: [DanceMusic]
     }
 
@@ -16,6 +17,15 @@ struct RecordingsPlaylistView: View {
 
     private var allSongs: [DanceMusic] { entries.flatMap(\.songs) }
 
+    private var summary: String {
+        let dances = entries.filter(\.isDance).count
+        let others = entries.count - dances
+        var parts: [String] = []
+        if dances > 0 { parts.append("\(dances) \(dances == 1 ? "dance" : "dances")") }
+        if others > 0 { parts.append("\(others) \(others == 1 ? "other item" : "other items")") }
+        return "\(allSongs.count) \(allSongs.count == 1 ? "song" : "songs") from " + parts.joined(separator: " and ")
+    }
+
     var body: some View {
         List {
             Section {
@@ -23,10 +33,10 @@ struct RecordingsPlaylistView: View {
                     Task { await music.play(saved: allSongs) }
                 }
             } footer: {
-                Text("\(allSongs.count) \(allSongs.count == 1 ? "song" : "songs") from \(entries.count) \(entries.count == 1 ? "dance" : "dances")")
+                Text(summary)
             }
             ForEach(entries) { entry in
-                Section(entry.dance.displayName) {
+                Section(entry.title) {
                     ForEach(entry.songs) { song in
                         Button {
                             Task { await music.play(saved: allSongs, startingAt: song) }

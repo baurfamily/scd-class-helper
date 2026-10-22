@@ -13,12 +13,37 @@ final class MusicSearchModel {
     }
 
     private(set) var results: [MusicMatching.Category: [Candidate]] = [:]
+    /// Results of a plain text search, which aren't sorted into categories.
+    private(set) var freeResults: [Candidate] = []
     private(set) var isSearching = true
     private(set) var errorMessage: String?
 
     private let perCategoryLimit = 20
 
-    var hasResults: Bool { results.values.contains { !$0.isEmpty } }
+    var hasResults: Bool { !freeResults.isEmpty || results.values.contains { !$0.isEmpty } }
+
+    /// Every candidate currently on screen.
+    var shown: [Candidate] { freeResults + results.values.flatMap { $0 } }
+
+    /// Searches the library and Apple Music for whatever the user typed.
+    func search(term: String) async {
+        let term = term.trimmingCharacters(in: .whitespacesAndNewlines)
+        freeResults = []
+        errorMessage = nil
+        guard !term.isEmpty else { isSearching = false; return }
+        isSearching = true
+        defer { isSearching = false }
+        let music = MusicService.shared
+        let library = (try? await music.searchLibrary(term: term)) ?? []
+        var catalog: [Song] = []
+        do { catalog = try await music.search(term: term, limit: 25) } catch { if library.isEmpty { errorMessage = error.localizedDescription } }
+        var seen = Set<String>()
+        for (songs, isLibrary) in [(library, true), (catalog, false)] {
+            for song in songs where seen.insert("\(MusicMatching.normalized(song.title))|\(MusicMatching.normalized(song.artistName))").inserted {
+                freeResults.append(Candidate(song: song, isLibrary: isLibrary))
+            }
+        }
+    }
 
     static func target(for detail: DanceDetail) -> MusicMatching.Target {
         let dance = detail.summary
@@ -139,9 +164,32 @@ struct MusicSearchView: View {
     }
 
     private func row(_ candidate: MusicSearchModel.Candidate) -> some View {
+        MusicCandidateRow(candidate: candidate, selected: $selected)
+    }
+
+    /// Adds newly ticked songs and removes ones that were unticked.
+    private func save() {
+        MusicSelection.save(
+            key: detail.summary.id,
+            shown: model.results.values.flatMap { $0 },
+            selected: selected,
+            saved: saved,
+            in: modelContext
+        )
+    }
+}
+
+/// A song in the search results: tap to tick it, with a button to preview it.
+struct MusicCandidateRow: View {
+    let candidate: MusicSearchModel.Candidate
+    @Binding var selected: Set<String>
+
+    @State private var music = MusicService.shared
+
+    var body: some View {
         let song = candidate.song
         let isSelected = selected.contains(song.id.rawValue)
-        return HStack {
+        HStack {
             Button {
                 if isSelected { selected.remove(song.id.rawValue) } else { selected.insert(song.id.rawValue) }
             } label: {
@@ -171,19 +219,27 @@ struct MusicSearchView: View {
             .buttonStyle(.borderless)
         }
     }
+}
 
-    /// Adds newly ticked songs and removes ones that were unticked.
-    private func save() {
-        let shown = model.results.values.flatMap { $0 }
-        let shownIDs = Set(shown.map(\.song.id.rawValue))
+enum MusicSelection {
+    /// Adds newly ticked songs under `key` and removes saved ones that were shown and then unticked.
+    static func save(
+        key: Int,
+        shown: [MusicSearchModel.Candidate],
+        selected: Set<String>,
+        saved: [DanceMusic],
+        removable: Set<String> = [],
+        in context: ModelContext
+    ) {
+        let shownIDs = Set(shown.map(\.song.id.rawValue)).union(removable)
         for item in saved where shownIDs.contains(item.songID) && !selected.contains(item.songID) {
-            modelContext.delete(item)
+            context.delete(item)
         }
         let existing = Set(saved.map(\.songID))
         for candidate in shown where selected.contains(candidate.song.id.rawValue) && !existing.contains(candidate.song.id.rawValue) {
             let song = candidate.song
-            modelContext.insert(DanceMusic(
-                danceID: detail.summary.id,
+            context.insert(DanceMusic(
+                danceID: key,
                 songID: song.id.rawValue,
                 isLibrary: candidate.isLibrary,
                 title: song.title,
@@ -191,5 +247,102 @@ struct MusicSearchView: View {
                 albumTitle: song.albumTitle ?? ""
             ))
         }
+    }
+}
+
+/// Searches for music by whatever the user types, for items that aren't dances (warm-ups, step practice and so on).
+struct FreeMusicSearchView: View {
+    let key: Int
+    let saved: [DanceMusic]
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var modelContext
+    @State private var model = MusicSearchModel()
+    @State private var music = MusicService.shared
+    @State private var selected: Set<String>
+    @State private var term: String
+
+    init(key: Int, initialTerm: String, saved: [DanceMusic]) {
+        self.key = key
+        self.saved = saved
+        _selected = State(initialValue: Set(saved.map(\.songID)))
+        _term = State(initialValue: initialTerm)
+    }
+
+    /// Saved songs that the current results don't already show.
+    private var keptSongs: [DanceMusic] {
+        let shown = Set(model.freeResults.map(\.song.id.rawValue))
+        return saved.filter { !shown.contains($0.songID) }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    TextField("Search Apple Music and your library", text: $term)
+                        .onSubmit { Task { await model.search(term: term) } }
+                        #if os(iOS)
+                        .submitLabel(.search)
+                        #endif
+                }
+                if !keptSongs.isEmpty {
+                    Section("Saved") {
+                        ForEach(keptSongs) { song in
+                            Button {
+                                if selected.contains(song.songID) { selected.remove(song.songID) } else { selected.insert(song.songID) }
+                            } label: {
+                                HStack {
+                                    Image(systemName: selected.contains(song.songID) ? "checkmark.circle.fill" : "circle")
+                                        .foregroundStyle(selected.contains(song.songID) ? Color.accentColor : .secondary)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(song.title).foregroundStyle(.primary)
+                                        Text(song.subtitle).font(.subheadline).foregroundStyle(.secondary)
+                                    }
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+                if let errorMessage = model.errorMessage {
+                    Text(errorMessage).foregroundStyle(.red)
+                }
+                if !model.freeResults.isEmpty {
+                    Section("Results") {
+                        ForEach(model.freeResults) { MusicCandidateRow(candidate: $0, selected: $selected) }
+                    }
+                }
+                if model.isSearching {
+                    HStack { Spacer(); ProgressView(); Spacer() }
+                } else if model.freeResults.isEmpty, model.errorMessage == nil, !term.isEmpty {
+                    ContentUnavailableView.search(text: term)
+                }
+            }
+            .navigationTitle("Search for Music")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Save") { save(); dismiss() } }
+            }
+            .task { await model.search(term: term) }
+            .onDisappear { music.stopPreview() }
+        }
+        #if os(macOS)
+        .frame(minWidth: 480, minHeight: 520)
+        #endif
+    }
+
+    private func save() {
+        MusicSelection.save(
+            key: key,
+            shown: model.freeResults,
+            selected: selected,
+            saved: saved,
+            removable: Set(saved.map(\.songID)),
+            in: modelContext
+        )
     }
 }
