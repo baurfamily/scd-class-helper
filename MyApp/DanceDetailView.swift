@@ -186,7 +186,7 @@ struct DanceDetailView: View {
         .onChange(of: siblings, initial: true) { model.siblings = siblings }
         .onChange(of: summary.id) {
             // Picking another dance from the list beside the detail doesn't go through stepping.
-            MusicService.shared.stop()
+            followMusic(to: summary.id)
         }
         .onChange(of: summary.id, initial: true) {
             playingVideo = nil
@@ -221,8 +221,8 @@ struct DanceDetailView: View {
         .task(id: start.id) {
             // The host's selection isn't touched while a page is pushed (or on iPhone), since changing it rebuilds the pushed detail.
             model.onStep = { dance in
-                // The player closes when stepping; music can be started again from the new dance.
-                MusicService.shared.stop()
+                // An open player follows to the new dance's recordings.
+                followMusic(to: dance.id)
                 if sizeClass != .compact, page == nil { onSelect?(dance) }
             }
             // Runs again when returning from a pushed page, so only load on first appearance.
@@ -232,6 +232,14 @@ struct DanceDetailView: View {
     }
 
     /// The summary parts that are switched on (`inSummary`, on the main page) or off (the drill-down), in order.
+    private func followMusic(to id: Int) {
+        let saved = (try? modelContext.fetch(FetchDescriptor<DanceMusic>(
+            predicate: #Predicate { $0.danceID == id },
+            sortBy: [SortDescriptor(\.createdAt)]
+        ))) ?? []
+        Task { await MusicService.shared.follow(danceID: id, saved: saved) }
+    }
+
     private func sections(inSummary: Bool, detail: DanceDetail) -> [DanceDetailSection] {
         orderedSections.filter {
             $0.isSummaryPart && visibleSections.contains($0) == inSummary && hasContent($0, detail)

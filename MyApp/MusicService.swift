@@ -122,6 +122,15 @@ final class MusicService {
     /// Plays the songs the user saved, in order, starting at `first`.
     func play(saved: [DanceMusic], startingAt first: DanceMusic? = nil) async {
         stopPreview()
+        let (songs, start) = await songs(for: saved, startingAt: first)
+        guard !songs.isEmpty else {
+            errorMessage = "Those songs couldn't be found. They may no longer be in Apple Music or your library."
+            return
+        }
+        await play(songs, startingAt: start ?? songs[0])
+    }
+
+    private func songs(for saved: [DanceMusic], startingAt first: DanceMusic?) async -> ([Song], Song?) {
         var songs: [Song] = []
         var start: Song?
         for item in saved {
@@ -129,11 +138,55 @@ final class MusicService {
             songs.append(song)
             if item === first, start == nil { start = song }
         }
-        guard !songs.isEmpty else {
-            errorMessage = "Those songs couldn't be found. They may no longer be in Apple Music or your library."
+        return (songs, start)
+    }
+
+    // MARK: Following the dance
+
+    private var followedID: Int?
+    /// The player was open when an item with no music came up, so the next item with music brings it back.
+    private var reopenForNextItem = false
+    private var hasPlayed = false
+
+    /// Keeps an open player in step with the dance being shown: its recordings are loaded, paused.
+    /// With none, the player hides but is remembered, so a later item with music can bring it back.
+    func follow(danceID id: Int, saved: [DanceMusic]) async {
+        guard followedID != id else { return }
+        followedID = id
+        guard nowPlaying != nil || reopenForNextItem else { return }
+        guard !saved.isEmpty else {
+            if nowPlaying != nil {
+                stop()
+                reopenForNextItem = true
+            }
             return
         }
-        await play(songs, startingAt: start ?? songs[0])
+        stopPreview()
+        player.pause()
+        isPlaying = false
+        let (songs, start) = await songs(for: saved, startingAt: nil)
+        guard followedID == id else { return }
+        guard let first = start ?? songs.first else {
+            if nowPlaying != nil {
+                stop()
+                reopenForNextItem = true
+            }
+            return
+        }
+        do {
+            guard await requestAuthorization() else { throw MusicServiceError.notAuthorized }
+            player.queue = ApplicationMusicPlayer.Queue(for: songs, startingAt: first)
+            try await player.prepareToPlay()
+            guard followedID == id else { return }
+            hasPlayed = false
+            nowPlaying = first
+            isPlaying = false
+            playbackTime = 0
+            reopenForNextItem = false
+            startMonitoring()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
     }
 
     private func play(_ songs: [Song], startingAt start: Song) async {
@@ -145,6 +198,8 @@ final class MusicService {
             player.state.playbackRate = Float(playbackRate)
             nowPlaying = start
             isPlaying = true
+            hasPlayed = true
+            reopenForNextItem = false
             errorMessage = nil
             startMonitoring()
         } catch {
@@ -222,6 +277,7 @@ final class MusicService {
                 switch self.player.state.playbackStatus {
                 case .playing:
                     self.isPlaying = true
+                    self.hasPlayed = true
                 case .paused, .interrupted:
                     // Pauses from a remote or the system never went through togglePlayback.
                     if self.isPlaying, self.rewindOnPause, self.player.state.playbackStatus == .paused {
@@ -229,8 +285,11 @@ final class MusicService {
                     }
                     self.isPlaying = false
                 case .stopped:
-                    self.stop()
-                    return
+                    // A queue loaded but not yet started can read as stopped.
+                    if self.hasPlayed {
+                        self.stop()
+                        return
+                    }
                 default:
                     break
                 }
@@ -280,6 +339,7 @@ final class MusicService {
     }
 
     func stop() {
+        reopenForNextItem = false
         stopPreview()
         monitorTask?.cancel()
         player.stop()
