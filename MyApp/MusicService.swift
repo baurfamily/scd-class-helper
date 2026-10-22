@@ -223,6 +223,10 @@ final class MusicService {
                 case .playing:
                     self.isPlaying = true
                 case .paused, .interrupted:
+                    // Pauses from a remote or the system never went through togglePlayback.
+                    if self.isPlaying, self.rewindOnPause, self.player.state.playbackStatus == .paused {
+                        self.seek(to: 0)
+                    }
                     self.isPlaying = false
                 case .stopped:
                     self.stop()

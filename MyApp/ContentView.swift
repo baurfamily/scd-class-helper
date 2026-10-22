@@ -50,6 +50,15 @@ struct ContentView: View {
                 DatabaseGateView()
             }
         }
+        .alert("Shared Copy Is Out of Date", isPresented: Binding(
+            get: { updater.isAskingAboutStaleCopy },
+            set: { if !$0, updater.isAskingAboutStaleCopy { updater.answerStaleCopyPrompt(download: false) } }
+        )) {
+            Button("Download from Strathspey") { updater.answerStaleCopyPrompt(download: true) }
+            Button("Use Existing Copy", role: .cancel) { updater.answerStaleCopyPrompt(download: false) }
+        } message: {
+            Text("The shared copy of the dance database is out of date. Keep using the copy on this device, or download a fresh one from the Strathspey server (about 40 MB)?")
+        }
         .safeAreaInset(edge: .bottom, spacing: 0) { NowPlayingBar() }
         .sheet(isPresented: Binding(get: { !hasChosenRole }, set: { _ in })) {
             UserRolePrompt { role in

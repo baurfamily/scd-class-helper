@@ -30,7 +30,7 @@ enum SharedSnapshot {
     }
 
     /// Copies older than this are ignored in favour of the official server.
-    static let maxAgeDays = 7
+    static let maxAgeDays = 30
 
     private static var database: CKDatabase { CKContainer.default().publicCloudDatabase }
 

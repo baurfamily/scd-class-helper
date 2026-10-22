@@ -57,9 +57,9 @@ struct TextHelperTests {
     }
 
     @Test func staleSnapshots() {
-        let now = Calendar(identifier: .gregorian).date(from: DateComponents(year: 2025, month: 1, day: 20))!
+        let now = Calendar(identifier: .gregorian).date(from: DateComponents(year: 2025, month: 2, day: 10))!
         #expect(SharedSnapshot.isStale("20250101", now: now))
-        #expect(!SharedSnapshot.isStale("20250115", now: now))
+        #expect(!SharedSnapshot.isStale("20250206", now: now))
         #expect(!SharedSnapshot.isStale("garbage", now: now))
     }
 }
