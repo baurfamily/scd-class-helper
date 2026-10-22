@@ -57,6 +57,13 @@ struct UserRolePrompt: View {
     let onChoose: (UserRole) -> Void
 
     var body: some View {
+        ScrollView {
+            content
+        }
+        .scrollBounceBehavior(.basedOnSize)
+    }
+
+    private var content: some View {
         VStack(spacing: 20) {
             Image(systemName: "figure.socialdance")
                 .font(.system(size: 48))
@@ -77,7 +84,10 @@ struct UserRolePrompt: View {
                                 .frame(width: 32)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("I'm a \(role.title)").font(.headline)
-                                Text(role.summary).font(.subheadline).foregroundStyle(.secondary)
+                                Text(role.summary)
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
                             Spacer(minLength: 0)
                         }
@@ -97,5 +107,6 @@ struct UserRolePrompt: View {
         }
         .padding(24)
         .frame(maxWidth: 480)
+        .frame(maxWidth: .infinity)
     }
 }
