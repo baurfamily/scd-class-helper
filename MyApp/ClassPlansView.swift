@@ -77,6 +77,7 @@ struct ClassPlansView: View {
     @State private var restoredDance: DanceSummary?
     @AppStorage("last.lists.entry") private var lastEntryKey = ""
     @AppStorage("last.lists.dance") private var lastDanceID = 0
+    @AppStorage(UserRole.itemDetailsKey) private var showsItemDetails = true
     @State private var detailPage: DanceDetailView.Page?
     @State private var showingImporter = false
     @State private var importAfterNew = false
@@ -89,7 +90,7 @@ struct ClassPlansView: View {
     /// The dances of the open list, in order, for stepping between them.
     private var orderedDances: [DanceSummary] {
         switch selection {
-        case .plan(let plan): plan.sortedItems.compactMap { $0.danceSummary ?? $0.selectionSummary }
+        case .plan(let plan): plan.sortedItems.compactMap { $0.danceSummary ?? (showsItemDetails ? $0.selectionSummary : nil) }
         case .saved(let saved): saved.detail?.listItems.compactMap(\.danceSummary) ?? []
         case .subscribed: []
         case nil: []
@@ -561,6 +562,7 @@ struct ListHeader: View {
 
 private struct ItemView: View {
     let item: ClassPlanItem
+    @AppStorage(UserRole.itemDetailsKey) private var showsItemDetails = true
 
     var body: some View {
         switch item.kind {
@@ -597,7 +599,7 @@ private struct ItemView: View {
     /// A non-dance row; selecting it opens its own page, which steps like a dance.
     @ViewBuilder
     private func openable<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
-        if let summary = item.selectionSummary {
+        if showsItemDetails, let summary = item.selectionSummary {
             HStack {
                 content()
                 Spacer()

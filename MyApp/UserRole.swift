@@ -7,6 +7,9 @@ enum UserRole: String, CaseIterable, Identifiable {
     /// Set once the first-launch question has been answered; the answer itself isn't kept.
     static let answeredKey = "hasChosenUserRole"
 
+    /// Whether non-dance plan items open their own page.
+    static let itemDetailsKey = "showsItemDetails"
+
     var id: Self { self }
 
     var title: String {
@@ -40,6 +43,7 @@ enum UserRole: String, CaseIterable, Identifiable {
     /// Chooses the dance detail layout to suit the role. Settings can still change it afterwards.
     func apply(to defaults: UserDefaults = .standard) {
         defaults.set(self == .teacher, forKey: BookTracking.key)
+        defaults.set(self == .teacher, forKey: Self.itemDetailsKey)
         defaults.set(
             DanceDetailSection.storageValue(for: DanceDetailSection.allCases.filter(enabledSections.contains)),
             forKey: DanceDetailSection.visibilityKey

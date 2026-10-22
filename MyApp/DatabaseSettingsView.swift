@@ -12,6 +12,7 @@ struct DatabaseSettingsView: View {
     @State private var diagramSources: [DanceDiagramSource] = []
     @State private var showingRolePrompt = false
     @AppStorage(BookTracking.key) private var trackBooks = true
+    @AppStorage(UserRole.itemDetailsKey) private var showsItemDetails = true
 
     private var orderedSections: [DanceDetailSection] {
         DanceDetailSection.ordered(from: sectionOrder)
@@ -87,6 +88,12 @@ struct DatabaseSettingsView: View {
                 Text("Dance Info")
             } footer: {
                 Text("Off hides it.")
+            }
+            Section {
+                Toggle("Details for Non-Dance Items", isOn: $showsItemDetails)
+                    .accessibilityIdentifier("showsItemDetails")
+            } footer: {
+                Text("Lets headings, notes, steps and other class items open their own page with music, teaching notes and an attachment. Off hides the arrow and skips them when stepping.")
             }
             Section {
                 Toggle("Track Books", isOn: $trackBooks)
@@ -217,6 +224,7 @@ struct DatabaseSettingsView: View {
         sectionOrder = DanceDetailSection.defaultOrderStorage
         visibleSectionStorage = DanceDetailSection.defaultVisibleStorage
         trackBooks = true
+        showsItemDetails = true
         excludedCribSources = ""
         diagramOrder = ""
         excludedDiagramSources = ""

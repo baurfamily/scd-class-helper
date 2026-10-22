@@ -201,13 +201,14 @@ struct DanceDetailView: View {
             }
         }
         .onChange(of: siblings, initial: true) { model.siblings = siblings }
-        .onChange(of: summary.id) {
+        .onChange(of: summary.id, initial: true) {
             playingVideo = nil
             describedVideo = nil
             notesExpanded = false
             showAllPublications = false
             showAllVideos = false
-            teachingNotesExpanded = false
+            // Teaching notes are all a non-dance item has to show.
+            teachingNotesExpanded = summary.isPlanItem
             // Keep teaching notes showing when stepping between cribs.
             if case .crib = page {} else { showingTeachingNotesInCrib = false }
         }
