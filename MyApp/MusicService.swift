@@ -250,7 +250,7 @@ final class MusicService {
         previewingID = song.id
         preview.play()
         Task { [weak self] in
-            _ = try? await NotificationCenter.default.notifications(named: .AVPlayerItemDidPlayToEndTime, object: item).first { _ in true }
+            _ = await NotificationCenter.default.notifications(named: AVPlayerItem.didPlayToEndTimeNotification, object: item).first { _ in true }
             if self?.previewPlayer === preview { self?.stopPreview() }
         }
     }
