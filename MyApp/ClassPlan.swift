@@ -194,6 +194,25 @@ final class ClassPlanItem {
         for file in (try? context.fetch(FetchDescriptor<DanceAttachment>(predicate: #Predicate { $0.danceID == key }))) ?? [] { context.delete(file) }
     }
 
+    /// A copy of a non-dance item with its own key, carrying its music, teaching notes and attachments along.
+    func duplicate(in context: ModelContext) -> ClassPlanItem {
+        let copy = ClassPlanItem(kind: kind, text: text)
+        guard itemKey != 0, !kind.hasDance else { return copy }
+        let key = itemKey, newKey = copy.itemKey
+        for song in (try? context.fetch(FetchDescriptor<DanceMusic>(predicate: #Predicate { $0.danceID == key }))) ?? [] {
+            let clone = DanceMusic(danceID: newKey, songID: song.songID, isLibrary: song.isLibrary, title: song.title, artistName: song.artistName, albumTitle: song.albumTitle)
+            clone.createdAt = song.createdAt
+            context.insert(clone)
+        }
+        for note in (try? context.fetch(FetchDescriptor<DanceTeachingNote>(predicate: #Predicate { $0.danceID == key }))) ?? [] {
+            context.insert(DanceTeachingNote(danceID: newKey, markdown: note.markdown, richTextData: note.richTextData))
+        }
+        for file in (try? context.fetch(FetchDescriptor<DanceAttachment>(predicate: #Predicate { $0.danceID == key }))) ?? [] {
+            context.insert(DanceAttachment(danceID: newKey, filename: file.filename, pdfData: file.pdfData, contentTypeIdentifier: file.contentTypeIdentifier, markupData: file.markupData))
+        }
+        return copy
+    }
+
     /// The key music, notes and attachments are stored under: the dance's ID, or this item's own key.
     var contentKey: Int { danceID.flatMap { kind.hasDance ? $0 : nil } ?? itemKey }
 

@@ -171,14 +171,12 @@ struct DanceDetailView: View {
         .toolbar {
             DanceStepperToolbar(model: model)
             ToolbarItem {
-                if !summary.isPlanItem {
-                    Menu("Add to Class", systemImage: "plus") {
-                        if plans.isEmpty {
-                            Text("Create a class first")
-                        }
-                        ForEach(plans) { plan in
-                            Button(plan.name) { plan.append(ClassPlanItem(dance: summary)) }
-                        }
+                Menu("Add to Class", systemImage: "plus") {
+                    if plans.isEmpty {
+                        Text("Create a class first")
+                    }
+                    ForEach(plans) { plan in
+                        Button(plan.name) { add(to: plan) }
                     }
                 }
             }
@@ -232,6 +230,18 @@ struct DanceDetailView: View {
     }
 
     /// The summary parts that are switched on (`inSummary`, on the main page) or off (the drill-down), in order.
+    /// Dances are added by reference; other items are copied, with their notes, music and attachments.
+    private func add(to plan: ClassPlan) {
+        guard summary.isPlanItem else {
+            plan.append(ClassPlanItem(dance: summary))
+            return
+        }
+        let key = summary.id
+        let source = (try? modelContext.fetch(FetchDescriptor<ClassPlanItem>(predicate: #Predicate { $0.itemKey == key })))?.first
+        let copy = source?.duplicate(in: modelContext) ?? ClassPlanItem(kind: .note, text: summary.name)
+        plan.append(copy)
+    }
+
     private func followMusic(to id: Int) {
         let saved = (try? modelContext.fetch(FetchDescriptor<DanceMusic>(
             predicate: #Predicate { $0.danceID == id },
