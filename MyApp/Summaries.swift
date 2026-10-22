@@ -28,9 +28,18 @@ struct SummariesSection: View {
     @AppStorage(BookTracking.key) private var trackBooks = true
     @State private var needed: BooksNeeded?
     @Query private var teachingNotes: [DanceTeachingNote]
+    @Query(sort: \DanceMusic.createdAt) private var allMusic: [DanceMusic]
 
+    /// The items in list order with the songs picked for each; items without music are left out.
+    private var playlist: [RecordingsPlaylistView.Entry] {
+        let byKey = Dictionary(grouping: allMusic, by: \.danceID)
+        return items.enumerated().compactMap { index, item in
+            guard let key = item.dance?.id ?? item.musicKey, let songs = byKey[key] else { return nil }
+            return RecordingsPlaylistView.Entry(id: index, title: item.dance?.displayName ?? item.text, isDance: item.dance != nil, songs: songs)
+        }
+    }
     private var kinds: [SummaryKind] {
-        let ids = Set(dances.map(\.id))
+        let ids = Set(items.compactMap(\.contentKey))
         let hasNotes = teachingNotes.contains { ids.contains($0.danceID) && TeachingNotesText.hasContent($0) }
         return hasNotes ? [.cribs, .cribsWithNotes, .diagrams, .intensity] : [.cribs, .diagrams, .intensity]
     }
@@ -52,6 +61,13 @@ struct SummariesSection: View {
                         ListSummaryView(kind: kind, listName: listName, items: items)
                     } label: {
                         Label(kind.rawValue, systemImage: kind.icon)
+                    }
+                }
+                if !playlist.isEmpty {
+                    NavigationLink {
+                        RecordingsPlaylistView(listName: listName, entries: playlist)
+                    } label: {
+                        Label("Recordings", systemImage: "music.note.list")
                     }
                 }
                 if trackBooks {
@@ -86,15 +102,21 @@ struct SummaryItem: Hashable, Identifiable {
     var notes = ""
     var label = ""
     var symbol = ""
+    /// Where a non-dance item's music is stored; dances use their own ID.
+    var musicKey: Int?
+
+    /// Where this item's music and teaching notes are stored: the dance's ID, or the item's own key.
+    var contentKey: Int? { dance?.id ?? musicKey }
 }
 
 extension ClassPlanItem {
     func summaryItem(id: Int) -> SummaryItem {
         if let dance = danceSummary { return SummaryItem(id: id, dance: dance, style: .dance, text: text) }
+        let key = itemKey == 0 ? nil : itemKey
         switch kind {
-        case .heading: return SummaryItem(id: id, style: .heading, text: text)
-        case .note: return SummaryItem(id: id, style: .note, text: text)
-        default: return SummaryItem(id: id, style: .activity, text: text, label: kind.label, symbol: kind.symbol)
+        case .heading: return SummaryItem(id: id, style: .heading, text: text, musicKey: key)
+        case .note: return SummaryItem(id: id, style: .note, text: text, musicKey: key)
+        default: return SummaryItem(id: id, style: .activity, text: text, label: kind.label, symbol: kind.symbol, musicKey: key)
         }
     }
 }
@@ -142,7 +164,7 @@ final class SummaryModel {
         } else {
             for item in items {
                 let detail = if let dance = item.dance { try? await DanceDatabase.shared.detail(id: dance.id) } else { nil as DanceDetail? }
-                let note = kind == .cribsWithNotes ? item.dance.flatMap { teachingNotes[$0.id] } : nil
+                let note = kind == .cribsWithNotes ? item.contentKey.flatMap { teachingNotes[$0] } : nil
                 loaded.append(SummaryEntry(id: item.id, item: item, detail: detail, diagram: detail?.diagram, teachingNote: note))
             }
         }
@@ -195,7 +217,7 @@ struct ListSummaryView: View {
     /// Teaching notes with content for the dances in this list.
     private var teachingNotes: [Int: AttributedString] {
         guard kind == .cribsWithNotes else { return [:] }
-        let ids = Set(items.compactMap { $0.dance?.id })
+        let ids = Set(items.compactMap(\.contentKey))
         var result: [Int: AttributedString] = [:]
         for note in allNotes where ids.contains(note.danceID) && TeachingNotesText.hasContent(note) {
             result[note.danceID] = TeachingNotesText.attributedString(from: note)
@@ -290,6 +312,7 @@ struct SummaryBlock: View {
             if !item.notes.isEmpty {
                 Text(item.notes).font(.caption).foregroundStyle(.secondary)
             }
+            if let note = entry.teachingNote { teachingNoteBody(note) }
             if item.style != .heading { Divider().padding(.top, 4) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

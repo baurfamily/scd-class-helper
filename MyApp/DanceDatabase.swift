@@ -13,6 +13,9 @@ nonisolated struct DanceSummary: Identifiable, Hashable {
 
     var displayName: String { name.movingTrailingArticleToFront }
 
+    /// Items in a plan that aren't dances are shown through a summary whose ID is the item's own (negative) key.
+    var isPlanItem: Bool { id < 0 }
+
     var kind: DanceKind { DanceKind(type) }
 
     /// R, J or S for the big three; other types are spelled out (e.g. "Step", "Waltz").

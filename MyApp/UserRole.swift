@@ -7,6 +7,9 @@ enum UserRole: String, CaseIterable, Identifiable {
     /// Set once the first-launch question has been answered; the answer itself isn't kept.
     static let answeredKey = "hasChosenUserRole"
 
+    /// Whether non-dance plan items open their own page.
+    static let itemDetailsKey = "showsItemDetails"
+
     var id: Self { self }
 
     var title: String {
@@ -40,6 +43,7 @@ enum UserRole: String, CaseIterable, Identifiable {
     /// Chooses the dance detail layout to suit the role. Settings can still change it afterwards.
     func apply(to defaults: UserDefaults = .standard) {
         defaults.set(self == .teacher, forKey: BookTracking.key)
+        defaults.set(self == .teacher, forKey: Self.itemDetailsKey)
         defaults.set(
             DanceDetailSection.storageValue(for: DanceDetailSection.allCases.filter(enabledSections.contains)),
             forKey: DanceDetailSection.visibilityKey
@@ -53,6 +57,13 @@ struct UserRolePrompt: View {
     let onChoose: (UserRole) -> Void
 
     var body: some View {
+        ScrollView {
+            content
+        }
+        .scrollBounceBehavior(.basedOnSize)
+    }
+
+    private var content: some View {
         VStack(spacing: 20) {
             Image(systemName: "figure.socialdance")
                 .font(.system(size: 48))
@@ -73,7 +84,10 @@ struct UserRolePrompt: View {
                                 .frame(width: 32)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("I'm a \(role.title)").font(.headline)
-                                Text(role.summary).font(.subheadline).foregroundStyle(.secondary)
+                                Text(role.summary)
+                                    .font(.subheadline)
+                                    .foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
                             Spacer(minLength: 0)
                         }
@@ -93,5 +107,6 @@ struct UserRolePrompt: View {
         }
         .padding(24)
         .frame(maxWidth: 480)
+        .frame(maxWidth: .infinity)
     }
 }

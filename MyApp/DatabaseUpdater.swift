@@ -73,6 +73,15 @@ final class DatabaseUpdater {
             state = .ready
             return
         case .unavailable:
+            if sharedCopyIsStale && DanceDatabase.shared.isInstalled {
+                state = .ready
+                let download = await askAboutStaleSharedCopy()
+                if !download {
+                    updateStatus = "Kept the existing copy; the shared copy is out of date."
+                    return
+                }
+                state = .downloading
+            }
             #if DEBUG
             // Keep test builds off the volunteers' server. Opt in with the
             // `allowServerDownload` user default when a real download is needed.
@@ -112,11 +121,31 @@ final class DatabaseUpdater {
 
     private(set) var lastUpdateError: String?
 
+    /// True while waiting for the user to decide what to do about an out-of-date shared copy.
+    private(set) var isAskingAboutStaleCopy = false
+    private var sharedCopyIsStale = false
+    @ObservationIgnored private var staleCopyContinuation: CheckedContinuation<Bool, Never>?
+
+    private func askAboutStaleSharedCopy() async -> Bool {
+        await withCheckedContinuation { continuation in
+            staleCopyContinuation = continuation
+            isAskingAboutStaleCopy = true
+        }
+    }
+
+    /// Answers the out-of-date prompt: true downloads from the Strathspey server.
+    func answerStaleCopyPrompt(download: Bool) {
+        isAskingAboutStaleCopy = false
+        staleCopyContinuation?.resume(returning: download)
+        staleCopyContinuation = nil
+    }
+
     private enum SharedResult { case installed, upToDate, unavailable }
 
     /// Prefers the shared copy in CloudKit; anything that goes wrong falls back to the server.
     private func updateFromSharedCopy() async -> SharedResult {
         sharedCopyNote = nil
+        sharedCopyIsStale = false
         let accountProblem = await SharedSnapshot.accountProblem()
         let info: SharedSnapshot.Info
         do {
@@ -132,6 +161,7 @@ final class DatabaseUpdater {
         }
         guard !SharedSnapshot.isStale(info.version) else {
             sharedCopyNote = "The shared copy (\(info.version)) is out of date."
+            sharedCopyIsStale = true
             return .unavailable
         }
 

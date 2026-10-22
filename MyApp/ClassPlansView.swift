@@ -77,6 +77,7 @@ struct ClassPlansView: View {
     @State private var restoredDance: DanceSummary?
     @AppStorage("last.lists.entry") private var lastEntryKey = ""
     @AppStorage("last.lists.dance") private var lastDanceID = 0
+    @AppStorage(UserRole.itemDetailsKey) private var showsItemDetails = true
     @State private var detailPage: DanceDetailView.Page?
     @State private var showingImporter = false
     @State private var importAfterNew = false
@@ -89,7 +90,7 @@ struct ClassPlansView: View {
     /// The dances of the open list, in order, for stepping between them.
     private var orderedDances: [DanceSummary] {
         switch selection {
-        case .plan(let plan): plan.sortedItems.compactMap(\.danceSummary)
+        case .plan(let plan): plan.sortedItems.compactMap { $0.danceSummary ?? (showsItemDetails ? $0.selectionSummary : nil) }
         case .saved(let saved): saved.detail?.listItems.compactMap(\.danceSummary) ?? []
         case .subscribed: []
         case nil: []
@@ -195,8 +196,10 @@ struct ClassPlansView: View {
     private func restoreSelection() async {
         guard selection == nil else { return }
         if !lastEntryKey.isEmpty, let entry = entries.first(where: { $0.restorationKey == lastEntryKey }) {
-            if lastDanceID != 0 {
+            if lastDanceID > 0 {
                 restoredDance = try? await DanceDatabase.shared.danceSummary(id: lastDanceID)
+            } else if lastDanceID < 0, case .plan(let plan) = entry {
+                restoredDance = plan.itemList.first { $0.itemKey == lastDanceID }?.selectionSummary
             }
             selection = entry
         } else if let entry = todayEntries.first ?? upcomingEntries.first {
@@ -449,6 +452,7 @@ struct ClassPlanView: View {
             }
         }
         .exportDataFile(document: $exportDocument, filename: plan.name)
+        .task { plan.itemList.forEach { $0.ensureItemKey() } }
         .sheet(item: $pickerKind) { kind in
             DancePickerView { plan.append(ClassPlanItem(dance: $0, kind: kind)) }
         }
@@ -558,15 +562,16 @@ struct ListHeader: View {
 
 private struct ItemView: View {
     let item: ClassPlanItem
+    @AppStorage(UserRole.itemDetailsKey) private var showsItemDetails = true
 
     var body: some View {
         switch item.kind {
         case .heading:
-            Text(item.text).font(.headline)
+            openable { Text(item.text).font(.headline) }
         case .note:
-            Text(item.text).foregroundStyle(.secondary).italic()
+            openable { Text(item.text).foregroundStyle(.secondary).italic() }
         case .step, .formation, .programme:
-            Label(item.text, systemImage: item.kind.symbol)
+            openable { Label(item.text, systemImage: item.kind.symbol) }
 
         case .dance, .extra, .alternative:
             if let summary = item.danceSummary {
@@ -588,6 +593,21 @@ private struct ItemView: View {
                 .tag(summary)
                 .task(id: summary.id) { await fillMissingDetails(of: summary) }
             }
+        }
+    }
+
+    /// A non-dance row; selecting it opens its own page, which steps like a dance.
+    @ViewBuilder
+    private func openable<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        if showsItemDetails, let summary = item.selectionSummary {
+            HStack {
+                content()
+                Spacer()
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
+            }
+            .tag(summary)
+        } else {
+            content()
         }
     }
 

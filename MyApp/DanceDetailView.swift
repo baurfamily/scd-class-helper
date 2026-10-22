@@ -7,6 +7,7 @@ struct DanceDetailView: View {
     private let start: DanceSummary
     @State private var model: DanceDetailModel
     @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.modelContext) private var modelContext
     @AppStorage(DanceDetailSection.orderKey) private var sectionOrder = DanceDetailSection.defaultOrderStorage
     @AppStorage(DanceDetailSection.visibilityKey) private var visibleSectionStorage = DanceDetailSection.defaultVisibleStorage
     @AppStorage(DanceCribPreferences.orderKey) private var cribOrder = ""
@@ -28,13 +29,11 @@ struct DanceDetailView: View {
 
     @Query(sort: \ClassPlan.date, order: .reverse) private var plans: [ClassPlan]
     @Query(filter: #Predicate<BookCollection> { $0.isActive }) private var activeCollections: [BookCollection]
-    @State private var musicRecording: DanceDetail.DanceRecording?
     @State private var notesExpanded = false
     @State private var teachingNotesExpanded = false
     @State private var showingTeachingNotesInCrib = false
     @State private var deletingTeachingNotes = false
     @State private var showAllPublications = false
-    @State private var showAllRecordings = false
     @State private var showAllVideos = false
     /// Owned by the host so the open page survives the detail view being rebuilt for another dance.
     @Binding var page: Page?
@@ -77,7 +76,21 @@ struct DanceDetailView: View {
     @State private var playingVideo: DanceDetail.Video?
     @State private var describedVideo: DanceDetail.Video?
 
+    @ViewBuilder
     private var list: some View {
+        if summary.isPlanItem {
+            PlanItemPage(
+                summary: summary,
+                notesExpanded: $teachingNotesExpanded,
+                onEditNotes: { page = .teachingNotes },
+                onFullScreenNotes: { page = .fullScreenTeachingNotes }
+            )
+        } else {
+            danceList
+        }
+    }
+
+    private var danceList: some View {
         List {
             if let errorMessage {
                 Text(errorMessage).foregroundStyle(.red)
@@ -155,7 +168,6 @@ struct DanceDetailView: View {
                 info: { summaryPage }
             )
         }
-        .sheet(item: $musicRecording) { MusicMatchView(recording: $0) }
         .toolbar {
             DanceStepperToolbar(model: model)
             ToolbarItem {
@@ -164,22 +176,34 @@ struct DanceDetailView: View {
                         Text("Create a class first")
                     }
                     ForEach(plans) { plan in
-                        Button(plan.name) { plan.append(ClassPlanItem(dance: summary)) }
+                        Button(plan.name) { add(to: plan) }
                     }
                 }
             }
         }
         .onChange(of: siblings, initial: true) { model.siblings = siblings }
         .onChange(of: summary.id) {
+            // Picking another dance from the list beside the detail doesn't go through stepping.
+            followMusic(to: summary.id)
+        }
+        .onChange(of: summary.id, initial: true) {
             playingVideo = nil
             describedVideo = nil
             notesExpanded = false
             showAllPublications = false
-            showAllRecordings = false
             showAllVideos = false
-            teachingNotesExpanded = false
+            // Teaching notes are all a non-dance item has to show.
+            teachingNotesExpanded = summary.isPlanItem
             // Keep teaching notes showing when stepping between cribs.
             if case .crib = page {} else { showingTeachingNotesInCrib = false }
+        }
+        .onChange(of: playingVideo) { _, video in
+            // A video has its own sound.
+            if video != nil { MusicService.shared.stop() }
+        }
+        .onDisappear {
+            // Leaving the dance for good (not for one of its pages or a video) closes the player.
+            if page == nil, playingVideo == nil { MusicService.shared.stop() }
         }
         .onChange(of: page) { oldPage, newPage in
             // Selection was held back while a page was open; catch the host up on return.
@@ -195,6 +219,8 @@ struct DanceDetailView: View {
         .task(id: start.id) {
             // The host's selection isn't touched while a page is pushed (or on iPhone), since changing it rebuilds the pushed detail.
             model.onStep = { dance in
+                // An open player follows to the new dance's recordings.
+                followMusic(to: dance.id)
                 if sizeClass != .compact, page == nil { onSelect?(dance) }
             }
             // Runs again when returning from a pushed page, so only load on first appearance.
@@ -204,6 +230,26 @@ struct DanceDetailView: View {
     }
 
     /// The summary parts that are switched on (`inSummary`, on the main page) or off (the drill-down), in order.
+    /// Dances are added by reference; other items are copied, with their notes, music and attachments.
+    private func add(to plan: ClassPlan) {
+        guard summary.isPlanItem else {
+            plan.append(ClassPlanItem(dance: summary))
+            return
+        }
+        let key = summary.id
+        let source = (try? modelContext.fetch(FetchDescriptor<ClassPlanItem>(predicate: #Predicate { $0.itemKey == key })))?.first
+        let copy = source?.duplicate(in: modelContext) ?? ClassPlanItem(kind: .note, text: summary.name)
+        plan.append(copy)
+    }
+
+    private func followMusic(to id: Int) {
+        let saved = (try? modelContext.fetch(FetchDescriptor<DanceMusic>(
+            predicate: #Predicate { $0.danceID == id },
+            sortBy: [SortDescriptor(\.createdAt)]
+        ))) ?? []
+        Task { await MusicService.shared.follow(danceID: id, saved: saved) }
+    }
+
     private func sections(inSummary: Bool, detail: DanceDetail) -> [DanceDetailSection] {
         orderedSections.filter {
             $0.isSummaryPart && visibleSections.contains($0) == inSummary && hasContent($0, detail)
@@ -226,7 +272,7 @@ struct DanceDetailView: View {
                 !DanceDiagramPreferences.excludedSourceIDs(from: excludedDiagramSources).contains($0.sourceID)
             } ?? false
         case .videos: !detail.videos.isEmpty
-        case .recordings: !detail.recordings.isEmpty
+        case .recordings: true
         case .links: !detail.links.isEmpty
         case .details:
             shown.bars > 0 || !detail.couples.isEmpty || !detail.progression.isEmpty
@@ -289,6 +335,7 @@ struct DanceDetailView: View {
                     Section { ForEach(rows) { rowItem($0, detail: detail) } }
                 }
                 publicationsSection(detail)
+                recordingsListSection(detail)
             } else {
                 ProgressView()
             }
@@ -363,28 +410,7 @@ struct DanceDetailView: View {
                 }
             }
         case .recordings:
-            if !detail.recordings.isEmpty {
-                Section("Recordings") {
-                    ForEach(limited(detail.recordings, showAll: showAllRecordings)) { recording in
-                        Button {
-                            musicRecording = recording
-                        } label: {
-                            HStack {
-                                VStack(alignment: .leading) {
-                                    Text(recording.name).foregroundStyle(.primary)
-                                    Text([recording.artist, recording.album].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
-                                        .font(.subheadline).foregroundStyle(.secondary)
-                                }
-                                Spacer()
-                                Image(systemName: "play.circle")
-                            }
-                        }
-                    }
-                    if detail.recordings.count > Self.collapseThreshold {
-                        expandToggle(isExpanded: $showAllRecordings, total: detail.recordings.count, noun: "Recordings")
-                    }
-                }
-            }
+            DanceMusicSection(detail: detail)
         case .links:
             if !detail.links.isEmpty {
                 Section("Links") {
@@ -482,6 +508,22 @@ struct DanceDetailView: View {
         }
     }
 
+    /// The recordings the database lists for the dance (informational; music is found with "Search for Music").
+    @ViewBuilder
+    private func recordingsListSection(_ detail: DanceDetail) -> some View {
+        if !detail.recordings.isEmpty {
+            Section("Recordings") {
+                ForEach(detail.recordings) { recording in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(recording.name)
+                        Text([recording.artist, recording.album].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+    }
+
     /// Lists up to this many show in full; longer ones collapse to `collapsedCount`.
     private static let collapseThreshold = 5
     private static let collapsedCount = 3
@@ -504,7 +546,7 @@ struct DanceDetailView: View {
     }
 }
 
-private struct DanceTeachingNotesSection: View {
+struct DanceTeachingNotesSection: View {
     let danceID: Int
     @Binding var isExpanded: Bool
     let onEdit: () -> Void
@@ -649,7 +691,7 @@ enum TeachingNotesText {
     }
 }
 
-private struct DanceTeachingNotesEditorView: View {
+struct DanceTeachingNotesEditorView: View {
     let danceID: Int
     let title: String
     let onDelete: () -> Void
@@ -1010,7 +1052,7 @@ private struct DanceTeachingNotesEditorView: View {
     }
 }
 
-private struct FullScreenTeachingNotesView: View {
+struct FullScreenTeachingNotesView: View {
     let title: String
     let danceID: Int
 
@@ -1350,6 +1392,8 @@ final class DanceDetailModel {
         diagramImage = nil
         diagramFailed = false
         loadTask?.cancel()
+        // Plan items aren't in the database.
+        if dance.isPlanItem { return }
         loadTask = Task {
             do {
                 let loaded = try await DanceDatabase.shared.detail(id: dance.id)
@@ -1466,7 +1510,7 @@ private struct SwipeToStep: ViewModifier {
             DragGesture(minimumDistance: 20)
                 .onChanged { drag in
                     let across = drag.translation.width
-                    guard isEnabled, !settling, abs(across) > abs(drag.translation.height) * 2 else { return }
+                    guard isEnabled, !settling, !RowSwipe.claims(drag), abs(across) > abs(drag.translation.height) * 2 else { return }
                     let direction = across < 0 ? 1 : -1
                     let target = neighbour(direction)
                     if preview?.id != target?.id { preview = target }
@@ -1476,7 +1520,7 @@ private struct SwipeToStep: ViewModifier {
                 .onEnded { drag in
                     let across = drag.translation.width
                     let step = across < 0 ? 1 : -1
-                    guard isEnabled, !settling, abs(across) > abs(drag.translation.height) * 2, abs(across) > 80, canMove(step) else {
+                    guard isEnabled, !settling, !RowSwipe.claims(drag), abs(across) > abs(drag.translation.height) * 2, abs(across) > 80, canMove(step) else {
                         withAnimation(.spring(duration: 0.3)) { offset = 0 } completion: { if !settling { preview = nil } }
                         return
                     }
@@ -1502,10 +1546,14 @@ private struct SwipeToStep: ViewModifier {
 private struct DanceStepperToolbar: ToolbarContent {
     let model: DanceDetailModel
     var showsTeachingNotesEdit = false
+    var showsMusic = false
     var onEditTeachingNotes: () -> Void = {}
 
     var body: some ToolbarContent {
         ToolbarItemGroup {
+            if showsMusic {
+                DanceMusicMenu(danceID: model.shown.id)
+            }
             if showsTeachingNotesEdit {
                 Button("Edit Teaching Notes", systemImage: "pencil", action: onEditTeachingNotes)
                     .accessibilityIdentifier("edit-teaching-notes-toolbar")
@@ -1569,9 +1617,23 @@ private struct DancePageView<Info: View>: View {
         if case .teachingNotes = page { true } else { false }
     }
 
+    private var isCrib: Bool {
+        if case .crib = page { true } else { false }
+    }
+
+    private var isTeachingNotesPage: Bool {
+        switch page {
+        case .teachingNotes, .fullScreenTeachingNotes: true
+        default: false
+        }
+    }
+
     var body: some View {
         let summary = model.summary
         Group {
+            if summary.isPlanItem, !isTeachingNotesPage {
+                missing("Nothing Here", systemImage: "square.dashed")
+            } else {
             switch page {
             case .info:
                 info()
@@ -1622,8 +1684,11 @@ private struct DancePageView<Info: View>: View {
                     ProgressView().navigationTitle(summary.displayName)
                 }
             }
+            }
         }
         .swipeToStep(model, page: page, isEnabled: !isEditingNotes && !isPreview)
+        .onAppear { if isCrib && !isPreview { MusicService.shared.lockSongChanges() } }
+        .onDisappear { if isCrib && !isPreview { MusicService.shared.unlockSongChanges() } }
         .toolbar {
             if isPreview {
                 // The real page supplies the toolbar.
@@ -1636,6 +1701,7 @@ private struct DancePageView<Info: View>: View {
                 DanceStepperToolbar(
                     model: model,
                     showsTeachingNotesEdit: showsTeachingNotesEdit,
+                    showsMusic: { if case .crib = page { true } else { false } }(),
                     onEditTeachingNotes: onEditTeachingNotes
                 )
             }
