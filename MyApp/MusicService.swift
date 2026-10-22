@@ -76,6 +76,45 @@ final class MusicService {
         return Array(try await request.response().songs)
     }
 
+    /// The playlists in the user's library, by name.
+    func libraryPlaylists() async throws -> [Playlist] {
+        guard await requestAuthorization() else { throw MusicServiceError.notAuthorized }
+        var request = MusicLibraryRequest<Playlist>()
+        request.sort(by: \.name, ascending: true)
+        return Array(try await request.response().items)
+    }
+
+    /// The songs in a playlist, in playlist order.
+    func songs(in playlist: Playlist) async throws -> [Song] {
+        guard await requestAuthorization() else { throw MusicServiceError.notAuthorized }
+        // Loading a playlist's tracks can fail depending on how the playlist was fetched, so try the
+        // other routes (its entries, then a fresh library lookup) before giving up.
+        var lastError: Error?
+        do {
+            let detailed = try await playlist.with([.tracks])
+            return (detailed.tracks ?? []).compactMap { track in
+                if case .song(let song) = track { song } else { nil }
+            }
+        } catch { lastError = error }
+        do {
+            let detailed = try await playlist.with([.entries])
+            return (detailed.entries ?? []).compactMap { entry in
+                if case .song(let song) = entry.item { song } else { nil }
+            }
+        } catch { lastError = error }
+        do {
+            var request = MusicLibraryRequest<Playlist>()
+            request.filter(matching: \.id, equalTo: playlist.id)
+            if let fresh = try await request.response().items.first {
+                let detailed = try await fresh.with([.entries])
+                return (detailed.entries ?? []).compactMap { entry in
+                    if case .song(let song) = entry.item { song } else { nil }
+                }
+            }
+        } catch { lastError = error }
+        throw lastError ?? MusicServiceError.notAuthorized
+    }
+
     func play(_ song: Song) async {
         await play([song], startingAt: song)
     }

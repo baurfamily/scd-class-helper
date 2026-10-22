@@ -23,6 +23,8 @@ struct DanceMusicSection: View {
     @Query private var songs: [DanceMusic]
     @State private var music = MusicService.shared
     @State private var showingSearch = false
+    @State private var showingFreeSearch = false
+    @State private var showingPlaylists = false
 
     init(detail: DanceDetail) {
         self.init(source: .dance(detail))
@@ -36,13 +38,27 @@ struct DanceMusicSection: View {
 
     var body: some View {
         Section("Recordings") {
-            Button("Search for Music", systemImage: "magnifyingglass") { showingSearch = true }
-                .sheet(isPresented: $showingSearch) {
-                    switch source {
-                    case .dance(let detail): MusicSearchView(detail: detail, saved: songs)
-                    case .item(let key, let title): FreeMusicSearchView(key: key, initialTerm: title, saved: songs)
-                    }
+            Menu("Choose Music", systemImage: "music.note.list") {
+                if case .dance = source {
+                    Button("Suggested for This Dance", systemImage: "wand.and.stars") { showingSearch = true }
                 }
+                Button("Search Music", systemImage: "magnifyingglass") {
+                    if case .dance = source { showingFreeSearch = true } else { showingSearch = true }
+                }
+                Button("From a Playlist", systemImage: "music.note.list") { showingPlaylists = true }
+            }
+            .sheet(isPresented: $showingSearch) {
+                switch source {
+                case .dance(let detail): MusicSearchView(detail: detail, saved: songs)
+                case .item(let key, let title): FreeMusicSearchView(key: key, initialTerm: title, saved: songs)
+                }
+            }
+            .sheet(isPresented: $showingFreeSearch) {
+                FreeMusicSearchView(key: source.key, initialTerm: "", saved: songs)
+            }
+            .sheet(isPresented: $showingPlaylists) {
+                PlaylistMusicPickerView(key: source.key, saved: songs)
+            }
             ForEach(songs) { song in
                 Button {
                     Task { await music.play(saved: songs, startingAt: song) }

@@ -13,7 +13,7 @@ nonisolated enum MusicMatching {
 
         var title: String {
             switch self {
-            case .official: "Official Recordings"
+            case .official: "Best Matches"
             case .nameAndSize: "Same Name, with Size"
             case .nameOnly: "Same Name, Other Bands"
             case .typeAndSize: "Matching Type and Size"

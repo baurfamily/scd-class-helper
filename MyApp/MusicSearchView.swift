@@ -116,12 +116,27 @@ struct MusicSearchView: View {
     @State private var model = MusicSearchModel()
     @State private var music = MusicService.shared
     @State private var selected: Set<String>
+    @State private var filterText = ""
+    @State private var libraryOnly = false
 
     init(detail: DanceDetail, saved: [DanceMusic]) {
         self.detail = detail
         self.saved = saved
         _selected = State(initialValue: Set(saved.map(\.songID)))
     }
+
+    /// Results narrowed by the filter text (title, artist or album) and the library toggle.
+    private func filtered(_ candidates: [MusicSearchModel.Candidate]) -> [MusicSearchModel.Candidate] {
+        let words = filterText.lowercased().split(separator: " ")
+        return candidates.filter { candidate in
+            if libraryOnly && !candidate.isLibrary { return false }
+            let song = candidate.song
+            let haystack = "\(song.title) \(song.artistName) \(song.albumTitle ?? "")".lowercased()
+            return words.allSatisfy { haystack.contains($0) }
+        }
+    }
+
+    private var isFiltering: Bool { libraryOnly || !filterText.trimmingCharacters(in: .whitespaces).isEmpty }
 
     var body: some View {
         NavigationStack {
@@ -130,7 +145,8 @@ struct MusicSearchView: View {
                     Text(errorMessage).foregroundStyle(.red)
                 }
                 ForEach(MusicMatching.Category.allCases) { category in
-                    if let candidates = model.results[category], !candidates.isEmpty {
+                    let candidates = filtered(model.results[category] ?? [])
+                    if !candidates.isEmpty {
                         Section {
                             ForEach(candidates) { row($0) }
                         } header: {
@@ -145,14 +161,21 @@ struct MusicSearchView: View {
                 } else if !model.hasResults, model.errorMessage == nil {
                     ContentUnavailableView("No Music Found", systemImage: "music.note.slash",
                                            description: Text("Nothing in Apple Music or your library matched this dance."))
+                } else if isFiltering, model.hasResults, MusicMatching.Category.allCases.allSatisfy({ filtered(model.results[$0] ?? []).isEmpty }) {
+                    ContentUnavailableView("No Matches", systemImage: "line.3.horizontal.decrease.circle",
+                                           description: Text("Nothing in the suggestions matches your filter."))
                 }
             }
-            .navigationTitle("Search for Music")
+            .searchable(text: $filterText, prompt: "Filter suggestions")
+            .navigationTitle("Suggested Music")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem {
+                    Toggle("My Library Only", systemImage: "music.note.house", isOn: $libraryOnly)
+                }
                 ToolbarItem(placement: .confirmationAction) { Button("Save") { save(); dismiss() } }
             }
             .task { await model.search(detail: detail) }
@@ -261,6 +284,14 @@ struct FreeMusicSearchView: View {
     @State private var music = MusicService.shared
     @State private var selected: Set<String>
     @State private var term: String
+    /// The term the current results are for, so "no results" isn't shown for text that hasn't been searched yet.
+    @State private var searchedTerm = ""
+
+    private func runSearch() async {
+        let current = term.trimmingCharacters(in: .whitespacesAndNewlines)
+        await model.search(term: current)
+        searchedTerm = current
+    }
 
     init(key: Int, initialTerm: String, saved: [DanceMusic]) {
         self.key = key
@@ -280,7 +311,7 @@ struct FreeMusicSearchView: View {
             List {
                 Section {
                     TextField("Search Apple Music and your library", text: $term)
-                        .onSubmit { Task { await model.search(term: term) } }
+                        .onSubmit { Task { await runSearch() } }
                         #if os(iOS)
                         .submitLabel(.search)
                         #endif
@@ -315,8 +346,8 @@ struct FreeMusicSearchView: View {
                 }
                 if model.isSearching {
                     HStack { Spacer(); ProgressView(); Spacer() }
-                } else if model.freeResults.isEmpty, model.errorMessage == nil, !term.isEmpty {
-                    ContentUnavailableView.search(text: term)
+                } else if model.freeResults.isEmpty, model.errorMessage == nil, !searchedTerm.isEmpty {
+                    ContentUnavailableView.search(text: searchedTerm)
                 }
             }
             .navigationTitle("Search for Music")
@@ -327,7 +358,7 @@ struct FreeMusicSearchView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("Save") { save(); dismiss() } }
             }
-            .task { await model.search(term: term) }
+            .task { await runSearch() }
             .onDisappear { music.stopPreview() }
         }
         #if os(macOS)
