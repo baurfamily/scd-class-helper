@@ -28,7 +28,15 @@ struct SummariesSection: View {
     @AppStorage(BookTracking.key) private var trackBooks = true
     @State private var needed: BooksNeeded?
     @Query private var teachingNotes: [DanceTeachingNote]
+    @Query(sort: \DanceMusic.createdAt) private var allMusic: [DanceMusic]
 
+    /// The dances in list order with the songs picked for each; dances without music are left out.
+    private var playlist: [RecordingsPlaylistView.Entry] {
+        let byDance = Dictionary(grouping: allMusic, by: \.danceID)
+        return dances.enumerated().compactMap { index, dance in
+            byDance[dance.id].map { RecordingsPlaylistView.Entry(id: index, dance: dance, songs: $0) }
+        }
+    }
     private var kinds: [SummaryKind] {
         let ids = Set(dances.map(\.id))
         let hasNotes = teachingNotes.contains { ids.contains($0.danceID) && TeachingNotesText.hasContent($0) }
@@ -52,6 +60,13 @@ struct SummariesSection: View {
                         ListSummaryView(kind: kind, listName: listName, items: items)
                     } label: {
                         Label(kind.rawValue, systemImage: kind.icon)
+                    }
+                }
+                if !playlist.isEmpty {
+                    NavigationLink {
+                        RecordingsPlaylistView(listName: listName, entries: playlist)
+                    } label: {
+                        Label("Recordings", systemImage: "music.note.list")
                     }
                 }
                 if trackBooks {

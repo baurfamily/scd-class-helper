@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import MusicKit
 import Observation
@@ -12,6 +13,27 @@ final class MusicService {
     private(set) var nowPlaying: Song?
     private(set) var isPlaying = false
     private(set) var errorMessage: String?
+    private(set) var playbackTime: TimeInterval = 0
+    private(set) var duration: TimeInterval = 0
+    private(set) var queueCount = 0
+
+    /// Screens that must not change the song (the crib, while teaching) hold a lock while they're showing.
+    private var songLocks = 0
+    var locksSongChanges: Bool { songLocks > 0 }
+    func lockSongChanges() { songLocks += 1 }
+    func unlockSongChanges() { songLocks = max(0, songLocks - 1) }
+    /// Pausing also goes back to the start of the song.
+    var rewindOnPause = UserDefaults.standard.object(forKey: "musicRewindOnPause") as? Bool ?? true {
+        didSet { UserDefaults.standard.set(rewindOnPause, forKey: "musicRewindOnPause") }
+    }
+
+    /// Playback speed, 0.75 to 1.25; kept across songs and applied whenever playback starts.
+    private(set) var playbackRate: Double = 1.0
+
+    func setPlaybackRate(_ rate: Double) {
+        playbackRate = min(1.25, max(0.75, rate))
+        player.state.playbackRate = Float(playbackRate)
+    }
 
     private let player = ApplicationMusicPlayer.shared
     private var monitorTask: Task<Void, Never>?
@@ -55,11 +77,34 @@ final class MusicService {
     }
 
     func play(_ song: Song) async {
+        await play([song], startingAt: song)
+    }
+
+    /// Plays the songs the user saved, in order, starting at `first`.
+    func play(saved: [DanceMusic], startingAt first: DanceMusic? = nil) async {
+        stopPreview()
+        var songs: [Song] = []
+        var start: Song?
+        for item in saved {
+            guard let song = await song(for: item) else { continue }
+            songs.append(song)
+            if item === first, start == nil { start = song }
+        }
+        guard !songs.isEmpty else {
+            errorMessage = "Those songs couldn't be found. They may no longer be in Apple Music or your library."
+            return
+        }
+        await play(songs, startingAt: start ?? songs[0])
+    }
+
+    private func play(_ songs: [Song], startingAt start: Song) async {
         do {
             guard await requestAuthorization() else { throw MusicServiceError.notAuthorized }
-            player.queue = [song]
+            stopPreview()
+            player.queue = ApplicationMusicPlayer.Queue(for: songs, startingAt: start)
             try await player.play()
-            nowPlaying = song
+            player.state.playbackRate = Float(playbackRate)
+            nowPlaying = start
             isPlaying = true
             errorMessage = nil
             startMonitoring()
@@ -68,13 +113,73 @@ final class MusicService {
         }
     }
 
-    /// Keeps `isPlaying` in sync with the system player (pauses from elsewhere, end of song).
+    /// Looks a saved song up again, in the library or the catalog.
+    private func song(for saved: DanceMusic) async -> Song? {
+        let id = MusicItemID(saved.songID)
+        for inLibrary in [saved.isLibrary, !saved.isLibrary] {
+            if inLibrary {
+                var request = MusicLibraryRequest<Song>()
+                request.filter(matching: \.id, equalTo: id)
+                if let song = try? await request.response().items.first { return song }
+            } else {
+                let request = MusicCatalogResourceRequest<Song>(matching: \.id, equalTo: id)
+                if let song = try? await request.response().items.first { return song }
+            }
+        }
+        return nil
+    }
+
+    // MARK: Previews
+
+    private(set) var previewingID: MusicItemID?
+    private var previewPlayer: AVPlayer?
+
+    /// Plays a short clip of the song without disturbing the main queue; library songs have no clip, so they play in full.
+    func togglePreview(_ song: Song) async {
+        if previewingID == song.id {
+            stopPreview()
+            return
+        }
+        stopPreview()
+        guard let url = song.previewAssets?.first?.url else {
+            await play(song)
+            return
+        }
+        player.pause()
+        isPlaying = false
+        #if os(iOS)
+        try? AVAudioSession.sharedInstance().setCategory(.playback)
+        #endif
+        let item = AVPlayerItem(url: url)
+        let preview = AVPlayer(playerItem: item)
+        previewPlayer = preview
+        previewingID = song.id
+        preview.play()
+        Task { [weak self] in
+            _ = try? await NotificationCenter.default.notifications(named: .AVPlayerItemDidPlayToEndTime, object: item).first { _ in true }
+            if self?.previewPlayer === preview { self?.stopPreview() }
+        }
+    }
+
+    func stopPreview() {
+        previewPlayer?.pause()
+        previewPlayer = nil
+        previewingID = nil
+    }
+
+    /// Keeps the state in sync with the system player (pauses from elsewhere, next song in the queue, end of the queue).
     private func startMonitoring() {
         monitorTask?.cancel()
         monitorTask = Task { [weak self] in
             while !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(500))
+                try? await Task.sleep(for: .milliseconds(250))
                 guard let self, self.nowPlaying != nil else { return }
+                if case .song(let current)? = self.player.queue.currentEntry?.item, current.id != self.nowPlaying?.id {
+                    self.nowPlaying = current
+                }
+                self.playbackTime = self.player.playbackTime
+                self.duration = self.nowPlaying?.duration ?? 0
+                self.queueCount = self.player.queue.entries.count
                 switch self.player.state.playbackStatus {
                 case .playing:
                     self.isPlaying = true
@@ -95,8 +200,11 @@ final class MusicService {
             if isPlaying {
                 player.pause()
                 isPlaying = false
+                // When teaching, pausing usually means going back to the top of the piece.
+                if rewindOnPause { seek(to: 0) }
             } else {
                 try await player.play()
+                player.state.playbackRate = Float(playbackRate)
                 isPlaying = true
             }
         } catch {
@@ -104,11 +212,39 @@ final class MusicService {
         }
     }
 
+    func seek(to time: TimeInterval) {
+        let target = max(0, min(time, duration > 0 ? duration : time))
+        player.playbackTime = target
+        playbackTime = target
+    }
+
+    /// Back to the start of the current song, playing or paused.
+    func restart() { seek(to: 0) }
+
+    func skipToNext() async {
+        guard !locksSongChanges else { return }
+        try? await player.skipToNextEntry()
+    }
+
+    /// Restarts the song, or goes to the one before when already near its start.
+    func skipToPrevious() async {
+        guard !locksSongChanges else { return }
+        if playbackTime > 3 || queueCount < 2 {
+            restart()
+        } else {
+            try? await player.skipToPreviousEntry()
+        }
+    }
+
     func stop() {
+        stopPreview()
         monitorTask?.cancel()
         player.stop()
         nowPlaying = nil
         isPlaying = false
+        playbackTime = 0
+        duration = 0
+        queueCount = 0
     }
 }
 
