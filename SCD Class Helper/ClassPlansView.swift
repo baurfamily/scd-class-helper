@@ -331,14 +331,7 @@ struct ClassPlansView: View {
         .exportDataFile(document: $exportDocument, filename: exportName)
         #if os(iOS)
         .sheet(isPresented: $showingSettings) {
-            NavigationStack {
-                DatabaseSettingsView()
-                    .toolbar {
-                        ToolbarItem(placement: .confirmationAction) {
-                            Button("Done") { showingSettings = false }
-                        }
-                    }
-            }
+            DatabaseSettingsView(onDone: { showingSettings = false })
         }
         #endif
         .sheet(isPresented: $showingNew, onDismiss: {

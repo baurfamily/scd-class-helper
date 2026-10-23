@@ -24,7 +24,7 @@ import SwiftData
         .modelContainer(PersonalData.container)
         #if os(macOS)
         Settings {
-            NavigationStack { DatabaseSettingsView() }
+            DatabaseSettingsView()
                 .environment(updater)
                 .frame(width: 480, height: 440)
         }

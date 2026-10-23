@@ -27,7 +27,7 @@ struct ContentView: View {
 
     var body: some View {
         Group {
-            if updater.state == .ready {
+            if updater.state == .ready || updater.hasBeenReady {
                 TabView(selection: tabSelection) {
                     Tab("My Lists", systemImage: "list.bullet.clipboard", value: AppTab.lists) {
                         ClassPlansView()
