@@ -60,7 +60,7 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
 
     @MainActor
     func testLaunchShowsAllTabs() {
-        for name in ["My Lists", "Books", "Dances", "Public Lists"] {
+        for name in ["My Lists", "Dances", "Books", "Public Lists"] {
             XCTAssertTrue(tab(name).waitForExistence(timeout: 30), "Missing tab \(name)\n\(app.debugDescription)")
         }
         XCTAssertFalse(app.tabBars.buttons["More"].exists, "iPhone tabs should fit without a More tab")

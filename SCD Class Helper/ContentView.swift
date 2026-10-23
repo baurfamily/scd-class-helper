@@ -6,7 +6,7 @@ struct ContentView: View {
     @Environment(\.modelContext) private var modelContext
 
     private enum AppTab: String {
-        case lists, books, dances, publicLists
+        case lists, dances, books, publicLists
     }
 
     /// The tab the user last had open; the first launch opens My Lists.
@@ -32,13 +32,13 @@ struct ContentView: View {
                     Tab("My Lists", systemImage: "list.bullet.clipboard", value: AppTab.lists) {
                         ClassPlansView()
                     }
+                    Tab("Dances", systemImage: "figure.dance", value: AppTab.dances) {
+                        DanceSearchView()
+                    }
                     if trackBooks {
                         Tab("Books", systemImage: "books.vertical", value: AppTab.books) {
                             PublicationsView()
                         }
-                    }
-                    Tab("Dances", systemImage: "figure.dance", value: AppTab.dances) {
-                        DanceSearchView()
                     }
                     Tab("Public Lists", systemImage: "magnifyingglass", value: AppTab.publicLists) {
                         PublicListsView()
