@@ -36,9 +36,9 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
-		000000000000000000000010 /* MyApp */ = {
+		000000000000000000000010 /* SCD Class Helper */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
-			path = MyApp;
+			path = "SCD Class Helper";
 			sourceTree = "<group>";
 		};
 		3FF671413085351D00249ABE /* SCD Class Helper Tests */ = {
@@ -78,7 +78,7 @@
 			children = (
 				3F1291323081D3F300206C72 /* SCD Class Helper.entitlements */,
 				3F129125307F344400206C72 /* SCD-Class-Helper-Info.plist */,
-				000000000000000000000010 /* MyApp */,
+				000000000000000000000010 /* SCD Class Helper */,
 				3FF671413085351D00249ABE /* SCD Class Helper Tests */,
 				3FF6714E3085354700249ABE /* SCD Class Helper UI Tests */,
 				000000000000000000000020 /* Products */,
@@ -109,7 +109,7 @@
 			buildRules = (
 			);
 			fileSystemSynchronizedGroups = (
-				000000000000000000000010 /* MyApp */,
+				000000000000000000000010 /* SCD Class Helper */,
 			);
 			name = "SCD Class Helper";
 			packageProductDependencies = (
