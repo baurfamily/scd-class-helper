@@ -60,7 +60,7 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
 
     @MainActor
     func testLaunchShowsAllTabs() {
-        for name in ["My Lists", "Books", "Dances", "Public Lists"] {
+        for name in ["My Lists", "Dances", "Books", "Public Lists"] {
             XCTAssertTrue(tab(name).waitForExistence(timeout: 30), "Missing tab \(name)\n\(app.debugDescription)")
         }
         XCTAssertFalse(app.tabBars.buttons["More"].exists, "iPhone tabs should fit without a More tab")
@@ -71,24 +71,21 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
         tab("My Lists").tap()
         expectNavBar("My Lists")
         app.buttons["Settings"].tap()
-        expectNavBar("Settings")
+        expectNavBar("About")
+        tab("Database").tap()
+        expectNavBar("Database")
         XCTAssertTrue(app.staticTexts["Publications"].waitForExistence(timeout: 10), "Missing publication stats\n\(app.debugDescription)")
-        XCTAssertLessThan(
-            app.staticTexts["Dance Details"].frame.minY,
-            app.staticTexts["Crib order"].frame.minY,
-            "Crib preferences should follow dance-detail settings"
-        )
-        XCTAssertLessThan(
-            app.staticTexts["Crib order"].frame.minY,
-            app.staticTexts["Diagram order"].frame.minY,
-            "Diagram preferences should follow crib preferences"
-        )
+        tab("Display").tap()
+        expectNavBar("Display")
+        app.buttons["Cribs"].tap()
+        expectNavBar("Cribs")
+        app.navigationBars.buttons["Display"].tap()
+        app.buttons["Diagrams"].tap()
+        expectNavBar("Diagrams")
+        app.navigationBars.buttons["Display"].tap()
+        expectNavBar("Display")
         let resetButton = app.buttons["Reset defaults"].firstMatch
-        var swipes = 0
-        while !resetButton.isHittable && swipes < 5 {
-            app.swipeUp()
-            swipes += 1
-        }
+        XCTAssertTrue(resetButton.waitForExistence(timeout: 10))
         resetButton.tap()
         XCTAssertTrue(app.buttons["userRole.cancel"].exists)
         app.buttons["userRole.teacher"].tap()

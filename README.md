@@ -16,11 +16,11 @@ A SwiftUI app (macOS, iPad, iPhone) for Scottish Country Dance teachers to searc
 
 ## Building
 
-Open `SCD Class Helper.xcodeproj` in Xcode and run the `MyApp` scheme (macOS, iPad or iPhone). Command line:
+Open `SCD Class Helper.xcodeproj` in Xcode and run the `SCD Class Helper` scheme (macOS, iPad or iPhone). Command line:
 
 ```sh
-xcodebuild -project "SCD Class Helper.xcodeproj" -scheme MyApp -destination 'platform=macOS' build
-xcodebuild -project "SCD Class Helper.xcodeproj" -scheme MyApp -destination 'generic/platform=iOS Simulator' build
+xcodebuild -project "SCD Class Helper.xcodeproj" -scheme "SCD Class Helper" -destination 'platform=macOS' build
+xcodebuild -project "SCD Class Helper.xcodeproj" -scheme "SCD Class Helper" -destination 'generic/platform=iOS Simulator' build
 ```
 
 You will need your own signing team, and your own iCloud container and MusicKit capability if you want those features. In debug builds the app does not download from the Strathspey server unless you opt in:
@@ -31,17 +31,17 @@ defaults write net.baurhome.SCDClassHelper allowServerDownload -bool YES
 
 ## Testing
 
-Unit tests (Swift Testing) and UI tests (XCUITest) run from the `MyApp` scheme. Currently they target iPhone; Mac and iPad have not been covered yet.
+Unit tests (Swift Testing) and UI tests (XCUITest) run from the `SCD Class Helper` scheme. Currently they target iPhone; Mac and iPad have not been covered yet.
 
 ```sh
-xcodebuild -project "SCD Class Helper.xcodeproj" -scheme MyApp \
+xcodebuild -project "SCD Class Helper.xcodeproj" -scheme "SCD Class Helper" \
   -destination 'platform=iOS Simulator,name=iPhone 17' \
   -parallel-testing-enabled NO test
 ```
 
 Use `-only-testing:"SCD Class HelperTests"` or `-only-testing:"SCD Class Helper UI Tests"` to run one target.
 
-The UI tests launch the app with `-UITesting` (debug builds only). In that mode the app uses a small built-in fixture database and a seeded in-memory personal store, with no network access, no iCloud and no writes to your real data. The fixture lives in `MyApp/TestSupport.swift` and is also used by the unit tests.
+The UI tests launch the app with `-UITesting` (debug builds only). In that mode the app uses a small built-in fixture database and a seeded in-memory personal store, with no network access, no iCloud and no writes to your real data. The fixture lives in `SCD Class Helper/TestSupport.swift` and is also used by the unit tests.
 
 ## Other sites and services
 

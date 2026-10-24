@@ -1507,7 +1507,7 @@ private struct SwipeToStep: ViewModifier {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .onChange(of: model.detail?.summary.id) { if settling, model.detail != nil { finishSettling() } }
         .simultaneousGesture(
-            DragGesture(minimumDistance: 20)
+            DragGesture(minimumDistance: 20, coordinateSpace: .global)
                 .onChanged { drag in
                     let across = drag.translation.width
                     guard isEnabled, !settling, !RowSwipe.claims(drag), abs(across) > abs(drag.translation.height) * 2 else { return }

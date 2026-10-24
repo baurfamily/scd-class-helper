@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct DatabaseSettingsView: View {
+    /// Set when shown in a sheet; adds a Done button to each tab.
+    var onDone: (() -> Void)?
     @Environment(DatabaseUpdater.self) private var updater
     @AppStorage(DanceDetailSection.orderKey) private var sectionOrder = DanceDetailSection.defaultOrderStorage
     @AppStorage(DanceDetailSection.visibilityKey) private var visibleSectionStorage = DanceDetailSection.defaultVisibleStorage
@@ -69,98 +71,10 @@ struct DatabaseSettingsView: View {
     }
 
     var body: some View {
-        List {
-            Section {
-                Button("Reset defaults", systemImage: "arrow.counterclockwise") {
-                    showingRolePrompt = true
-                }
-            }
-            Section {
-                sectionToggles(summaryParts)
-            } header: {
-                Text("Dance Summary")
-            } footer: {
-                Text("On shows it in the Summary section of the dance's page; off moves it to the Summary page.")
-            }
-            Section {
-                sectionToggles(detailParts)
-            } header: {
-                Text("Dance Info")
-            } footer: {
-                Text("Off hides it.")
-            }
-            Section {
-                Toggle("Details for Non-Dance Items", isOn: $showsItemDetails)
-                    .accessibilityIdentifier("showsItemDetails")
-            } footer: {
-                Text("Lets headings, notes, steps and other class items open their own page with music, teaching notes and an attachment. Off hides the arrow and skips them when stepping.")
-            }
-            Section {
-                Toggle("Track Books", isOn: $trackBooks)
-                    .accessibilityIdentifier("trackBooks")
-            } footer: {
-                Text("Shows the Books tab, the My Books Only filter and Books Needed. Your collections are kept when this is off.")
-            }
-            Section("Crib order") {
-                ForEach(orderedCribSources) { source in
-                    sourceToggle(source)
-                }
-                .onMove { source, destination in
-                    var reordered = orderedCribSources
-                    reordered.move(fromOffsets: source, toOffset: destination)
-                    cribOrder = DanceCribPreferences.storageValue(for: reordered.map(\.id))
-                }
-            }
-            .headerProminence(.increased)
-            Section("Diagram order") {
-                ForEach(orderedDiagramSources) { source in
-                    diagramSourceToggle(source)
-                }
-                .onMove { source, destination in
-                    var reordered = orderedDiagramSources
-                    reordered.move(fromOffsets: source, toOffset: destination)
-                    diagramOrder = DanceDiagramPreferences.storageValue(for: reordered.map(\.id))
-                }
-            }
-            .headerProminence(.increased)
-            Section("Dance Database") {
-                if let version = updater.dumpVersion {
-                    LabeledContent("Data from", value: formatted(version))
-                }
-                LabeledContent("Dances", value: updater.danceCount.formatted())
-                LabeledContent("Publications", value: updater.publicationCount.formatted())
-                LabeledContent("RSCDS Publications", value: updater.rscdsPublicationCount.formatted())
-                if let source = updater.source {
-                    LabeledContent("Downloaded from", value: source)
-                }
-                if let status = updater.updateStatus {
-                    Text(status).font(.footnote).foregroundStyle(.secondary)
-                }
-                if let note = updater.sharedCopyNote, updater.source == "Strathspey server" {
-                    Text(note).font(.footnote).foregroundStyle(.secondary)
-                }
-                Button("Update Now", systemImage: "arrow.down.circle") {
-                    Task { await updater.update() }
-                }
-                .disabled(updater.state == .downloading || updater.state == .importing)
-                if updater.state == .downloading { ProgressView("Downloading…", value: updater.progress) }
-                if updater.state == .importing { ProgressView("Importing…", value: updater.progress) }
-                if let error = updater.lastUpdateError {
-                    Text("Last update failed: \(error)").foregroundStyle(.red).textSelection(.enabled)
-                }
-            }
-            Section("Attribution") {
-                Text("Dance data from the Strathspey Scottish Country Dance Database (my.strathspey.org), licensed under Creative Commons Attribution 3.0 Germany.")
-                    .font(.footnote)
-            }
-        }
-        .navigationTitle("Settings")
-        .toolbar {
-            #if os(iOS)
-            ToolbarItem(placement: .primaryAction) {
-                EditButton()
-            }
-            #endif
+        TabView {
+            Tab("About", systemImage: "info.circle") { aboutTab }
+            Tab("Display", systemImage: "slider.horizontal.3") { displayTab }
+            Tab("Database", systemImage: "externaldrive") { databasePage }
         }
         .sheet(isPresented: $showingRolePrompt) {
             UserRolePrompt(onCancel: { showingRolePrompt = false }) { role in
@@ -181,6 +95,174 @@ struct DatabaseSettingsView: View {
             let normalizedDiagramOrder = DanceDiagramPreferences.orderedSources(diagrams, from: diagramOrder).map(\.id)
             let diagramStorage = DanceDiagramPreferences.storageValue(for: normalizedDiagramOrder)
             if diagramOrder != diagramStorage { diagramOrder = diagramStorage }
+        }
+    }
+
+    private var aboutTab: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Text("SCD Class Helper helps Scottish country dance teachers and dancers plan classes and functions, browse dances, cribs, diagrams and music, and keep track of the books they own.")
+                    if let appVersion {
+                        LabeledContent("Version", value: appVersion)
+                    }
+                }
+                Section("Attribution") {
+                    attributionText
+                }
+            }
+            .navigationTitle("About")
+            .settingsDoneButton(onDone)
+        }
+    }
+
+    private var displayTab: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Button("Reset defaults", systemImage: "arrow.counterclockwise") {
+                        showingRolePrompt = true
+                    }
+                } footer: {
+                    Text("Asks your role again and restores the default settings.")
+                }
+                Section {
+                    NavigationLink("Info", destination: infoPage)
+                    NavigationLink("Summary", destination: summaryPage)
+                    NavigationLink("Other", destination: otherPage)
+                    NavigationLink("Cribs", destination: cribsPage)
+                    NavigationLink("Diagrams", destination: diagramsPage)
+                }
+            }
+            .navigationTitle("Display")
+            .settingsDoneButton(onDone)
+        }
+    }
+
+    private var appVersion: String? {
+        let info = Bundle.main.infoDictionary
+        guard let version = info?["CFBundleShortVersionString"] as? String else { return nil }
+        guard let build = info?["CFBundleVersion"] as? String else { return version }
+        return "\(version) (\(build))"
+    }
+
+    private var attributionText: some View {
+        Text("Dance data from the Strathspey Scottish Country Dance Database (my.strathspey.org), licensed under Creative Commons Attribution 3.0 Germany.")
+            .font(.footnote)
+    }
+
+    private var summaryPage: some View {
+        List {
+            Section {
+                sectionToggles(summaryParts)
+            } footer: {
+                Text("On shows it in the Summary section of the dance's page; off moves it to the Summary page.")
+            }
+        }
+        .navigationTitle("Summary")
+        .reorderable()
+    }
+
+    private var infoPage: some View {
+        List {
+            Section {
+                sectionToggles(detailParts)
+            } footer: {
+                Text("Off hides it.")
+            }
+        }
+        .navigationTitle("Info")
+        .reorderable()
+    }
+
+    private var otherPage: some View {
+        List {
+            Section {
+                Toggle("Details for Non-Dance Items", isOn: $showsItemDetails)
+                    .accessibilityIdentifier("showsItemDetails")
+            } footer: {
+                Text("Lets headings, notes, steps and other class items open their own page with music, teaching notes and an attachment. Off hides the arrow and skips them when stepping.")
+            }
+            Section {
+                Toggle("Track Books", isOn: $trackBooks)
+                    .accessibilityIdentifier("trackBooks")
+            } footer: {
+                Text("Shows the Books tab, the My Books Only filter and Books Needed. Your collections are kept when this is off.")
+            }
+        }
+        .navigationTitle("Other")
+    }
+
+    private var cribsPage: some View {
+        List {
+            Section {
+                ForEach(orderedCribSources) { source in
+                    sourceToggle(source)
+                }
+                .onMove { source, destination in
+                    var reordered = orderedCribSources
+                    reordered.move(fromOffsets: source, toOffset: destination)
+                    cribOrder = DanceCribPreferences.storageValue(for: reordered.map(\.id))
+                }
+            } footer: {
+                Text("Cribs are shown in this order; off hides a source.")
+            }
+        }
+        .navigationTitle("Cribs")
+        .reorderable()
+    }
+
+    private var diagramsPage: some View {
+        List {
+            Section {
+                ForEach(orderedDiagramSources) { source in
+                    diagramSourceToggle(source)
+                }
+                .onMove { source, destination in
+                    var reordered = orderedDiagramSources
+                    reordered.move(fromOffsets: source, toOffset: destination)
+                    diagramOrder = DanceDiagramPreferences.storageValue(for: reordered.map(\.id))
+                }
+            } footer: {
+                Text("Diagrams are shown in this order; off hides a source.")
+            }
+        }
+        .navigationTitle("Diagrams")
+        .reorderable()
+    }
+
+    private var databasePage: some View {
+        NavigationStack {
+            List {
+                Section("Dance Database") {
+                    if let version = updater.dumpVersion {
+                        LabeledContent("Data from", value: formatted(version))
+                    }
+                    LabeledContent("Dances", value: updater.danceCount.formatted())
+                    LabeledContent("Publications", value: updater.publicationCount.formatted())
+                    LabeledContent("RSCDS Publications", value: updater.rscdsPublicationCount.formatted())
+                    if let source = updater.source {
+                        LabeledContent("Downloaded from", value: source)
+                    }
+                    if let status = updater.updateStatus {
+                        Text(status).font(.footnote).foregroundStyle(.secondary)
+                    }
+                    if let note = updater.sharedCopyNote, updater.source == "Strathspey server" {
+                        Text(note).font(.footnote).foregroundStyle(.secondary)
+                    }
+                    Button("Update Now", systemImage: "arrow.down.circle") {
+                        Task { await updater.update() }
+                    }
+                    .disabled(updater.state == .downloading || updater.state == .importing)
+                    if updater.state == .downloading { ProgressView("Downloading…", value: updater.progress) }
+                    if updater.state == .importing { ProgressView("Importing…", value: updater.progress) }
+                    if let error = updater.lastUpdateError {
+                        Text("Last update failed: \(error)").foregroundStyle(.red).textSelection(.enabled)
+                    }
+                }
+            }
+            .navigationTitle("Database")
+            .settingsDoneButton(onDone)
         }
     }
 
@@ -233,6 +315,29 @@ struct DatabaseSettingsView: View {
     private func formatted(_ version: String) -> String {
         guard version.count == 8 else { return version }
         return "\(version.prefix(4))-\(version.dropFirst(4).prefix(2))-\(version.suffix(2))"
+    }
+}
+
+private extension View {
+    func settingsDoneButton(_ action: (() -> Void)?) -> some View {
+        toolbar {
+            if let action {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Done", action: action)
+                }
+            }
+        }
+    }
+
+    /// Adds the Edit button that enables drag-to-reorder on iOS; macOS reorders without it.
+    func reorderable() -> some View {
+        #if os(iOS)
+        toolbar {
+            ToolbarItem(placement: .primaryAction) { EditButton() }
+        }
+        #else
+        self
+        #endif
     }
 }
 

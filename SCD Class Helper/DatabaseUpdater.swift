@@ -16,7 +16,12 @@ final class DatabaseUpdater {
 
     static let dumpURL = URL(string: "https://media.strathspey.org/scddata/scddata-2.0.sql")!
 
-    private(set) var state: State = .checking
+    private(set) var state: State = .checking {
+        didSet { if state == .ready { hasBeenReady = true } }
+    }
+
+    /// Stays true once the database has been usable, so later updates don't tear down the app UI.
+    private(set) var hasBeenReady = false
     /// Fraction (0...1) of the current download or import, or nil when it can't be measured.
     private(set) var progress: Double?
     private(set) var dumpVersion: String?

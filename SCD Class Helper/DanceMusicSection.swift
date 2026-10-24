@@ -81,24 +81,34 @@ struct DanceMusicSection: View {
     }
 }
 
-/// Rows with swipe actions claim the touch they start, so the dance switcher doesn't also act on it.
+/// Rows with swipe actions register where they are on screen, so the dance switcher can ignore touches that
+/// start on them. This doesn't depend on the row's own gesture firing, which it doesn't on a physical device
+/// once the list's swipe recognizer takes the touch.
 @MainActor
 enum RowSwipe {
-    private static var lastClaim = Date.distantPast
+    private static var rowFrames: [UUID: CGRect] = [:]
 
+    static func set(_ frame: CGRect, for id: UUID) { rowFrames[id] = frame }
+    static func remove(_ id: UUID) { rowFrames[id] = nil }
+
+    /// `drag` must be measured in the global coordinate space. Rows span the full width, so only the vertical position matters.
     static func claims(_ drag: DragGesture.Value) -> Bool {
-        abs(drag.time.timeIntervalSince(lastClaim)) < 0.6
+        rowFrames.values.contains { $0.minY...$0.maxY ~= drag.startLocation.y }
     }
+}
 
-    static func claim(_ drag: DragGesture.Value) { lastClaim = drag.time }
+private struct ClaimsRowSwipes: ViewModifier {
+    @State private var id = UUID()
+
+    func body(content: Content) -> some View {
+        content
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { RowSwipe.set($0, for: id) }
+            .onDisappear { RowSwipe.remove(id) }
+    }
 }
 
 extension View {
     func claimsRowSwipes() -> some View {
-        simultaneousGesture(
-            DragGesture(minimumDistance: 5)
-                .onChanged { RowSwipe.claim($0) }
-                .onEnded { RowSwipe.claim($0) }
-        )
+        modifier(ClaimsRowSwipes())
     }
 }
