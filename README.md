@@ -59,9 +59,14 @@ Diagrams are not in the database dump, so they are loaded on demand from Straths
 
 ## Data stored and iCloud
 
+The app keeps two kinds of data in two different places:
+
+- **The dance database is shared and read-only.** It is a single SQLite file built from the Strathspey dump. Devices download that one file (from the shared public CloudKit database, or from Strathspey if no snapshot is available) and search it locally. The dances are not stored as individual CloudKit records.
+- **Your own data is personal and private.** Class plans, notes, lists and so on are stored as records in a CloudKit schema in your private iCloud account, synced between your devices.
+
 **On device (never leaves it):**
 
-- The local dance database and downloaded dump (`Library/Caches/SCDClassHelper`).
+- The local dance database (a SQLite file) and downloaded dump (`Library/Caches/SCDClassHelper`).
 - Cached diagram images (cache directory).
 - Settings and preferences.
 
@@ -76,16 +81,13 @@ Diagrams are not in the database dump, so they are loaded on demand from Straths
 
 This data is stored in your private CloudKit database; the developer cannot see it. Without iCloud it stays on the device only.
 
-**Public CloudKit database (read-only to the app):** a pre-built copy of the dance database ("shared snapshot") so new installs do not each download from Strathspey. The app only reads it, and sends no personal data. The schema is in `CloudKit/schema.ckdb`, and `Scripts/publish-snapshot.sh` is the maintainer's tool for publishing snapshots.
+**Public CloudKit database (read-only to the app):** a pre-built copy of the dance database ("shared snapshot") so new installs do not each download from Strathspey. Each snapshot is one `DatabaseSnapshot` record (`version`, `danceCount`, and the SQLite file as an asset), not a record per dance. The app only reads it, and sends no personal data. The schema is in `CloudKit/schema.ckdb`, and `Scripts/publish-snapshot.sh` is the maintainer's tool for publishing snapshots.
 
 ```bash
 TEAM_ID=<team-id> CONTAINER_ID=iCloud.net.baurhome.SCDClassHelper ./Scripts/publish-snapshot.sh ~/Library/Caches/SCDClassHelper/scddata-2.0.sql production
 ```
 
-This may require getting saving a user token from <https://icloud.developer.apple.com> and saving it with `xcrun cktool save-token --type user`
-
-```
-```
+This needs a user token from <https://icloud.developer.apple.com>, saved with `xcrun cktool save-token --type user`. `cktool` ships with Xcode, so `xcode-select` must point at Xcode (or set `DEVELOPER_DIR`).
 
 **Apple Music:** the app uses MusicKit with your permission. It stores no Apple Music account data.
 
