@@ -78,6 +78,15 @@ This data is stored in your private CloudKit database; the developer cannot see 
 
 **Public CloudKit database (read-only to the app):** a pre-built copy of the dance database ("shared snapshot") so new installs do not each download from Strathspey. The app only reads it, and sends no personal data. The schema is in `CloudKit/schema.ckdb`, and `Scripts/publish-snapshot.sh` is the maintainer's tool for publishing snapshots.
 
+```bash
+TEAM_ID=<team-id> CONTAINER_ID=iCloud.net.baurhome.SCDClassHelper ./Scripts/publish-snapshot.sh ~/Library/Caches/SCDClassHelper/scddata-2.0.sql production
+```
+
+This may require getting saving a user token from <https://icloud.developer.apple.com> and saving it with `xcrun cktool save-token --type user`
+
+```
+```
+
 **Apple Music:** the app uses MusicKit with your permission. It stores no Apple Music account data.
 
 There are no analytics, ads, or accounts, and no data is sent to anyone other than the services listed above.
