@@ -384,6 +384,7 @@ struct ClassPlanView: View {
     @State private var pickerKind: ClassPlanItem.Kind?
     @State private var editingDetails = false
     @State private var exportDocument: ExportDocument?
+    @State private var showingShare = false
     private var showsForm: Bool { editingDetails }
     @State private var textEntry: ClassPlanItem.Kind?
     @State private var enteredText = ""
@@ -426,6 +427,10 @@ struct ClassPlanView: View {
         .navigationTitle(plan.name)
         .toolbar {
             ToolbarItem {
+                Button("Share", systemImage: "square.and.arrow.up") { showingShare = true }
+                    .help("Share this list, for example by email")
+            }
+            ToolbarItem {
                 Button("Save to File", systemImage: "square.and.arrow.down") {
                     exportDocument = ExportDocument(file: DataTransfer.makeFile(classes: [plan]))
                 }
@@ -445,6 +450,7 @@ struct ClassPlanView: View {
             }
         }
         .exportDataFile(document: $exportDocument, filename: plan.name)
+        .sheet(isPresented: $showingShare) { ShareListSheet(share: ListShare(plan: plan)) }
         .task { plan.itemList.forEach { $0.ensureItemKey() } }
         .sheet(item: $pickerKind) { kind in
             DancePickerView { plan.append(ClassPlanItem(dance: $0, kind: kind)) }
