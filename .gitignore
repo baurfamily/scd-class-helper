@@ -3,6 +3,9 @@ xcuserdata/
 build/
 DerivedData/
 
+# Local secrets (see Secrets.example.xcconfig)
+Secrets.xcconfig
+
 # Downloaded SCDDB data (fetched at first launch; never commit)
 *.sql
 *.sqlite

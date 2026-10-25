@@ -1,10 +1,17 @@
 import SwiftUI
 import SwiftData
 
+import NewRelic
+
 @main struct SCDClassHelperApp: App {
     @State private var updater = DatabaseUpdater()
 
     init() {
+        // The token comes from Secrets.xcconfig (git-ignored) via the Info.plist; skip analytics if it's missing.
+        if let token = Bundle.main.object(forInfoDictionaryKey: "NewRelicToken") as? String, !token.isEmpty {
+            NewRelic.start(withApplicationToken: token)
+        }
+
         #if DEBUG
         if TestMode.isUITesting {
             UserRole.teacher.apply()
