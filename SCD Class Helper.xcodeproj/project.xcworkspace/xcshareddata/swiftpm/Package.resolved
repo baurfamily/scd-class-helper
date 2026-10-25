@@ -1,6 +1,15 @@
 {
-  "originHash" : "7b053422b020dce7a9be2c7ef325d71eb584450711cd5f7fb96891e9a6f1c298",
+  "originHash" : "7babb67de4bcd0cd56d952a174825ee7a95cbe0bc8703bcea844e77ea5e38e42",
   "pins" : [
+    {
+      "identity" : "newrelic-ios-agent-spm",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/newrelic/newrelic-ios-agent-spm",
+      "state" : {
+        "revision" : "272a2c3a5fb75291f013dbd1f3a6ed028daebc9f",
+        "version" : "7.7.9"
+      }
+    },
     {
       "identity" : "youtubeplayerkit",
       "kind" : "remoteSourceControl",

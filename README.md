@@ -29,6 +29,15 @@ You will need your own signing team, and your own iCloud container and MusicKit 
 defaults write net.baurhome.SCDClassHelper allowServerDownload -bool YES
 ```
 
+### New Relic token (optional)
+
+Usage analytics use the New Relic agent. The app token is kept out of source control in a git-ignored `Secrets.xcconfig`:
+
+1. Copy `Secrets.example.xcconfig` to `Secrets.xcconfig` and set `NEW_RELIC_TOKEN` to your mobile application token.
+2. In Xcode, make sure `Secrets.xcconfig` is set as the base configuration for the project (Project ▸ Info ▸ Configurations) and that the app target has the build setting `INFOPLIST_KEY_NewRelicToken = $(NEW_RELIC_TOKEN)`.
+
+If the token is empty or the file is missing, the app builds and runs without analytics. CI builds need `Secrets.xcconfig` generated from a secret.
+
 ## Testing
 
 Unit tests (Swift Testing) and UI tests (XCUITest) run from the `SCD Class Helper` scheme. Currently they target iPhone; Mac and iPad have not been covered yet.
