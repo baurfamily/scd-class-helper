@@ -14,6 +14,7 @@ struct DanceListDetailView: View {
     @Query private var subscriptions: [ListSubscription]
     @State private var subscribeOwner: String?
     @State private var exportDocument: ExportDocument?
+    @State private var showingShare = false
 
     @State private var list: DanceList?
     @State private var rawData: Data?
@@ -44,6 +45,10 @@ struct DanceListDetailView: View {
         .navigationTitle(title.decodingHTMLEntities)
         .toolbar {
             if let list {
+                ToolbarItem {
+                    Button("Share", systemImage: "square.and.arrow.up") { showingShare = true }
+                        .help("Share this list, for example by email")
+                }
                 ToolbarItem {
                     Button("Save to File", systemImage: "square.and.arrow.down") {
                         exportDocument = ExportDocument(file: DataTransfer.makeFile(list: list))
@@ -77,6 +82,9 @@ struct DanceListDetailView: View {
         .task { await load() }
         .refreshable { await refresh() }
         .subscribeFlow(owner: $subscribeOwner)
+        .sheet(isPresented: $showingShare) {
+            if let list { ShareListSheet(share: ListShare(list: list)) }
+        }
         .exportDataFile(document: $exportDocument, filename: title.decodingHTMLEntities)
     }
 

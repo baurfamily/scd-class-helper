@@ -4,6 +4,7 @@
 #
 # Usage: TEAM_ID=XXXXXXXXXX CONTAINER_ID=iCloud.your.container \
 #        Scripts/publish-snapshot.sh [path/to/scddata-2.0.sql] [development|production]
+#        (the environment can also be the only argument, e.g. Scripts/publish-snapshot.sh production)
 #
 # Needs a CloudKit *user* token (writing records acts as you) saved with `xcrun cktool save-token`.
 # Importing the schema (`cktool import-schema`) uses a management token instead.
@@ -14,6 +15,11 @@ set -euo pipefail
 : "${CONTAINER_ID:?Set CONTAINER_ID}"
 DUMP="${1:-}"
 ENVIRONMENT="${2:-development}"
+# Allow the environment alone as the only argument (no local dump).
+if [[ "$DUMP" == "development" || "$DUMP" == "production" ]]; then
+    ENVIRONMENT="$DUMP"
+    DUMP=""
+fi
 
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
