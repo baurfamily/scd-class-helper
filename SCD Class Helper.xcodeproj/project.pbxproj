@@ -442,6 +442,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "SCD-Class-Helper-Info.plist";
 				INFOPLIST_KEY_NSAppleMusicUsageDescription = "Play songs associated with dances";
+				INFOPLIST_KEY_NSCalendarsWriteOnlyAccessUsageDescription = "Add dance events to your calendar.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
@@ -492,6 +493,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = "SCD-Class-Helper-Info.plist";
 				INFOPLIST_KEY_NSAppleMusicUsageDescription = "Play songs associated with dances";
+				INFOPLIST_KEY_NSCalendarsWriteOnlyAccessUsageDescription = "Add dance events to your calendar.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;

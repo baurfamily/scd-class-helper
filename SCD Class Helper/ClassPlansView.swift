@@ -71,6 +71,7 @@ struct ClassPlansView: View {
     @State private var filterSource: MyListSource?
     @State private var searchText = ""
     @Query(sort: \SavedList.savedAt, order: .reverse) private var savedLists: [SavedList]
+    @Query private var subscriptions: [ListSubscription]
     @Query(filter: #Predicate<SubscribedList> { !$0.isDismissed }) private var subscribedLists: [SubscribedList]
     @State private var selection: MyListEntry?
     @State private var selectedDance: DanceSummary?
@@ -263,7 +264,7 @@ struct ClassPlansView: View {
                         .font(.subheadline).foregroundStyle(.secondary)
                 case .saved(let saved):
                     Text(saved.name.decodingHTMLEntities).font(.headline)
-                    Text(([entry.kind.label, saved.date, "\(saved.itemCount) items", saved.owner] as [String?])
+                    Text(([entry.kind.label, saved.date, "\(saved.itemCount) items", displayOwner(for: saved)] as [String?])
                         .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "))
                         .font(.subheadline).foregroundStyle(.secondary)
                 case .subscribed(let list):
@@ -280,6 +281,13 @@ struct ClassPlansView: View {
                 BookmarkBadge(isSaved: false)
             }
         }
+    }
+
+    private func displayOwner(for saved: SavedList) -> String {
+        if !saved.ownerName.isEmpty { return saved.ownerName }
+        return subscriptions.first {
+            $0.owner.caseInsensitiveCompare(saved.owner) == .orderedSame
+        }?.displayName ?? saved.owner
     }
 
     private var sidebar: some View {
@@ -410,6 +418,15 @@ struct ClassPlanView: View {
             Section {
                 ForEach(plan.sortedItems) { item in
                     ItemView(item: item)
+                        .swipeActions(edge: .leading, allowsFullSwipe: false) {
+                            Menu("Change Type", systemImage: "arrow.left.arrow.right") {
+                                ForEach(item.availableKinds) { kind in
+                                    Button(kind.label, systemImage: kind.symbol) { item.kind = kind }
+                                        .accessibilityIdentifier("change-list-item-type.\(kind.rawValue)")
+                                }
+                            }
+                            .accessibilityIdentifier("change-list-item-type")
+                        }
                 }
                 .onMove { plan.move(from: $0, to: $1) }
                 .onDelete { plan.delete(at: $0, in: modelContext) }
@@ -435,6 +452,16 @@ struct ClassPlanView: View {
                     exportDocument = ExportDocument(file: DataTransfer.makeFile(classes: [plan]))
                 }
                 .help("Save this list as a file")
+            }
+            ToolbarItem {
+                Button("Add to Calendar", systemImage: "calendar.badge.plus") {
+                    CalendarEventPresenter.present(
+                        title: plan.name,
+                        date: plan.date,
+                        description: ListShare(plan: plan).body(includingNonDance: true)
+                    )
+                }
+                .help("Add this list as an all-day event in Calendar")
             }
             ToolbarItem {
                 Button(editingDetails ? "Done" : "Edit") { editingDetails.toggle() }
@@ -582,6 +609,7 @@ private struct ItemView: View {
                             Label { Text("\(Text("\(item.kind == .extra ? "Extra" : "Alternative"):").bold()) \(summary.displayName)") } icon: { Image(systemName: item.kind.symbol) }
                                 .font(.headline)
                         }
+
                         Text(summary.formatCode)
                             .font(.subheadline).foregroundStyle(.secondary)
                     }
@@ -618,6 +646,13 @@ private struct ItemView: View {
         if item.danceShape.isEmpty { item.danceShape = full.shape }
         if item.danceDevisor.isEmpty { item.danceDevisor = full.devisor }
         if item.danceCouples == 0 { item.danceCouples = full.couples }
+    }
+}
+
+private extension ClassPlanItem {
+    var availableKinds: [Kind] {
+        if kind.hasDance { return [.dance, .extra, .alternative].filter { $0 != kind } }
+        return Kind.addMenu.filter { !$0.hasDance && $0 != kind }
     }
 }
 

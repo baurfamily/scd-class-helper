@@ -105,7 +105,10 @@ extension ListShare {
                   notes: plan.notes, entries: entries)
     }
 
-    init(list: DanceList) {
+    init(list: DanceList, ownerName: String? = nil) {
+        let displayOwner = [ownerName, list.ownerFullname]
+            .compactMap { $0 }
+            .first { !$0.isEmpty } ?? list.owner
         let entries: [Entry] = list.listItems.flatMap { item -> [Entry] in
             var result: [Entry]
             if let summary = item.danceSummary {
@@ -120,7 +123,7 @@ extension ListShare {
             return result
         }
         self.init(name: list.name.decodingHTMLEntities,
-                  subtitle: [ListKind(apiType: list.type).label, list.date, list.owner.isEmpty ? nil : "by \(list.owner)"]
+                  subtitle: [ListKind(apiType: list.type).label, list.date, list.owner.isEmpty ? nil : "by \(displayOwner)"]
                       .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "),
                   notes: (list.notes ?? "").decodingHTMLEntities, entries: entries, listURL: Self.listURL(id: list.id))
     }

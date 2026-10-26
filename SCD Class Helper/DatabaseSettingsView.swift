@@ -103,6 +103,11 @@ struct DatabaseSettingsView: View {
             List {
                 Section {
                     Text("SCD Class Helper helps Scottish country dance teachers and dancers plan classes and functions, browse dances, cribs, diagrams and music, and keep track of the books they own.")
+                    NavigationLink {
+                        AppIntroductionView()
+                    } label: {
+                        Label("How to Use", systemImage: "questionmark.circle")
+                    }
                     if let appVersion {
                         LabeledContent("Version", value: appVersion)
                     }

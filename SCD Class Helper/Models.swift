@@ -26,6 +26,7 @@ nonisolated struct DanceList: Codable, Identifiable, Hashable {
     let id: Int
     let name: String
     let owner: String
+    let ownerFullname: String?
     let type: String
     let date: String?
     let notes: String?
@@ -34,6 +35,7 @@ nonisolated struct DanceList: Codable, Identifiable, Hashable {
 
     enum CodingKeys: String, CodingKey {
         case id, name, owner, type, date, notes, items
+        case ownerFullname = "owner_fullname"
         case timeBase = "time_base"
     }
 
@@ -67,7 +69,18 @@ nonisolated struct DanceListItem: Codable, Identifiable, Hashable {
             }
         }
 
-        var symbol: String { self == .alternative ? "arrow.triangle.swap" : "plus.circle" }
+        var symbol: String {
+            switch self {
+            case .dance: "figure.dance"
+            case .extra: "plus.circle"
+            case .alternative: "arrow.triangle.swap"
+            case .step: "shoeprints.fill"
+            case .formation: "square.grid.2x2"
+            case .programme: "theatermasks"
+            case .heading: "textformat"
+            case .other: "note.text"
+            }
+        }
 
         var label: String {
             switch self {

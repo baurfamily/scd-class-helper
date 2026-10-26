@@ -18,7 +18,7 @@ struct ListSearchView: View {
             sidebar
         } detail: {
             if let selection {
-                DanceListDetailView(listID: selection.id, title: selection.name).id(selection.id)
+                DanceListDetailView(listID: selection.id, title: selection.name, ownerName: selection.ownerFullname).id(selection.id)
             } else {
                 ContentUnavailableView("Select a List", systemImage: "list.bullet")
             }

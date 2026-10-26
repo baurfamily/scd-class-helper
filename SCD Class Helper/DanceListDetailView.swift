@@ -5,6 +5,7 @@ import SwiftData
 struct DanceListDetailView: View {
     let listID: Int
     let title: String
+    var ownerName: String?
     var saved: SavedList?
     var selectedDance: Binding<DanceSummary?>?
     var onDuplicate: ((ClassPlan) -> Void)?
@@ -21,9 +22,10 @@ struct DanceListDetailView: View {
     @State private var errorMessage: String?
     @State private var refreshError: String?
 
-    init(listID: Int, title: String, saved: SavedList? = nil, selectedDance: Binding<DanceSummary?>? = nil, onDuplicate: ((ClassPlan) -> Void)? = nil) {
+    init(listID: Int, title: String, ownerName: String? = nil, saved: SavedList? = nil, selectedDance: Binding<DanceSummary?>? = nil, onDuplicate: ((ClassPlan) -> Void)? = nil) {
         self.listID = listID
         self.title = title
+        self.ownerName = ownerName
         self.saved = saved
         self.selectedDance = selectedDance
         self.onDuplicate = onDuplicate
@@ -69,7 +71,7 @@ struct DanceListDetailView: View {
             if let list, !list.owner.isEmpty, !isSubscribed(to: list.owner) {
                 ToolbarItem {
                     Button("Subscribe", systemImage: "person.badge.plus") { subscribeOwner = list.owner }
-                        .help("Follow \(list.owner)'s future lists")
+                        .help("Follow \(ownerDisplayName(for: list))'s future lists")
                 }
             }
             ToolbarItem {
@@ -83,13 +85,22 @@ struct DanceListDetailView: View {
         .refreshable { await refresh() }
         .subscribeFlow(owner: $subscribeOwner)
         .sheet(isPresented: $showingShare) {
-            if let list { ShareListSheet(share: ListShare(list: list)) }
+            if let list { ShareListSheet(share: ListShare(list: list, ownerName: ownerDisplayName(for: list))) }
         }
         .exportDataFile(document: $exportDocument, filename: title.decodingHTMLEntities)
     }
 
     private func isSubscribed(to owner: String) -> Bool {
         subscriptions.contains { $0.owner.caseInsensitiveCompare(owner) == .orderedSame }
+    }
+
+    private func ownerDisplayName(for list: DanceList) -> String {
+        let subscribedName = subscriptions.first {
+            $0.owner.caseInsensitiveCompare(list.owner) == .orderedSame
+        }?.displayName
+        return [ownerName, saved?.ownerName, list.ownerFullname, subscribedName]
+            .compactMap { $0 }
+            .first { !$0.isEmpty } ?? list.owner
     }
 
     private func content(for list: DanceList) -> some View {
@@ -110,7 +121,7 @@ struct DanceListDetailView: View {
             }
             Section {
                 ListHeader(
-                    subtitle: [ListKind(apiType: list.type).label, list.date, list.owner.isEmpty ? nil : "by \(list.owner)"]
+                    subtitle: [ListKind(apiType: list.type).label, list.date, list.owner.isEmpty ? nil : "by \(ownerDisplayName(for: list))"]
                         .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · "),
                     notes: list.notes ?? ""
                 )
@@ -168,7 +179,7 @@ struct DanceListDetailView: View {
         if let existingSave {
             modelContext.delete(existingSave)
         } else if let list, let rawData {
-            modelContext.insert(SavedList(list: list, detailData: rawData))
+            modelContext.insert(SavedList(list: list, detailData: rawData, ownerName: ownerDisplayName(for: list)))
         }
     }
 }
@@ -225,7 +236,7 @@ struct ItemRow: View {
             }
         default:
             VStack(alignment: .leading, spacing: 2) {
-                Text(item.title)
+                Label(item.title, systemImage: item.kind.symbol)
                 Text(item.kind.label).font(.caption).foregroundStyle(.secondary)
             }
         }
