@@ -26,6 +26,10 @@ struct ContentView: View {
     }
 
     var body: some View {
+        NowPlayingContainer { mainContent }
+    }
+
+    private var mainContent: some View {
         Group {
             if updater.state == .ready || updater.hasBeenReady {
                 TabView(selection: tabSelection) {
@@ -59,7 +63,6 @@ struct ContentView: View {
         } message: {
             Text("The shared copy of the dance database is out of date. Keep using the copy on this device, or download a fresh one from the Strathspey server (about 40 MB)?")
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { NowPlayingBar() }
         .sheet(isPresented: Binding(get: { !hasChosenRole }, set: { _ in })) {
             UserRolePrompt { role in
                 role.apply()
