@@ -236,7 +236,7 @@ struct ItemRow: View {
             }
         default:
             VStack(alignment: .leading, spacing: 2) {
-                Text(item.title)
+                Label(item.title, systemImage: item.kind.symbol)
                 Text(item.kind.label).font(.caption).foregroundStyle(.secondary)
             }
         }
