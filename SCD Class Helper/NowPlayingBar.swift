@@ -23,7 +23,7 @@ struct NowPlayingContainer<Content: View>: View {
 }
 
 /// Tracks whether the device's hinge is partially open, where the OS supports reporting it.
-private struct HingeObserver: ViewModifier {
+struct HingeObserver: ViewModifier {
     @Binding var isHalfOpen: Bool
 
     func body(content: Content) -> some View {
