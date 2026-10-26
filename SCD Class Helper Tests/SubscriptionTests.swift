@@ -68,6 +68,20 @@ struct SubscriptionTests {
         #expect(stored.itemCount == 9)
     }
 
+    @Test func subscribedListShowsOwnerNameInsteadOfUsername() throws {
+        let list = SubscribedList(summary: summary(1), isDismissed: false)
+        #expect(list.subtitle.contains("Alice A"))
+        #expect(!list.subtitle.contains("alice"))
+    }
+
+    @Test func mergeUpdatesSubscriptionOwnerName() throws {
+        let context = try makeContext()
+        let subscription = SubscriptionService.subscribe(owner: "alice", lists: [summary(1)], includePast: true, in: context)
+        subscription.ownerName = ""
+        SubscriptionService.merge([summary(1)], for: subscription, known: try lists(context), in: context)
+        #expect(subscription.displayName == "Alice A")
+    }
+
     @Test func unsubscribingOnlyRemovesThatOwnersLists() throws {
         let context = try makeContext()
         let alice = SubscriptionService.subscribe(owner: "alice", lists: [summary(1)], includePast: true, in: context)

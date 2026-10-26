@@ -14,6 +14,14 @@ struct ContentView: View {
     /// Empty until the user answers the first-launch question.
     @AppStorage(BookTracking.key) private var trackBooks = true
     @AppStorage(UserRole.answeredKey) private var hasChosenRole = false
+    @State private var introductionRole: UserRole?
+
+    private var firstLaunchSheet: Binding<Bool> {
+        Binding(
+            get: { !hasChosenRole || introductionRole != nil },
+            set: { if !$0 { introductionRole = nil } }
+        )
+    }
 
     private var tabSelection: Binding<AppTab> {
         Binding(
@@ -60,12 +68,21 @@ struct ContentView: View {
             Text("The shared copy of the dance database is out of date. Keep using the copy on this device, or download a fresh one from the Strathspey server (about 40 MB)?")
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { NowPlayingBar() }
-        .sheet(isPresented: Binding(get: { !hasChosenRole }, set: { _ in })) {
-            UserRolePrompt { role in
-                role.apply()
-                hasChosenRole = true
+        .sheet(isPresented: firstLaunchSheet) {
+            Group {
+                if let introductionRole {
+                    NavigationStack {
+                        AppIntroductionView(role: introductionRole) { self.introductionRole = nil }
+                    }
+                } else {
+                    UserRolePrompt { role in
+                        role.apply()
+                        hasChosenRole = true
+                        introductionRole = role
+                    }
+                }
             }
-            .interactiveDismissDisabled()
+            .interactiveDismissDisabled(introductionRole == nil)
         }
         .task {
             CollectionStore.prepare(modelContext)

@@ -94,6 +94,19 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
     }
 
     @MainActor
+    func testHelpIsAvailableFromAbout() {
+        tab("My Lists").tap()
+        app.buttons["Settings"].tap()
+        expectNavBar("About")
+        app.buttons["How to Use"].tap()
+        expectNavBar("How to Use")
+        XCTAssertTrue(app.staticTexts["For Dancers"].exists)
+        XCTAssertTrue(app.staticTexts["For Teachers"].exists)
+        app.buttons["Done"].tap()
+        expectNavBar("About")
+    }
+
+    @MainActor
     func testMyListsToolbarHasFilterAndImportLivesInNewList() {
         tab("My Lists").tap()
         expectNavBar("My Lists")
@@ -124,6 +137,27 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
     func testListPageOffersSaveToFile() {
         openTestClass()
         XCTAssertTrue(app.buttons["Save to File"].waitForExistence(timeout: 10), "Missing Save to File button\n\(app.debugDescription)")
+        XCTAssertTrue(app.buttons["Add to Calendar"].exists, "Missing calendar export action")
+    }
+
+    @MainActor
+    func testListItemTypeCanBeChangedBySwipingRight() {
+        openTestClass()
+        let alpha = listRow("Alpha Reel")
+        XCTAssertTrue(alpha.waitForExistence(timeout: 10))
+        alpha.swipeRight()
+        let changeType = app.buttons["change-list-item-type"]
+        XCTAssertTrue(changeType.waitForExistence(timeout: 10))
+        changeType.tap()
+        app.buttons["change-list-item-type.extra"].tap()
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Extra: Alpha Reel")).firstMatch.waitForExistence(timeout: 10))
+
+        let warmUp = listRow("Warm Up")
+        XCTAssertTrue(warmUp.waitForExistence(timeout: 10))
+        warmUp.swipeRight()
+        app.buttons["change-list-item-type"].tap()
+        app.buttons["change-list-item-type.note"].tap()
+        XCTAssertTrue(app.staticTexts["Warm Up"].waitForExistence(timeout: 10))
     }
 
     // MARK: Dances
@@ -387,6 +421,8 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
         XCTAssertTrue(listRow("Subscribed Autumn Class").waitForExistence(timeout: 10))
         XCTAssertTrue(listRow("Subscribed Spring Class").exists)
         XCTAssertFalse(listRow("Subscribed Hidden Class").exists, "Dismissed list should not show")
+        app.swipeDown()
+        XCTAssertTrue(listRow("Subscribed Autumn Class").exists, "Pull to refresh should keep the owner's lists visible")
     }
 
     @MainActor

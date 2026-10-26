@@ -7,6 +7,7 @@ struct DanceSearchView: View {
     @State private var options = DanceFilterOptions()
     @State private var results: [DanceSummary] = []
     @State private var errorMessage: String?
+    @State private var totalDanceCount = 0
     @State private var selection: DanceSummary?
     @State private var detailPage: DanceDetailView.Page?
     @Query(filter: #Predicate<BookCollection> { $0.isActive }) private var activeCollections: [BookCollection]
@@ -51,7 +52,7 @@ struct DanceSearchView: View {
             }
         }
         .navigationTitle("Dances")
-        .navigationSubtitle("\(results.count.formatted()) dances")
+        .navigationSubtitle(countSubtitle)
         .searchable(text: $text, prompt: "Dance name")
         .toolbar {
             if trackBooks {
@@ -83,7 +84,10 @@ struct DanceSearchView: View {
                 }
             }
         }
-        .task { options = (try? await DanceDatabase.shared.filterOptions()) ?? DanceFilterOptions() }
+        .task {
+            options = (try? await DanceDatabase.shared.filterOptions()) ?? DanceFilterOptions()
+            totalDanceCount = (try? await DanceDatabase.shared.danceCount()) ?? 0
+        }
         .task(id: SearchKey(text: text, filter: filter, publicationIDs: publicationFilter)) {
             // Debounce typing; the task is cancelled when the key changes.
             try? await Task.sleep(for: .milliseconds(250))
@@ -101,10 +105,27 @@ struct DanceSearchView: View {
         trackBooks && onlyMyBooks ? activeCollections.first.map { $0.publicationIDs.sorted() } ?? [] : nil
     }
 
+    private var countSubtitle: String {
+        DanceSearchCount.subtitle(
+            resultCount: results.count,
+            totalCount: totalDanceCount,
+            isBookFiltered: publicationFilter != nil
+        )
+    }
+
     private struct SearchKey: Hashable {
         let text: String
         let filter: DanceFilter
         let publicationIDs: [Int]?
+    }
+
+    nonisolated enum DanceSearchCount {
+        static func subtitle(resultCount: Int, totalCount: Int, isBookFiltered: Bool) -> String {
+            let count = resultCount.formatted()
+            return isBookFiltered
+                ? "\(count) (out of \(totalCount.formatted())) dances"
+                : "\(count) dances"
+        }
     }
 
     private func subtitle(for dance: DanceSummary) -> String {

@@ -1,0 +1,95 @@
+import Foundation
+import SwiftUI
+import UniformTypeIdentifiers
+
+nonisolated struct CalendarEventDocument: FileDocument {
+    static let contentType = UTType(filenameExtension: "ics") ?? .data
+    static var readableContentTypes: [UTType] { [contentType] }
+
+    let contents: Data
+
+    init(title: String, date: Date, description: String, identifier: UUID = UUID(), timestamp: Date = .now) {
+        contents = Data(CalendarEventExport.ics(
+            title: title,
+            date: date,
+            description: description,
+            identifier: identifier,
+            timestamp: timestamp
+        ).utf8)
+    }
+
+    init(configuration: ReadConfiguration) throws {
+        guard let contents = configuration.file.regularFileContents else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        self.contents = contents
+    }
+
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: contents)
+    }
+}
+
+nonisolated enum CalendarEventExport {
+    static func ics(title: String, date: Date, description: String, identifier: UUID, timestamp: Date) -> String {
+        let start = Calendar.current.startOfDay(for: date)
+        let end = Calendar.current.date(byAdding: .day, value: 1, to: start) ?? start
+        let startDate = dateString(start)
+        let endDate = dateString(end)
+        let stamp = timestampString(timestamp)
+        let lines = [
+            "BEGIN:VCALENDAR",
+            "VERSION:2.0",
+            "PRODID:-//SCD Class Helper//EN",
+            "CALSCALE:GREGORIAN",
+            "BEGIN:VEVENT",
+            "UID:\(identifier.uuidString)@scd-class-helper",
+            "DTSTAMP:\(stamp)",
+            "DTSTART;VALUE=DATE:\(startDate)",
+            "DTEND;VALUE=DATE:\(endDate)",
+            "SUMMARY:\(escape(title))",
+            "DESCRIPTION:\(escape(description))",
+            "END:VEVENT",
+            "END:VCALENDAR"
+        ]
+        return lines.map(fold).joined(separator: "\r\n") + "\r\n"
+    }
+
+    private static func escape(_ value: String) -> String {
+        value.replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "\r\n", with: "\\n")
+            .replacingOccurrences(of: "\n", with: "\\n")
+            .replacingOccurrences(of: "\r", with: "\\n")
+            .replacingOccurrences(of: ";", with: "\\;")
+            .replacingOccurrences(of: ",", with: "\\,")
+    }
+
+    private static func dateString(_ date: Date) -> String {
+        let components = Calendar.current.dateComponents([.year, .month, .day], from: date)
+        return String(format: "%04d%02d%02d", components.year ?? 0, components.month ?? 0, components.day ?? 0)
+    }
+
+    private static func fold(_ line: String) -> String {
+        var folded = ""
+        var byteCount = 0
+        for character in line {
+            let value = String(character)
+            let size = value.utf8.count
+            if byteCount + size > 75 {
+                folded += "\r\n "
+                byteCount = 1
+            }
+            folded += value
+            byteCount += size
+        }
+        return folded
+    }
+
+    private static func timestampString(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateFormat = "yyyyMMdd'T'HHmmss'Z'"
+        return formatter.string(from: date)
+    }
+}

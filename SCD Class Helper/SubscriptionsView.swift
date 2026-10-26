@@ -84,7 +84,7 @@ extension SubscribedList {
     var kind: ListKind { ListKind(apiType: type) }
 
     var subtitle: String {
-        [kind.label, date, "\(itemCount) items", owner]
+        [kind.label, date, "\(itemCount) items", ownerName.isEmpty ? owner : ownerName]
             .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
@@ -259,9 +259,11 @@ struct SubscriptionsView: View {
 /// The lists from one subscription, including ones removed from My Lists (which can be restored).
 struct SubscriptionListsView: View {
     let subscription: ListSubscription
+    @Environment(\.modelContext) private var modelContext
     @Query private var allLists: [SubscribedList]
     @Query private var savedLists: [SavedList]
     @State private var showRemoved = false
+    @State private var refreshError: String?
 
     private var ownerLists: [SubscribedList] {
         var seen = Set<Int>()
@@ -287,6 +289,9 @@ struct SubscriptionListsView: View {
 
     var body: some View {
         List {
+            if let refreshError {
+                Text(refreshError).foregroundStyle(.red)
+            }
             if removedCount > 0 {
                 Text(summaryNote)
                     .font(.footnote)
@@ -330,7 +335,10 @@ struct SubscriptionListsView: View {
         }
         .navigationTitle(subscription.displayName)
         .navigationDestination(for: SubscribedList.self) { list in
-            DanceListDetailView(listID: list.listID, title: list.name)
+            DanceListDetailView(listID: list.listID, title: list.name, ownerName: subscription.ownerName)
+        }
+        .refreshable {
+            refreshError = await SubscriptionService.refresh([subscription], known: allLists, in: modelContext)
         }
         .toolbar {
             if removedCount > 0 || showRemoved {

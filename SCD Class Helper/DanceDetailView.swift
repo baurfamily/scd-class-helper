@@ -129,6 +129,9 @@ struct DanceDetailView: View {
         } else {
             list
         .navigationTitle(summary.displayName)
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
         .swipeToStep(model)
         .sheet(item: $describedVideo) { video in
             NavigationStack {

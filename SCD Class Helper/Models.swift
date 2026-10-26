@@ -26,6 +26,7 @@ nonisolated struct DanceList: Codable, Identifiable, Hashable {
     let id: Int
     let name: String
     let owner: String
+    let ownerFullname: String?
     let type: String
     let date: String?
     let notes: String?
@@ -34,6 +35,7 @@ nonisolated struct DanceList: Codable, Identifiable, Hashable {
 
     enum CodingKeys: String, CodingKey {
         case id, name, owner, type, date, notes, items
+        case ownerFullname = "owner_fullname"
         case timeBase = "time_base"
     }
 

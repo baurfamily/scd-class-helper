@@ -24,6 +24,7 @@ final class ListSubscription {
 final class SubscribedList {
     var listID: Int = 0
     var owner: String = ""
+    var ownerName: String = ""
     var name: String = ""
     var type: String = ""
     var date: String?
@@ -34,6 +35,7 @@ final class SubscribedList {
     init(summary: DanceListSummary, isDismissed: Bool) {
         listID = summary.id
         owner = summary.owner
+        ownerName = summary.ownerFullname ?? ""
         name = summary.name
         type = summary.type
         date = summary.date
@@ -43,6 +45,7 @@ final class SubscribedList {
 
     func update(from summary: DanceListSummary) {
         name = summary.name
+        if let ownerFullname = summary.ownerFullname, !ownerFullname.isEmpty { ownerName = ownerFullname }
         type = summary.type
         date = summary.date
         itemCount = summary.itemCount
@@ -88,6 +91,9 @@ enum SubscriptionService {
         }
         var added = 0
         for summary in summaries {
+            if let ownerFullname = summary.ownerFullname, !ownerFullname.isEmpty {
+                subscription.ownerName = ownerFullname
+            }
             if let existing = byID[summary.id] {
                 existing.update(from: summary)
             } else {
@@ -115,6 +121,9 @@ enum SubscriptionService {
 
     @MainActor
     static func refresh(_ subscriptions: [ListSubscription], known: [SubscribedList], in context: ModelContext) async -> String? {
+        #if DEBUG
+        if TestMode.isUITesting { return nil }
+        #endif
         var failure: String?
         for subscription in subscriptions {
             do {
