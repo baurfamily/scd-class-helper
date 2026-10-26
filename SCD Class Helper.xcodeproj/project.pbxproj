@@ -234,6 +234,8 @@
 /* Begin PBXShellScriptBuildPhase section */
 		3F700523308E5ABF00FFF314 /* ShellScript */ = {
 			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			runOnlyForDeploymentPostprocessing = 1;
 			shellPath = /bin/sh;
 			shellScript = (
 				"if [ ${CONFIGURATION} = \"Debug\" ]; then",
