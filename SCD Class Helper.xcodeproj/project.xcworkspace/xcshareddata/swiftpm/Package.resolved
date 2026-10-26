@@ -1,5 +1,5 @@
 {
-  "originHash" : "7babb67de4bcd0cd56d952a174825ee7a95cbe0bc8703bcea844e77ea5e38e42",
+  "originHash" : "b1ce080a3241104de63ea750e7f4f231874da03312b194ddf24d9d8762316176",
   "pins" : [
     {
       "identity" : "newrelic-ios-agent-spm",

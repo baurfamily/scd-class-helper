@@ -205,12 +205,50 @@ struct VideoPlayerView: View {
     @State private var isFullscreen = false
     @State private var scrubTime: Double?
     @State private var hideTask: Task<Void, Never>?
+    /// A foldable is partly open and the window is portrait: video above, the other videos below the hinge.
+    @State private var isHalfOpen = false
+    @State private var windowIsLandscape = false
+
+    private var showsVideoList: Bool { isHalfOpen && !windowIsLandscape && videos.count > 1 }
 
     var body: some View {
+        VStack(spacing: 0) {
+            playerPage
+            if showsVideoList { videoList }
+        }
+        .modifier(HingeObserver(isHalfOpen: $isHalfOpen))
+    }
+
+    private var videoList: some View {
+        List(videos) { item in
+            Button {
+                if item.id != video.id { show(item) }
+            } label: {
+                HStack {
+                    VStack(alignment: .leading) {
+                        Text(item.title.isEmpty ? "Video" : item.title).font(.body)
+                        if !item.credit.isEmpty {
+                            Text(item.credit).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    Spacer()
+                    if item.id == video.id {
+                        Image(systemName: "play.fill").foregroundStyle(.tint)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+            .listRowBackground(item.id == video.id ? Color.accentColor.opacity(0.15) : nil)
+        }
+        .frame(maxHeight: .infinity)
+    }
+
+    private var playerPage: some View {
         ZStack {
             Color.black
             if let controller {
                 surface(for: controller)
+                    .id(video.id)
                     .allowsHitTesting(false)
                     .opacity(controller.isReady ? 1 : 0)
                 if !controller.isReady && controller.errorMessage == nil {
@@ -259,7 +297,8 @@ struct VideoPlayerView: View {
             }
         }
         .task(id: video.id) {
-            let controller = VideoPlaybackController.make(for: video.url)
+            // `show(_:)` has already made the controller for a video picked while playing.
+            let controller = self.controller ?? VideoPlaybackController.make(for: video.url)
             self.controller = controller
             await controller?.run()
         }
@@ -267,6 +306,7 @@ struct VideoPlayerView: View {
         #if os(iOS)
         // Follow the window's shape (not this view's, which shares space with the sidebar on iPad).
         .onGeometryChange(for: Bool.self) { _ in Self.windowIsLandscape } action: { landscape in
+            windowIsLandscape = landscape
             setFullscreen(landscape)
         }
         #endif
@@ -362,7 +402,7 @@ struct VideoPlayerView: View {
 
     private func show(_ next: DanceDetail.Video) {
         let old = controller
-        controller = nil
+        controller = VideoPlaybackController.make(for: next.url)
         scrubTime = nil
         controlsVisible = true
         video = next

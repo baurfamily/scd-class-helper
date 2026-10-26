@@ -1,16 +1,21 @@
 import SwiftUI
 import SwiftData
 
+#if os(iOS) || os(visionOS)
 import NewRelic
+#endif
 
 @main struct SCDClassHelperApp: App {
     @State private var updater = DatabaseUpdater()
 
     init() {
         // The token comes from Secrets.xcconfig (git-ignored) via the Info.plist; skip analytics if it's missing.
+        // The NewRelic package ships no macOS slice, so analytics are iOS/visionOS only.
+        #if os(iOS) || os(visionOS)
         if let token = Bundle.main.object(forInfoDictionaryKey: "NewRelicToken") as? String, !token.isEmpty {
             NewRelic.start(withApplicationToken: token)
         }
+        #endif
 
         #if DEBUG
         if TestMode.isUITesting {
