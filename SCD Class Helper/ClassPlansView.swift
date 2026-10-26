@@ -392,7 +392,6 @@ struct ClassPlanView: View {
     @State private var pickerKind: ClassPlanItem.Kind?
     @State private var editingDetails = false
     @State private var exportDocument: ExportDocument?
-    @State private var calendarDocument: CalendarEventDocument?
     @State private var showingShare = false
     private var showsForm: Bool { editingDetails }
     @State private var textEntry: ClassPlanItem.Kind?
@@ -456,13 +455,13 @@ struct ClassPlanView: View {
             }
             ToolbarItem {
                 Button("Add to Calendar", systemImage: "calendar.badge.plus") {
-                    calendarDocument = CalendarEventDocument(
+                    CalendarEventPresenter.present(
                         title: plan.name,
                         date: plan.date,
                         description: ListShare(plan: plan).body(includingNonDance: true)
                     )
                 }
-                .help("Export an all-day .ics event to import into Apple Calendar or Google Calendar")
+                .help("Add this list as an all-day event in Calendar")
             }
             ToolbarItem {
                 Button(editingDetails ? "Done" : "Edit") { editingDetails.toggle() }
@@ -478,15 +477,6 @@ struct ClassPlanView: View {
             }
         }
         .exportDataFile(document: $exportDocument, filename: plan.name)
-        .fileExporter(
-            isPresented: Binding(
-                get: { calendarDocument != nil },
-                set: { if !$0 { calendarDocument = nil } }
-            ),
-            document: calendarDocument ?? CalendarEventDocument(title: "", date: .now, description: ""),
-            contentType: CalendarEventDocument.contentType,
-            defaultFilename: "\(plan.name).ics"
-        ) { _ in calendarDocument = nil }
         .sheet(isPresented: $showingShare) { ShareListSheet(share: ListShare(plan: plan)) }
         .task { plan.itemList.forEach { $0.ensureItemKey() } }
         .sheet(item: $pickerKind) { kind in
