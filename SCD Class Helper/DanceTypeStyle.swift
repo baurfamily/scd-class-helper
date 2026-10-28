@@ -22,6 +22,11 @@ extension DanceSummary {
 }
 
 extension View {
+    /// An accent-tinted row background that stays legible in light and dark mode.
+    func selectionHighlight(_ isSelected: Bool) -> some View {
+        listRowBackground(isSelected ? Color.accentColor.opacity(0.3) : nil)
+    }
+
     /// A slim bar down the leading edge in the dance's type colour.
     func danceTypeStripe(_ dance: DanceSummary) -> some View {
         padding(.leading, 12)

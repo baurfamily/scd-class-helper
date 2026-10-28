@@ -130,6 +130,7 @@ struct DanceListDetailView: View {
                 ForEach(list.listItems) { item in
                     if selectedDance != nil, let summary = item.danceSummary {
                         ItemRow(item: item, showsChevron: true).tag(summary)
+                            .selectionHighlight(selectedDance?.wrappedValue == summary)
                     } else {
                         ItemRow(item: item)
                     }
@@ -137,7 +138,6 @@ struct DanceListDetailView: View {
             } header: {
                 Text("Dances")
             }
-            .listRowBackground(Color.accentColor.opacity(0.1))
             if selectedDance != nil {
                 SummariesSection(listName: title, items: list.listItems.enumerated().map { $1.summaryItem(id: $0) })
             }

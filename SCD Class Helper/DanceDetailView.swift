@@ -572,8 +572,7 @@ struct DanceTeachingNotesSection: View {
         Group {
             if TeachingNotesText.hasContent(notes.first) {
                 DisclosureGroup(isExpanded: $isExpanded) {
-                    Text(TeachingNotesText.attributedString(from: notes.first))
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    TeachingNotesView(note: notes.first)
                 } label: {
                     HStack {
                         Label("Teaching Notes", systemImage: "note.text")
@@ -637,7 +636,7 @@ enum TeachingNotesText {
            ) {
             return swiftUIString(from: richText)
         }
-        return (try? AttributedString(markdown: note.markdown)) ?? AttributedString(note.markdown)
+        return TeachingNotesMarkdown.attributedString(from: note.markdown)
     }
 
     #if canImport(AppKit)
@@ -665,32 +664,6 @@ enum TeachingNotesText {
             result.append(piece)
         }
         return result
-    }
-
-    static func data(from text: AttributedString, in context: Font.Context) -> Data? {
-        let richText = NSMutableAttributedString()
-        for run in text.runs {
-            let string = String(text[run.range].characters)
-            let resolved = (run.font ?? .body).resolve(in: context)
-            let size = resolved.pointSize
-            #if canImport(AppKit)
-            var font = NSFont.systemFont(ofSize: size, weight: resolved.isBold ? .bold : .regular)
-            if resolved.isItalic {
-                font = NSFontManager.shared.convert(font, toHaveTrait: .italicFontMask)
-            }
-            #else
-            var traits: UIFontDescriptor.SymbolicTraits = []
-            if resolved.isBold { traits.insert(.traitBold) }
-            if resolved.isItalic { traits.insert(.traitItalic) }
-            let base = UIFont.systemFont(ofSize: size)
-            let font = base.fontDescriptor.withSymbolicTraits(traits).map { UIFont(descriptor: $0, size: size) } ?? base
-            #endif
-            richText.append(NSAttributedString(string: string, attributes: [.font: font]))
-        }
-        return try? richText.data(
-            from: NSRange(location: 0, length: richText.length),
-            documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf]
-        )
     }
 }
 
@@ -1031,15 +1004,18 @@ struct DanceTeachingNotesEditorView: View {
 
     private func save(_ value: AttributedString) {
         let plainText = String(value.characters)
+        let markdown = TeachingNotesMarkdown.markdown(from: value, in: fontContext)
         if let note = storedNote ?? notes.first {
             if plainText.isEmpty {
                 modelContext.delete(note)
                 storedNote = nil
-            } else if let data = TeachingNotesText.data(from: value, in: fontContext) {
-                note.richTextData = data
+            } else {
+                note.markdown = markdown
+                // Markdown is the source of truth now; this migrates notes saved as RTF.
+                note.richTextData = Data()
             }
-        } else if !plainText.isEmpty, let data = TeachingNotesText.data(from: value, in: fontContext) {
-            let note = DanceTeachingNote(danceID: danceID, richTextData: data)
+        } else if !plainText.isEmpty {
+            let note = DanceTeachingNote(danceID: danceID, markdown: markdown)
             modelContext.insert(note)
             storedNote = note
         }
@@ -1069,9 +1045,14 @@ struct FullScreenTeachingNotesView: View {
     }
 
     var body: some View {
-        let noteText = TeachingNotesText.attributedString(from: notes.first)
         ScrollView {
-            Text(TeachingNotesText.hasContent(notes.first) ? noteText : AttributedString("No teaching notes yet."))
+            Group {
+                if TeachingNotesText.hasContent(notes.first) {
+                    TeachingNotesView(note: notes.first)
+                } else {
+                    Text("No teaching notes yet.")
+                }
+            }
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .topLeading)
                 .padding()
