@@ -293,6 +293,7 @@ private struct BookDancesView: View {
                     }
                     .danceTypeStripe(dance)
                     .tag(dance)
+                    .selectionHighlight(selectedDance == dance)
                 }
             }
         }

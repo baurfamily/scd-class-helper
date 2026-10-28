@@ -49,6 +49,7 @@ struct DanceSearchView: View {
                     }
                     .danceTypeStripe(dance)
                 }
+                .selectionHighlight(selection == dance)
             }
         }
         .navigationTitle("Dances")

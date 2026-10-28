@@ -433,7 +433,6 @@ struct ClassPlanView: View {
             } header: {
                 Text("Dances")
             }
-            .listRowBackground(Color.accentColor.opacity(0.1))
             if !showsForm {
                 SummariesSection(listName: plan.name, items: plan.sortedItems.enumerated().map { $1.summaryItem(id: $0) })
             }

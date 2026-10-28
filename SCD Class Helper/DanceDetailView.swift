@@ -572,8 +572,7 @@ struct DanceTeachingNotesSection: View {
         Group {
             if TeachingNotesText.hasContent(notes.first) {
                 DisclosureGroup(isExpanded: $isExpanded) {
-                    Text(TeachingNotesText.attributedString(from: notes.first))
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    TeachingNotesView(note: notes.first)
                 } label: {
                     HStack {
                         Label("Teaching Notes", systemImage: "note.text")
@@ -629,15 +628,22 @@ enum TeachingNotesText {
 
     static func attributedString(from note: DanceTeachingNote?) -> AttributedString {
         guard let note else { return AttributedString() }
-        if !note.richTextData.isEmpty,
+        return attributedString(from: TeachingNotesContent(note: note))
+    }
+
+    static func attributedString(
+        from content: TeachingNotesContent,
+        fonts: TeachingNotesMarkdown.Fonts = .standard
+    ) -> AttributedString {
+        if !content.richTextData.isEmpty,
            let richText = try? NSAttributedString(
-                data: note.richTextData,
+                data: content.richTextData,
                 options: [.documentType: NSAttributedString.DocumentType.rtf],
                 documentAttributes: nil
            ) {
             return swiftUIString(from: richText)
         }
-        return (try? AttributedString(markdown: note.markdown)) ?? AttributedString(note.markdown)
+        return TeachingNotesMarkdown.attributedString(from: content.markdown, fonts: fonts)
     }
 
     #if canImport(AppKit)
@@ -665,32 +671,6 @@ enum TeachingNotesText {
             result.append(piece)
         }
         return result
-    }
-
-    static func data(from text: AttributedString, in context: Font.Context) -> Data? {
-        let richText = NSMutableAttributedString()
-        for run in text.runs {
-            let string = String(text[run.range].characters)
-            let resolved = (run.font ?? .body).resolve(in: context)
-            let size = resolved.pointSize
-            #if canImport(AppKit)
-            var font = NSFont.systemFont(ofSize: size, weight: resolved.isBold ? .bold : .regular)
-            if resolved.isItalic {
-                font = NSFontManager.shared.convert(font, toHaveTrait: .italicFontMask)
-            }
-            #else
-            var traits: UIFontDescriptor.SymbolicTraits = []
-            if resolved.isBold { traits.insert(.traitBold) }
-            if resolved.isItalic { traits.insert(.traitItalic) }
-            let base = UIFont.systemFont(ofSize: size)
-            let font = base.fontDescriptor.withSymbolicTraits(traits).map { UIFont(descriptor: $0, size: size) } ?? base
-            #endif
-            richText.append(NSAttributedString(string: string, attributes: [.font: font]))
-        }
-        return try? richText.data(
-            from: NSRange(location: 0, length: richText.length),
-            documentAttributes: [.documentType: NSAttributedString.DocumentType.rtf]
-        )
     }
 }
 
@@ -1031,15 +1011,18 @@ struct DanceTeachingNotesEditorView: View {
 
     private func save(_ value: AttributedString) {
         let plainText = String(value.characters)
+        let markdown = TeachingNotesMarkdown.markdown(from: value, in: fontContext)
         if let note = storedNote ?? notes.first {
             if plainText.isEmpty {
                 modelContext.delete(note)
                 storedNote = nil
-            } else if let data = TeachingNotesText.data(from: value, in: fontContext) {
-                note.richTextData = data
+            } else {
+                note.markdown = markdown
+                // Markdown is the source of truth now; this migrates notes saved as RTF.
+                note.richTextData = Data()
             }
-        } else if !plainText.isEmpty, let data = TeachingNotesText.data(from: value, in: fontContext) {
-            let note = DanceTeachingNote(danceID: danceID, richTextData: data)
+        } else if !plainText.isEmpty {
+            let note = DanceTeachingNote(danceID: danceID, markdown: markdown)
             modelContext.insert(note)
             storedNote = note
         }
@@ -1069,9 +1052,14 @@ struct FullScreenTeachingNotesView: View {
     }
 
     var body: some View {
-        let noteText = TeachingNotesText.attributedString(from: notes.first)
         ScrollView {
-            Text(TeachingNotesText.hasContent(notes.first) ? noteText : AttributedString("No teaching notes yet."))
+            Group {
+                if TeachingNotesText.hasContent(notes.first) {
+                    TeachingNotesView(note: notes.first)
+                } else {
+                    Text("No teaching notes yet.")
+                }
+            }
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .topLeading)
                 .padding()
@@ -1231,7 +1219,7 @@ private struct FullScreenCribView: View {
     }
 
     var body: some View {
-        let noteText = TeachingNotesText.attributedString(from: notes.first)
+        let noteText = notes.first.map(TeachingNotesContent.init(note:))
         let hasNotes = TeachingNotesText.hasContent(notes.first)
         GeometryReader { geometry in
             VStack(alignment: .leading, spacing: 12) {
@@ -1269,7 +1257,7 @@ private struct FullScreenCribView: View {
     }
 
     @ViewBuilder
-    private func fittingCribAndNotes(_ noteText: AttributedString, landscape: Bool) -> some View {
+    private func fittingCribAndNotes(_ noteText: TeachingNotesContent?, landscape: Bool) -> some View {
         ViewThatFits(in: .vertical) {
             combined(size: 22, noteText: noteText, landscape: landscape)
             combined(size: 20, noteText: noteText, landscape: landscape)
@@ -1302,30 +1290,26 @@ private struct FullScreenCribView: View {
     }
 
     @ViewBuilder
-    private func combined(size: CGFloat, noteText: AttributedString, landscape: Bool) -> some View {
+    private func combined(size: CGFloat, noteText: TeachingNotesContent?, landscape: Bool) -> some View {
         if landscape {
             HStack(alignment: .top, spacing: 20) {
                 content(size: size)
                     .frame(maxWidth: .infinity, alignment: .topLeading)
-                Text(noteText)
-                    .font(.system(size: size))
+                TeachingNotesView(content: noteText, fonts: .scaled(bodySize: size))
                     .frame(maxWidth: .infinity, alignment: .topLeading)
             }
             .fixedSize(horizontal: false, vertical: true)
         } else {
             VStack(alignment: .leading, spacing: 12) {
                 content(size: size)
-                Text(noteText)
-                    .font(.system(size: size))
+                TeachingNotesView(content: noteText, fonts: .scaled(bodySize: size))
             }
             .fixedSize(horizontal: false, vertical: true)
         }
     }
 
-    private func notesContent(_ noteText: AttributedString, size: CGFloat) -> some View {
-        Text(noteText)
-            .font(.system(size: size))
-            .fixedSize(horizontal: false, vertical: true)
+    private func notesContent(_ noteText: TeachingNotesContent?, size: CGFloat) -> some View {
+        TeachingNotesView(content: noteText, fonts: .scaled(bodySize: size))
             .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 
