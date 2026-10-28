@@ -62,9 +62,33 @@ enum TeachingNotesBlock: Equatable {
     }
 }
 
+/// A value copy of a note's stored text, usable as an `Equatable` task key.
+struct TeachingNotesContent: Equatable {
+    var markdown: String
+    var richTextData: Data
+
+    init(note: DanceTeachingNote) {
+        markdown = note.markdown
+        richTextData = note.richTextData
+    }
+
+    var isMarkdown: Bool { richTextData.isEmpty }
+}
+
 /// Renders teaching notes, including markdown tables, which `Text` can't display.
 struct TeachingNotesView: View {
-    let note: DanceTeachingNote?
+    let content: TeachingNotesContent?
+    var fonts: TeachingNotesMarkdown.Fonts = .standard
+
+    init(note: DanceTeachingNote?, fonts: TeachingNotesMarkdown.Fonts = .standard) {
+        self.content = note.map(TeachingNotesContent.init(note:))
+        self.fonts = fonts
+    }
+
+    init(content: TeachingNotesContent?, fonts: TeachingNotesMarkdown.Fonts = .standard) {
+        self.content = content
+        self.fonts = fonts
+    }
 
     private enum Piece {
         case text(AttributedString)
@@ -91,8 +115,8 @@ struct TeachingNotesView: View {
     /// Rich-text notes carry explicit font sizes, so tables borrow the font of the most common run
     /// to match the surrounding prose.
     private func dominantFont() -> Font {
-        guard let note, !note.richTextData.isEmpty else { return .body }
-        let attributed = TeachingNotesText.attributedString(from: note)
+        guard let content, !content.isMarkdown else { return fonts.body }
+        let attributed = TeachingNotesText.attributedString(from: content)
         var counts: [(font: Font, count: Int)] = []
         for run in attributed.runs {
             guard let font = run.font else { continue }
@@ -104,9 +128,10 @@ struct TeachingNotesView: View {
     /// The editor stores notes as rich text, so tables are detected in the plain text and
     /// the surrounding prose keeps its formatting.
     private func pieces() -> [Piece] {
-        let attributed = TeachingNotesText.attributedString(from: note)
-        let isMarkdown = note.map { $0.richTextData.isEmpty } ?? false
-        let plain = isMarkdown ? (note?.markdown ?? "") : String(attributed.characters)
+        guard let content else { return [] }
+        let attributed = TeachingNotesText.attributedString(from: content, fonts: fonts)
+        let isMarkdown = content.isMarkdown
+        let plain = isMarkdown ? content.markdown : String(attributed.characters)
         let blocks = TeachingNotesBlock.parse(plain)
         guard blocks.contains(where: { if case .table = $0 { true } else { false } }) else {
             return [.text(attributed)]
@@ -125,7 +150,7 @@ struct TeachingNotesView: View {
                 }
                 cursor = range.upperBound
                 if isMarkdown {
-                    result.append(.text(TeachingNotesMarkdown.attributedString(from: text)))
+                    result.append(.text(TeachingNotesMarkdown.attributedString(from: text, fonts: fonts)))
                 } else {
                     let start = attributed.index(attributed.startIndex, offsetByCharacters: plain.distance(from: plain.startIndex, to: range.lowerBound))
                     let end = attributed.index(start, offsetByCharacters: text.count)

@@ -628,15 +628,22 @@ enum TeachingNotesText {
 
     static func attributedString(from note: DanceTeachingNote?) -> AttributedString {
         guard let note else { return AttributedString() }
-        if !note.richTextData.isEmpty,
+        return attributedString(from: TeachingNotesContent(note: note))
+    }
+
+    static func attributedString(
+        from content: TeachingNotesContent,
+        fonts: TeachingNotesMarkdown.Fonts = .standard
+    ) -> AttributedString {
+        if !content.richTextData.isEmpty,
            let richText = try? NSAttributedString(
-                data: note.richTextData,
+                data: content.richTextData,
                 options: [.documentType: NSAttributedString.DocumentType.rtf],
                 documentAttributes: nil
            ) {
             return swiftUIString(from: richText)
         }
-        return TeachingNotesMarkdown.attributedString(from: note.markdown)
+        return TeachingNotesMarkdown.attributedString(from: content.markdown, fonts: fonts)
     }
 
     #if canImport(AppKit)
@@ -1212,7 +1219,7 @@ private struct FullScreenCribView: View {
     }
 
     var body: some View {
-        let noteText = TeachingNotesText.attributedString(from: notes.first)
+        let noteText = notes.first.map(TeachingNotesContent.init(note:))
         let hasNotes = TeachingNotesText.hasContent(notes.first)
         GeometryReader { geometry in
             VStack(alignment: .leading, spacing: 12) {
@@ -1250,7 +1257,7 @@ private struct FullScreenCribView: View {
     }
 
     @ViewBuilder
-    private func fittingCribAndNotes(_ noteText: AttributedString, landscape: Bool) -> some View {
+    private func fittingCribAndNotes(_ noteText: TeachingNotesContent?, landscape: Bool) -> some View {
         ViewThatFits(in: .vertical) {
             combined(size: 22, noteText: noteText, landscape: landscape)
             combined(size: 20, noteText: noteText, landscape: landscape)
@@ -1283,30 +1290,26 @@ private struct FullScreenCribView: View {
     }
 
     @ViewBuilder
-    private func combined(size: CGFloat, noteText: AttributedString, landscape: Bool) -> some View {
+    private func combined(size: CGFloat, noteText: TeachingNotesContent?, landscape: Bool) -> some View {
         if landscape {
             HStack(alignment: .top, spacing: 20) {
                 content(size: size)
                     .frame(maxWidth: .infinity, alignment: .topLeading)
-                Text(noteText)
-                    .font(.system(size: size))
+                TeachingNotesView(content: noteText, fonts: .scaled(bodySize: size))
                     .frame(maxWidth: .infinity, alignment: .topLeading)
             }
             .fixedSize(horizontal: false, vertical: true)
         } else {
             VStack(alignment: .leading, spacing: 12) {
                 content(size: size)
-                Text(noteText)
-                    .font(.system(size: size))
+                TeachingNotesView(content: noteText, fonts: .scaled(bodySize: size))
             }
             .fixedSize(horizontal: false, vertical: true)
         }
     }
 
-    private func notesContent(_ noteText: AttributedString, size: CGFloat) -> some View {
-        Text(noteText)
-            .font(.system(size: size))
-            .fixedSize(horizontal: false, vertical: true)
+    private func notesContent(_ noteText: TeachingNotesContent?, size: CGFloat) -> some View {
+        TeachingNotesView(content: noteText, fonts: .scaled(bodySize: size))
             .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 

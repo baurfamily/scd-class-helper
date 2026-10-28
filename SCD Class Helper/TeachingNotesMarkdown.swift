@@ -81,14 +81,34 @@ enum TeachingNotesMarkdown {
 
     // MARK: - Markdown to styled text
 
-    static func attributedString(from markdown: String) -> AttributedString {
+    /// Fonts used when rendering markdown, so different screens can size notes differently.
+    struct Fonts {
+        var body: Font
+        var heading1: Font
+        var heading2: Font
+        var heading3: Font
+
+        static let standard = Fonts(body: .body, heading1: .largeTitle, heading2: .title, heading3: .title2)
+        static let summary = Fonts(body: .callout, heading1: .title2, heading2: .title3, heading3: .headline)
+
+        static func scaled(bodySize: CGFloat) -> Fonts {
+            Fonts(
+                body: .system(size: bodySize),
+                heading1: .system(size: bodySize * 2),
+                heading2: .system(size: bodySize * 1.65),
+                heading3: .system(size: bodySize * 1.3)
+            )
+        }
+    }
+
+    static func attributedString(from markdown: String, fonts: Fonts = .standard) -> AttributedString {
         var result = AttributedString()
         let lines = markdown.components(separatedBy: .newlines)
         for (index, line) in lines.enumerated() {
-            result.append(parse(line: line))
+            result.append(parse(line: line, fonts: fonts))
             if index < lines.count - 1 {
                 var newline = AttributedString("\n")
-                newline.font = .body
+                newline.font = fonts.body
                 result.append(newline)
             }
         }
@@ -100,15 +120,15 @@ enum TeachingNotesMarkdown {
         parseInline(Substring(text), base: base, prefix: "")
     }
 
-    private static func parse(line: String) -> AttributedString {
+    private static func parse(line: String, fonts: Fonts) -> AttributedString {
         var characters = Substring(line)
-        var base = Font.body
+        var base = fonts.body
         var prefix = ""
 
         let hashes = characters.prefix { $0 == "#" }.count
         if (1...6).contains(hashes), characters.dropFirst(hashes).first == " " {
             characters = characters.dropFirst(hashes + 1)
-            base = hashes == 1 ? .largeTitle : hashes == 2 ? .title : .title2
+            base = hashes == 1 ? fonts.heading1 : hashes == 2 ? fonts.heading2 : fonts.heading3
         } else if characters.hasPrefix("- ") || characters.hasPrefix("* ") {
             characters = characters.dropFirst(2)
             prefix = bullet

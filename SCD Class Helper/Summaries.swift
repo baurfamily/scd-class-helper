@@ -141,7 +141,7 @@ struct SummaryEntry: Identifiable {
     let item: SummaryItem
     let detail: DanceDetail?
     var diagram: DanceDetail.Diagram?
-    var teachingNote: AttributedString?
+    var teachingNote: TeachingNotesContent?
 
     var dance: DanceSummary? { item.dance }
 }
@@ -153,7 +153,7 @@ final class SummaryModel {
     var isLoading = true
     var pdfURL: URL?
 
-    func load(kind: SummaryKind, listName: String, items: [SummaryItem], teachingNotes: [Int: AttributedString] = [:]) async {
+    func load(kind: SummaryKind, listName: String, items: [SummaryItem], teachingNotes: [Int: TeachingNotesContent] = [:]) async {
         isLoading = true
         pdfURL = nil
         images = [:]
@@ -215,19 +215,19 @@ struct ListSummaryView: View {
     @Query private var allNotes: [DanceTeachingNote]
 
     /// Teaching notes with content for the dances in this list.
-    private var teachingNotes: [Int: AttributedString] {
+    private var teachingNotes: [Int: TeachingNotesContent] {
         guard kind == .cribsWithNotes else { return [:] }
         let ids = Set(items.compactMap(\.contentKey))
-        var result: [Int: AttributedString] = [:]
+        var result: [Int: TeachingNotesContent] = [:]
         for note in allNotes where ids.contains(note.danceID) && TeachingNotesText.hasContent(note) {
-            result[note.danceID] = TeachingNotesText.attributedString(from: note)
+            result[note.danceID] = TeachingNotesContent(note: note)
         }
         return result
     }
 
     private struct LoadKey: Equatable {
         let items: [SummaryItem]
-        let notes: [Int: AttributedString]
+        let notes: [Int: TeachingNotesContent]
     }
 
     var body: some View {
@@ -341,10 +341,10 @@ struct SummaryBlock: View {
         }
     }
 
-    private func teachingNoteBody(_ note: AttributedString) -> some View {
+    private func teachingNoteBody(_ note: TeachingNotesContent) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text("Teaching Notes").font(.caption).foregroundStyle(.secondary)
-            Text(note).font(.callout)
+            TeachingNotesView(content: note, fonts: .summary)
         }
     }
 
