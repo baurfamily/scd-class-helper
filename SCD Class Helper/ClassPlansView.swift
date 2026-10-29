@@ -44,7 +44,8 @@ enum MyListEntry: Hashable, Identifiable {
     var restorationKey: String? {
         switch self {
         case .plan(let plan):
-            (try? JSONEncoder().encode(plan.persistentModelID)).flatMap { String(data: $0, encoding: .utf8) }.map { "plan:" + $0 }
+            // persistentModelID isn't stable across launches (temporary until saved), so key on creation time.
+            "plan:\(plan.createdAt.timeIntervalSinceReferenceDate)"
         case .saved(let saved): "saved:\(saved.listID)"
         case .subscribed(let list): "subscribed:\(list.listID)"
         }
