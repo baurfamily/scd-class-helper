@@ -7,7 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		3F700522308E5A1500FFF314 /* NewRelic in Frameworks */ = {isa = PBXBuildFile; productRef = 3F700521308E5A1500FFF314 /* NewRelic */; };
+		3F700522308E5A1500FFF314 /* NewRelic in Frameworks */ = {isa = PBXBuildFile; platformFilters = (ios, xros, ); productRef = 3F700521308E5A1500FFF314 /* NewRelic */; };
 		3FF67216308956D600249ABE /* YouTubePlayerKit in Frameworks */ = {isa = PBXBuildFile; productRef = 3FF67215308956D600249ABE /* YouTubePlayerKit */; };
 /* End PBXBuildFile section */
 

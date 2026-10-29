@@ -81,7 +81,7 @@ struct TeachingNotesView: View {
     var fonts: TeachingNotesMarkdown.Fonts = .standard
 
     init(note: DanceTeachingNote?, fonts: TeachingNotesMarkdown.Fonts = .standard) {
-        self.content = note.map(TeachingNotesContent.init(note:))
+        self.content = note.map { TeachingNotesContent(note: $0) }
         self.fonts = fonts
     }
 

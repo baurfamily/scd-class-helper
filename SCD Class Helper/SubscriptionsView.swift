@@ -117,7 +117,7 @@ enum PublicListsMode: String, CaseIterable, Identifiable {
 }
 
 struct PublicListsView: View {
-    @State private var mode: PublicListsMode = .search
+    @AppStorage("last.publicLists.mode") private var mode: PublicListsMode = .search
 
     var body: some View {
         ZStack {

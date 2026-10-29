@@ -16,6 +16,7 @@ struct ListSearchView: View {
     var body: some View {
         NavigationSplitView {
             sidebar
+                .wideListColumn()
         } detail: {
             if let selection {
                 DanceListDetailView(listID: selection.id, title: selection.name, ownerName: selection.ownerFullname).id(selection.id)

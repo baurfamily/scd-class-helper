@@ -18,6 +18,7 @@ struct DanceSearchView: View {
     var body: some View {
         NavigationSplitView {
             sidebar
+                .wideListColumn()
         } detail: {
             if let selection {
                 NavigationStack {

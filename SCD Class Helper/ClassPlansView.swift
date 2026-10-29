@@ -44,7 +44,8 @@ enum MyListEntry: Hashable, Identifiable {
     var restorationKey: String? {
         switch self {
         case .plan(let plan):
-            (try? JSONEncoder().encode(plan.persistentModelID)).flatMap { String(data: $0, encoding: .utf8) }.map { "plan:" + $0 }
+            // persistentModelID isn't stable across launches (temporary until saved), so key on creation time.
+            "plan:\(plan.createdAt.timeIntervalSinceReferenceDate)"
         case .saved(let saved): "saved:\(saved.listID)"
         case .subscribed(let list): "subscribed:\(list.listID)"
         }
@@ -152,7 +153,9 @@ struct ClassPlansView: View {
     var body: some View {
         NavigationSplitView {
             sidebar
+                .wideListColumn(ideal: 330)
         } content: {
+            Group {
             switch selection {
             case .plan(let plan):
                 NavigationStack {
@@ -172,6 +175,8 @@ struct ClassPlansView: View {
             case nil:
                 ContentUnavailableView("Select a List", systemImage: "list.bullet.clipboard")
             }
+            }
+            .wideListColumn(ideal: 330)
         } detail: {
             if let selectedDance {
                 NavigationStack {
@@ -191,6 +196,11 @@ struct ClassPlansView: View {
             lastDanceID = selectedDance?.id ?? 0
         }
         .task { await restoreSelection() }
+        // Subscribed lists can arrive after the first pass; try again for the saved entry.
+        .onChange(of: entries.count) {
+            guard selection == nil, !lastEntryKey.isEmpty else { return }
+            Task { await restoreSelection() }
+        }
     }
 
     /// Reopens the last list (and dance) the user had showing, else the list with the next upcoming date, preferring today's.

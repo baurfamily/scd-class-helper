@@ -1,13 +1,57 @@
 import SwiftUI
 import SwiftData
 
+extension View {
+    /// Wider list columns on macOS, where there's room; other platforms keep the system default.
+    func wideListColumn(ideal: CGFloat = 440) -> some View {
+        #if os(macOS)
+        navigationSplitViewColumnWidth(min: 250, ideal: ideal, max: 800)
+        #else
+        self
+        #endif
+    }
+}
+
+/// The top-level areas of the app: tabs on iOS and visionOS, separate windows on macOS.
+enum AppTab: String, CaseIterable, Identifiable {
+    case lists, dances, books, publicLists
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .lists: "My Lists"
+        case .dances: "Dances"
+        case .books: "Books"
+        case .publicLists: "Public Lists"
+        }
+    }
+
+    var systemImage: String {
+        switch self {
+        case .lists: "list.bullet.clipboard"
+        case .dances: "figure.dance"
+        case .books: "books.vertical"
+        case .publicLists: "magnifyingglass"
+        }
+    }
+
+    @MainActor @ViewBuilder var content: some View {
+        switch self {
+        case .lists: ClassPlansView()
+        case .dances: DanceSearchView()
+        case .books: PublicationsView()
+        case .publicLists: PublicListsView()
+        }
+    }
+}
+
 struct ContentView: View {
     @Environment(DatabaseUpdater.self) private var updater
     @Environment(\.modelContext) private var modelContext
 
-    private enum AppTab: String {
-        case lists, dances, books, publicLists
-    }
+    /// When set (macOS), the view shows just this area instead of a tab bar.
+    var window: AppTab?
 
     /// The tab the user last had open; the first launch opens My Lists.
     @AppStorage("last.tab") private var selectedTab = AppTab.lists.rawValue
@@ -40,23 +84,20 @@ struct ContentView: View {
     private var mainContent: some View {
         Group {
             if updater.state == .ready || updater.hasBeenReady {
-                TabView(selection: tabSelection) {
-                    Tab("My Lists", systemImage: "list.bullet.clipboard", value: AppTab.lists) {
-                        ClassPlansView()
-                    }
-                    Tab("Dances", systemImage: "figure.dance", value: AppTab.dances) {
-                        DanceSearchView()
-                    }
-                    if trackBooks {
-                        Tab("Books", systemImage: "books.vertical", value: AppTab.books) {
-                            PublicationsView()
+                Group {
+                    if let window {
+                        window.content
+                    } else {
+                        TabView(selection: tabSelection) {
+                            ForEach(AppTab.allCases.filter { $0 != .books || trackBooks }) { tab in
+                                Tab(tab.title, systemImage: tab.systemImage, value: tab) {
+                                    tab.content
+                                }
+                            }
                         }
-                    }
-                    Tab("Public Lists", systemImage: "magnifyingglass", value: AppTab.publicLists) {
-                        PublicListsView()
+                        .tabViewStyle(.sidebarAdaptable)
                     }
                 }
-                .tabViewStyle(.sidebarAdaptable)
                 .background { SubscriptionAutoRefresh() }
             } else {
                 DatabaseGateView()

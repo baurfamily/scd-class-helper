@@ -1219,7 +1219,7 @@ private struct FullScreenCribView: View {
     }
 
     var body: some View {
-        let noteText = notes.first.map(TeachingNotesContent.init(note:))
+        let noteText = notes.first.map { TeachingNotesContent(note: $0) }
         let hasNotes = TeachingNotesText.hasContent(notes.first)
         GeometryReader { geometry in
             VStack(alignment: .leading, spacing: 12) {
@@ -1545,9 +1545,20 @@ private struct DanceStepperToolbar: ToolbarContent {
                 Button("Edit Teaching Notes", systemImage: "pencil", action: onEditTeachingNotes)
                     .accessibilityIdentifier("edit-teaching-notes-toolbar")
             }
+            #if !os(macOS)
             stepMenu("Previous Dance", systemImage: "chevron.up", direction: -1)
             stepMenu("Next Dance", systemImage: "chevron.down", direction: 1)
+            #endif
         }
+        #if os(macOS)
+        // Joined into one capsule, like Safari's back/forward.
+        ToolbarItem {
+            ControlGroup {
+                stepMenu("Previous Dance", systemImage: "chevron.up", direction: -1)
+                stepMenu("Next Dance", systemImage: "chevron.down", direction: 1)
+            }
+        }
+        #endif
     }
 
     /// A step button that lists the dances in that direction on long press, like Safari's back and forward buttons.
@@ -1567,6 +1578,7 @@ private struct DanceStepperToolbar: ToolbarContent {
         } primaryAction: {
             model.move(by: direction)
         }
+        .menuIndicator(.hidden)
         .disabled(isDisabled)
     }
 

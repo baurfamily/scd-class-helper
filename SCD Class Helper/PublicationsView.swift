@@ -32,18 +32,22 @@ struct PublicationsView: View {
     var body: some View {
         NavigationSplitView {
             sidebar
+                .wideListColumn(ideal: 330)
         } content: {
-            if let selectedBook {
-                BookDancesView(
-                    book: selectedBook,
-                    isOwned: ownedIDs.contains(selectedBook.id),
-                    selectedDance: $selectedDance,
-                    dances: $bookDances,
-                    toggleOwned: { requestToggle(selectedBook) }
-                ).id(selectedBook.id)
-            } else {
-                ContentUnavailableView("Select a Book", systemImage: "books.vertical")
+            Group {
+                if let selectedBook {
+                    BookDancesView(
+                        book: selectedBook,
+                        isOwned: ownedIDs.contains(selectedBook.id),
+                        selectedDance: $selectedDance,
+                        dances: $bookDances,
+                        toggleOwned: { requestToggle(selectedBook) }
+                    ).id(selectedBook.id)
+                } else {
+                    ContentUnavailableView("Select a Book", systemImage: "books.vertical")
+                }
             }
+            .wideListColumn(ideal: 330)
         } detail: {
             if let selectedBook {
                 Group {
