@@ -19,6 +19,14 @@ struct NowPlayingContainer<Content: View>: View {
             }
         }
         .modifier(HingeObserver(isHalfOpen: $isHalfOpen))
+        .alert("Couldn't Play Music", isPresented: Binding(
+            get: { music.errorMessage != nil },
+            set: { if !$0 { music.errorMessage = nil } }
+        )) {
+            Button("OK") {}
+        } message: {
+            Text(music.errorMessage ?? "")
+        }
     }
 }
 

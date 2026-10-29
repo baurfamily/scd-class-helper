@@ -12,7 +12,7 @@ final class MusicService {
     private(set) var authorization: MusicAuthorization.Status = MusicAuthorization.currentStatus
     private(set) var nowPlaying: Song?
     private(set) var isPlaying = false
-    private(set) var errorMessage: String?
+    var errorMessage: String?
     private(set) var playbackTime: TimeInterval = 0
     private(set) var duration: TimeInterval = 0
     private(set) var queueCount = 0
