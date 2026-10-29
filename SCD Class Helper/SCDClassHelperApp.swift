@@ -29,20 +29,57 @@ import NewRelic
     }
 
     var body: some Scene {
-        WindowGroup {
-            ContentView()
-                .environment(updater)
-        }
-        .modelContainer(PersonalData.container)
         #if os(macOS)
+        // One window per area, opened from the Window menu (or the shortcuts below) instead of a tab bar.
+        areaWindow(.lists)
+        areaWindow(.dances)
+        areaWindow(.books)
+        areaWindow(.publicLists)
         Settings {
             DatabaseSettingsView()
                 .environment(updater)
                 .frame(width: 480, height: 440)
         }
+        .commands { AreaCommands() }
+        #else
+        WindowGroup {
+            ContentView()
+                .environment(updater)
+        }
+        .modelContainer(PersonalData.container)
         #endif
     }
+
+    #if os(macOS)
+    private func areaWindow(_ tab: AppTab) -> some Scene {
+        Window(tab.title, id: tab.rawValue) {
+            ContentView(window: tab)
+                .environment(updater)
+                .frame(minWidth: 700, minHeight: 500)
+        }
+        .modelContainer(PersonalData.container)
+    }
+    #endif
 }
+
+#if os(macOS)
+/// Menu items that open each area's window.
+private struct AreaCommands: Commands {
+    @Environment(\.openWindow) private var openWindow
+    @AppStorage(BookTracking.key) private var trackBooks = true
+
+    var body: some Commands {
+        CommandGroup(after: .newItem) {
+            ForEach(Array(AppTab.allCases.enumerated()), id: \.element) { index, tab in
+                if tab != .books || trackBooks {
+                    Button("Open \(tab.title)") { openWindow(id: tab.rawValue) }
+                        .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: [.command, .option])
+                }
+            }
+        }
+    }
+}
+#endif
 
 /// Personal data (lists, collections, saved lists, dance attachments) lives in SwiftData and syncs through the
 /// user's private iCloud database once the iCloud/CloudKit capability is enabled. The dance

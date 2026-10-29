@@ -27,6 +27,7 @@ struct HingeObserver: ViewModifier {
     @Binding var isHalfOpen: Bool
 
     func body(content: Content) -> some View {
+        #if os(iOS)
         if #available(iOS 27.1, *) {
             content.onHingeChange { _, new in
                 isHalfOpen = new.hinge?.status == .partiallyOpen
@@ -34,6 +35,9 @@ struct HingeObserver: ViewModifier {
         } else {
             content
         }
+        #else
+        content
+        #endif
     }
 }
 
