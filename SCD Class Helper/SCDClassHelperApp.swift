@@ -62,6 +62,7 @@ import NewRelic
                 .environment(updater)
                 .frame(minWidth: 700, minHeight: 500)
         }
+        .defaultSize(width: tab == .dances || tab == .publicLists ? 1200 : 1350, height: 900)
         .modelContainer(PersonalData.container)
     }
     #endif

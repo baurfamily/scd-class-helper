@@ -1,6 +1,17 @@
 import SwiftUI
 import SwiftData
 
+extension View {
+    /// Wider list columns on macOS, where there's room; other platforms keep the system default.
+    func wideListColumn(ideal: CGFloat = 440) -> some View {
+        #if os(macOS)
+        navigationSplitViewColumnWidth(min: 250, ideal: ideal, max: 800)
+        #else
+        self
+        #endif
+    }
+}
+
 /// The top-level areas of the app: tabs on iOS and visionOS, separate windows on macOS.
 enum AppTab: String, CaseIterable, Identifiable {
     case lists, dances, books, publicLists

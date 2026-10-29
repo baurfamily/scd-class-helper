@@ -153,7 +153,9 @@ struct ClassPlansView: View {
     var body: some View {
         NavigationSplitView {
             sidebar
+                .wideListColumn(ideal: 330)
         } content: {
+            Group {
             switch selection {
             case .plan(let plan):
                 NavigationStack {
@@ -173,6 +175,8 @@ struct ClassPlansView: View {
             case nil:
                 ContentUnavailableView("Select a List", systemImage: "list.bullet.clipboard")
             }
+            }
+            .wideListColumn(ideal: 330)
         } detail: {
             if let selectedDance {
                 NavigationStack {
