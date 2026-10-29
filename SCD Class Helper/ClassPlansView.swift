@@ -82,6 +82,8 @@ struct ClassPlansView: View {
     @State private var detailPage: DanceDetailView.Page?
     @State private var showingImporter = false
     @State private var importAfterNew = false
+    @State private var importNamesAfterNew = false
+    @State private var showingNameImport = false
     @State private var exportDocument: ExportDocument?
     @State private var exportName = "List"
     #if os(iOS)
@@ -337,6 +339,9 @@ struct ClassPlansView: View {
         }
         .importDataFile(isPresented: $showingImporter)
         .exportDataFile(document: $exportDocument, filename: exportName)
+        .sheet(isPresented: $showingNameImport) {
+            DanceNameImportView(name: newName.trimmingCharacters(in: .whitespaces), date: newDate, kind: newKind)
+        }
         #if os(iOS)
         .sheet(isPresented: $showingSettings) {
             DatabaseSettingsView(onDone: { showingSettings = false })
@@ -348,6 +353,10 @@ struct ClassPlansView: View {
                 importAfterNew = false
                 showingImporter = true
             }
+            if importNamesAfterNew {
+                importNamesAfterNew = false
+                showingNameImport = true
+            }
         }) {
             NavigationStack {
                 Form {
@@ -357,12 +366,16 @@ struct ClassPlansView: View {
                     }
                     DatePicker("Date", selection: $newDate, displayedComponents: .date)
                     Section {
+                        Button("Import Dance Names…", systemImage: "text.badge.plus") {
+                            importNamesAfterNew = true
+                            showingNew = false
+                        }
                         Button("Import from File…", systemImage: "square.and.arrow.down") {
                             importAfterNew = true
                             showingNew = false
                         }
                     } footer: {
-                        Text("Bring in lists and collections exported from this app.")
+                        Text("Paste a list of dance names, or bring in lists and collections exported from this app.")
                     }
                 }
                 .navigationTitle("New List")
