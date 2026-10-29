@@ -72,6 +72,8 @@ struct FilterSubmenu<Value: Hashable, Content: View>: View {
                 Text("Any").tag(Value?.none)
                 content
             }
+            .pickerStyle(.inline)
+            .labelsHidden()
         }
     }
 }

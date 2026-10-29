@@ -1219,7 +1219,7 @@ private struct FullScreenCribView: View {
     }
 
     var body: some View {
-        let noteText = notes.first.map(TeachingNotesContent.init(note:))
+        let noteText = notes.first.map { TeachingNotesContent(note: $0) }
         let hasNotes = TeachingNotesText.hasContent(notes.first)
         GeometryReader { geometry in
             VStack(alignment: .leading, spacing: 12) {
