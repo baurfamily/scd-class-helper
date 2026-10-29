@@ -191,6 +191,11 @@ struct ClassPlansView: View {
             lastDanceID = selectedDance?.id ?? 0
         }
         .task { await restoreSelection() }
+        // Subscribed lists can arrive after the first pass; try again for the saved entry.
+        .onChange(of: entries.count) {
+            guard selection == nil, !lastEntryKey.isEmpty else { return }
+            Task { await restoreSelection() }
+        }
     }
 
     /// Reopens the last list (and dance) the user had showing, else the list with the next upcoming date, preferring today's.
