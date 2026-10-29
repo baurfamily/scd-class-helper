@@ -35,6 +35,11 @@ import NewRelic
         areaWindow(.dances)
         areaWindow(.books)
         areaWindow(.publicLists)
+        Window("Now Playing", id: NowPlayingWindow.id) {
+            NowPlayingWindow()
+        }
+        .windowResizability(.contentSize)
+        .defaultSize(width: 480, height: 120)
         Settings {
             DatabaseSettingsView()
                 .environment(updater)
@@ -76,6 +81,8 @@ private struct AreaCommands: Commands {
                         .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")), modifiers: [.command, .option])
                 }
             }
+            Button("Show Now Playing") { openWindow(id: NowPlayingWindow.id) }
+                .keyboardShortcut("0", modifiers: [.command, .option])
         }
     }
 }

@@ -12,6 +12,22 @@ struct NowPlayingContainer<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
+        layout
+            .alert("Couldn't Play Music", isPresented: Binding(
+                get: { music.errorMessage != nil },
+                set: { if !$0 { music.errorMessage = nil } }
+            )) {
+                Button("OK") {}
+            } message: {
+                Text(music.errorMessage ?? "")
+            }
+    }
+
+    @ViewBuilder private var layout: some View {
+        #if os(macOS)
+        // On the Mac the player lives in its own window (see `NowPlayingWindow`).
+        content.modifier(PlayerWindowOpener())
+        #else
         NowPlayingLayout(isLarge: isLarge, splitsEvenly: isHalfOpen) {
             content
             if music.nowPlaying != nil {
@@ -19,16 +35,44 @@ struct NowPlayingContainer<Content: View>: View {
             }
         }
         .modifier(HingeObserver(isHalfOpen: $isHalfOpen))
-        .alert("Couldn't Play Music", isPresented: Binding(
-            get: { music.errorMessage != nil },
-            set: { if !$0 { music.errorMessage = nil } }
-        )) {
-            Button("OK") {}
-        } message: {
-            Text(music.errorMessage ?? "")
+        #endif
+    }
+}
+
+#if os(macOS)
+/// Brings the player window forward when playback starts.
+private struct PlayerWindowOpener: ViewModifier {
+    @Environment(\.openWindow) private var openWindow
+    @State private var music = MusicService.shared
+
+    func body(content: Content) -> some View {
+        content.onChange(of: music.isPlaying) { _, playing in
+            if playing { openWindow(id: NowPlayingWindow.id) }
         }
     }
 }
+
+/// The Mac's player: a standalone window showing the compact bar or the large player.
+struct NowPlayingWindow: View {
+    static let id = "player"
+
+    @State private var music = MusicService.shared
+    @AppStorage("player.large") private var isLarge = false
+
+    var body: some View {
+        Group {
+            if music.nowPlaying != nil {
+                NowPlayingBar(style: isLarge ? .large : .compact)
+            } else {
+                ContentUnavailableView("Nothing Playing", systemImage: "music.note")
+            }
+        }
+        .frame(minWidth: 360, maxWidth: .infinity, minHeight: isLarge ? 420 : nil)
+        // The compact bar is exactly as tall as it needs; with `.contentSize` the window follows when switching back.
+        .fixedSize(horizontal: false, vertical: !isLarge)
+    }
+}
+#endif
 
 /// Tracks whether the device's hinge is partially open, where the OS supports reporting it.
 struct HingeObserver: ViewModifier {
