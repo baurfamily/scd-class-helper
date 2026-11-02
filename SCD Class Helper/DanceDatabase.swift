@@ -455,6 +455,38 @@ actor DanceDatabase {
         return try query(Self.summarySelect + " WHERE d.ucname = ? ORDER BY d.id LIMIT 1", binds: [name.uppercased()], map: Self.summary).first
     }
 
+    /// Dances whose name (or alias) matches a typed name exactly, tolerating a leading article ("The Reel" for "Reel, The").
+    /// Falls back to a contains search when nothing matches exactly.
+    func matches(forName name: String) throws -> (exact: [DanceSummary], similar: [DanceSummary]) {
+        let trimmed = name.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else { return ([], []) }
+        // Reduce to the name without its article, then try it with and without the article in either position.
+        var core = trimmed.uppercased()
+        for article in ["THE", "A", "AN"] {
+            if core.hasPrefix(article + " ") { core = String(core.dropFirst(article.count + 1)); break }
+            if core.hasSuffix(", " + article) { core = String(core.dropLast(article.count + 2)); break }
+        }
+        let variants = [core] + ["THE", "A", "AN"].flatMap { ["\(core), \($0)", "\($0) \(core)"] }
+        let marks = variants.map { _ in "?" }.joined(separator: ",")
+        let exact = try query(
+            Self.summarySelect + " WHERE d.ucname IN (\(marks)) OR d.id IN (SELECT dance_id FROM dancealias WHERE ucname IN (\(marks))) ORDER BY d.ucname, d.id",
+            binds: variants + variants,
+            map: Self.summary
+        )
+        if !exact.isEmpty { return (exact, []) }
+
+        // Every word must appear somewhere in the name, in any order and ignoring punctuation.
+        let words = core.split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
+        guard !words.isEmpty else { return ([], []) }
+        let clause = words.map { _ in "(d.ucname LIKE ? OR d.id IN (SELECT dance_id FROM dancealias WHERE ucname LIKE ?))" }.joined(separator: " AND ")
+        let similar = try query(
+            Self.summarySelect + " WHERE \(clause) ORDER BY d.ucname LIMIT 25",
+            binds: words.flatMap { ["%\($0)%", "%\($0)%"] },
+            map: Self.summary
+        )
+        return ([], similar)
+    }
+
     func danceSummary(id: Int) throws -> DanceSummary? {
         try query(Self.summarySelect + " WHERE d.id = ?", binds: [String(id)], map: Self.summary).first
     }
