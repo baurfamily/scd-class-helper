@@ -14,6 +14,7 @@ struct DatabaseSettingsView: View {
     @State private var diagramSources: [DanceDiagramSource] = []
     @State private var showingRolePrompt = false
     @AppStorage(BookTracking.key) private var trackBooks = true
+    @AppStorage(AnalyticsConsent.key) private var analyticsConsent = AnalyticsConsent.unanswered.rawValue
     @AppStorage(UserRole.itemDetailsKey) private var showsItemDetails = true
 
     private var orderedSections: [DanceDetailSection] {
@@ -111,6 +112,19 @@ struct DatabaseSettingsView: View {
                     if let appVersion {
                         LabeledContent("Version", value: appVersion)
                     }
+                }
+                Section {
+                    Toggle("Share Anonymous Usage Data", isOn: Binding(
+                        get: { analyticsConsent == AnalyticsConsent.granted.rawValue },
+                        set: {
+                            analyticsConsent = ($0 ? AnalyticsConsent.granted : .denied).rawValue
+                            AnalyticsConsent.startIfGranted()
+                        }
+                    ))
+                } header: {
+                    Text("Privacy")
+                } footer: {
+                    Text("Anonymous usage, performance and crash information is sent to New Relic. Turning this off takes effect the next time the app launches.")
                 }
                 Section("Attribution") {
                     attributionText

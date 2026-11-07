@@ -2,6 +2,12 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NewRelicToken</key>
+	<string>$(NEW_RELIC_TOKEN)</string>
+	<key>OTelAPIKey</key>
+	<string>$(OTEL_API_KEY)</string>
+	<key>OTelEndpoint</key>
+	<string>$(OTEL_ENDPOINT)</string>
 	<key>NSServices</key>
 	<array>
 		<dict>

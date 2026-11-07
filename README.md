@@ -36,6 +36,8 @@ Usage analytics use the New Relic agent. The app token is kept out of source con
 1. Copy `Secrets.example.xcconfig` to `Secrets.xcconfig` and set `NEW_RELIC_TOKEN` to your mobile application token.
 2. In Xcode, make sure `Secrets.xcconfig` is set as the base configuration for the project (Project ▸ Info ▸ Configurations) and that the app target has the build setting `INFOPLIST_KEY_NewRelicToken = $(NEW_RELIC_TOKEN)`.
 
+The New Relic agent has no macOS build, so on macOS the app exports OpenTelemetry (via the `opentelemetry-swift` SDK, see `Telemetry.swift`) to New Relic's OTLP endpoint instead. Set `OTEL_API_KEY` (a New Relic ingest license key) and optionally `OTEL_ENDPOINT` in `Secrets.xcconfig`, and add the target build settings `INFOPLIST_KEY_OTelAPIKey = $(OTEL_API_KEY)` and `INFOPLIST_KEY_OTelEndpoint = $(OTEL_ENDPOINT)`. Use `Telemetry.shared.event(...)` / `.span(...)` to record custom data.
+
 If the token is empty or the file is missing, the app builds and runs without analytics. CI builds need `Secrets.xcconfig` generated from a secret.
 
 ## Testing
@@ -100,7 +102,7 @@ This needs a user token from <https://icloud.developer.apple.com>, saved with `x
 
 **Apple Music:** the app uses MusicKit with your permission. It stores no Apple Music account data.
 
-There are no analytics, ads, or accounts, and no data is sent to anyone other than the services listed above.
+There are no ads or accounts. Anonymous usage, performance and crash data is sent to New Relic only if you agree to it on first launch (you can change this in Settings ▸ About), and no other data is sent to anyone other than the services listed above.
 
 ## Acknowledgements
 

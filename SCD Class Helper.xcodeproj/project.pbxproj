@@ -7,6 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		3F17F76C309B08AA00C2CF66 /* OpenTelemetryProtocolExporter in Frameworks */ = {isa = PBXBuildFile; productRef = 3F17F76B309B08AA00C2CF66 /* OpenTelemetryProtocolExporter */; };
+		3F17F76E309B08AA00C2CF66 /* OpenTelemetryProtocolExporterHTTP in Frameworks */ = {isa = PBXBuildFile; productRef = 3F17F76D309B08AA00C2CF66 /* OpenTelemetryProtocolExporterHTTP */; };
+		3F17F776309D811D00C2CF66 /* Secrets.xcconfig in Resources */ = {isa = PBXBuildFile; fileRef = 3F17F775309D811D00C2CF66 /* Secrets.xcconfig */; };
 		3F700522308E5A1500FFF314 /* NewRelic in Frameworks */ = {isa = PBXBuildFile; platformFilters = (ios, xros, ); productRef = 3F700521308E5A1500FFF314 /* NewRelic */; };
 		3FF67216308956D600249ABE /* YouTubePlayerKit in Frameworks */ = {isa = PBXBuildFile; productRef = 3FF67215308956D600249ABE /* YouTubePlayerKit */; };
 /* End PBXBuildFile section */
@@ -32,6 +35,7 @@
 		000000000000000000000120 /* SCD Class Helper.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "SCD Class Helper.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		3F129125307F344400206C72 /* SCD-Class-Helper-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = "SCD-Class-Helper-Info.plist"; sourceTree = "<group>"; };
 		3F1291323081D3F300206C72 /* SCD Class Helper.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "SCD Class Helper.entitlements"; sourceTree = "<group>"; };
+		3F17F775309D811D00C2CF66 /* Secrets.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Secrets.xcconfig; sourceTree = "<group>"; };
 		3FF671403085351D00249ABE /* SCD Class HelperTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "SCD Class HelperTests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 		3FF6714D3085354700249ABE /* SCD Class Helper UI Tests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "SCD Class Helper UI Tests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -59,7 +63,9 @@
 			isa = PBXFrameworksBuildPhase;
 			files = (
 				3FF67216308956D600249ABE /* YouTubePlayerKit in Frameworks */,
+				3F17F76C309B08AA00C2CF66 /* OpenTelemetryProtocolExporter in Frameworks */,
 				3F700522308E5A1500FFF314 /* NewRelic in Frameworks */,
+				3F17F76E309B08AA00C2CF66 /* OpenTelemetryProtocolExporterHTTP in Frameworks */,
 			);
 		};
 		3FF6713D3085351D00249ABE /* Frameworks */ = {
@@ -83,6 +89,7 @@
 				000000000000000000000010 /* SCD Class Helper */,
 				3FF671413085351D00249ABE /* SCD Class Helper Tests */,
 				3FF6714E3085354700249ABE /* SCD Class Helper UI Tests */,
+				3F17F775309D811D00C2CF66 /* Secrets.xcconfig */,
 				000000000000000000000020 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -118,6 +125,8 @@
 			packageProductDependencies = (
 				3FF67215308956D600249ABE /* YouTubePlayerKit */,
 				3F700521308E5A1500FFF314 /* NewRelic */,
+				3F17F76B309B08AA00C2CF66 /* OpenTelemetryProtocolExporter */,
+				3F17F76D309B08AA00C2CF66 /* OpenTelemetryProtocolExporterHTTP */,
 			);
 			productName = "SCD Class Helper";
 			productReference = 000000000000000000000120 /* SCD Class Helper.app */;
@@ -200,6 +209,7 @@
 			packageReferences = (
 				3FF67214308956D600249ABE /* XCRemoteSwiftPackageReference "YouTubePlayerKit" */,
 				3F700520308E5A1500FFF314 /* XCRemoteSwiftPackageReference "newrelic-ios-agent-spm" */,
+				3F17F764309B08AA00C2CF66 /* XCRemoteSwiftPackageReference "opentelemetry-swift" */,
 			);
 			preferredProjectObjectVersion = 90;
 			productRefGroup = 000000000000000000000020 /* Products */;
@@ -217,6 +227,7 @@
 		000000000000000140000000 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			files = (
+				3F17F776309D811D00C2CF66 /* Secrets.xcconfig in Resources */,
 			);
 		};
 		3FF6713E3085351D00249ABE /* Resources */ = {
@@ -421,6 +432,7 @@
 		};
 		000000000000000111000000 /* Debug configuration for PBXNativeTarget "SCD Class Helper" */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 3F17F775309D811D00C2CF66 /* Secrets.xcconfig */;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = "SCD Class Helper.entitlements";
 				CODE_SIGN_STYLE = Automatic;
@@ -472,6 +484,7 @@
 		};
 		000000000000000112000000 /* Release configuration for PBXNativeTarget "SCD Class Helper" */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 3F17F775309D811D00C2CF66 /* Secrets.xcconfig */;
 			buildSettings = {
 				CODE_SIGN_ENTITLEMENTS = "SCD Class Helper.entitlements";
 				CODE_SIGN_STYLE = Automatic;
@@ -661,6 +674,14 @@
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
+		3F17F764309B08AA00C2CF66 /* XCRemoteSwiftPackageReference "opentelemetry-swift" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/open-telemetry/opentelemetry-swift";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.6.0;
+			};
+		};
 		3F700520308E5A1500FFF314 /* XCRemoteSwiftPackageReference "newrelic-ios-agent-spm" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/newrelic/newrelic-ios-agent-spm";
@@ -680,6 +701,16 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		3F17F76B309B08AA00C2CF66 /* OpenTelemetryProtocolExporter */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 3F17F764309B08AA00C2CF66 /* XCRemoteSwiftPackageReference "opentelemetry-swift" */;
+			productName = OpenTelemetryProtocolExporter;
+		};
+		3F17F76D309B08AA00C2CF66 /* OpenTelemetryProtocolExporterHTTP */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 3F17F764309B08AA00C2CF66 /* XCRemoteSwiftPackageReference "opentelemetry-swift" */;
+			productName = OpenTelemetryProtocolExporterHTTP;
+		};
 		3F700521308E5A1500FFF314 /* NewRelic */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 3F700520308E5A1500FFF314 /* XCRemoteSwiftPackageReference "newrelic-ios-agent-spm" */;

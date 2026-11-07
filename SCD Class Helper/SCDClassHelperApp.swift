@@ -1,29 +1,26 @@
 import SwiftUI
 import SwiftData
 
-#if os(iOS) || os(visionOS)
-import NewRelic
-#endif
-
 @main struct SCDClassHelperApp: App {
     @State private var updater = DatabaseUpdater()
 
     init() {
-        // The token comes from Secrets.xcconfig (git-ignored) via the Info.plist; skip analytics if it's missing.
-        // The NewRelic package ships no macOS slice, so analytics are iOS/visionOS only.
-        #if os(iOS) || os(visionOS)
-        if let token = Bundle.main.object(forInfoDictionaryKey: "NewRelicToken") as? String, !token.isEmpty {
-            NewRelic.start(withApplicationToken: token)
-        }
-        #endif
-
         #if DEBUG
         if TestMode.isUITesting {
             UserRole.teacher.apply()
             UserDefaults.standard.set(true, forKey: UserRole.answeredKey)
+            UserDefaults.standard.set(AnalyticsConsent.denied.rawValue, forKey: AnalyticsConsent.key)
             for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasPrefix("last.") {
                 UserDefaults.standard.removeObject(forKey: key)
             }
+        }
+        #endif
+
+        // The NewRelic package ships no macOS slice, so iOS/visionOS use its agent and macOS exports OpenTelemetry.
+        AnalyticsConsent.startIfGranted()
+        #if os(macOS)
+        NotificationCenter.default.addObserver(forName: NSApplication.willTerminateNotification, object: nil, queue: nil) { _ in
+            Telemetry.shared.flush()
         }
         #endif
     }
