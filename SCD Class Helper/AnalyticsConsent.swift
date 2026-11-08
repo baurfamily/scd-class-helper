@@ -27,6 +27,7 @@ enum AnalyticsConsent: String {
         // The token comes from Secrets.xcconfig (git-ignored) via the Info.plist; skip analytics if it's missing.
         if let token = Bundle.main.object(forInfoDictionaryKey: "NewRelicToken") as? String, !token.isEmpty {
             NewRelic.start(withApplicationToken: token)
+            Telemetry.shared.start()
         }
         #elseif os(macOS)
         Telemetry.shared.start()

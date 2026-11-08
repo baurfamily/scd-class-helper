@@ -203,7 +203,50 @@ private final class LoggingHTTPClient: HTTPClient {
     }
 }
 #else
-/// No-op stand-in so shared code can record telemetry freely; the New Relic agent covers iOS and visionOS.
+#if os(iOS) || os(visionOS)
+import NewRelic
+import os
+
+/// Mirrors the macOS API on top of the New Relic agent, so events share names across platforms.
+/// Network requests are traced automatically by the agent, so `http` and `span` just run the operation.
+nonisolated final class Telemetry: Sendable {
+    static let shared = Telemetry()
+    private static let eventType = "SCDClassHelper"
+    private let isRunning = OSAllocatedUnfairLock(initialState: false)
+
+    /// Call once the New Relic agent has been started (after consent).
+    func start() {
+        isRunning.withLock { $0 = true }
+        event("app.launch")
+    }
+
+    func event(_ name: String, attributes: [String: Any] = [:]) {
+        guard isRunning.withLock({ $0 }) else { return }
+        NewRelic.recordCustomEvent(Telemetry.eventType, name: name, attributes: attributes)
+    }
+
+    /// Only the error's type, domain and code are sent, as on macOS.
+    func error(_ name: String, _ error: Error, attributes: [String: Any] = [:]) {
+        guard isRunning.withLock({ $0 }) else { return }
+        var all = attributes
+        all["error.type"] = String(reflecting: type(of: error))
+        let ns = error as NSError
+        all["error.domain"] = ns.domain
+        all["error.code"] = ns.code
+        all["severity"] = "error"
+        NewRelic.recordCustomEvent(Telemetry.eventType, name: name, attributes: all)
+    }
+
+    func span<T>(_ name: String, attributes: [String: Any] = [:], _ operation: () async throws -> T) async rethrows -> T {
+        try await operation()
+    }
+    func http<T>(_ url: URL, _ operation: () async throws -> (T, URLResponse)) async throws -> (T, URLResponse) {
+        try await operation()
+    }
+    func flush() {}
+}
+#else
+/// No-op stand-in for platforms without telemetry.
 nonisolated final class Telemetry: Sendable {
     static let shared = Telemetry()
     func start() {}
@@ -217,6 +260,7 @@ nonisolated final class Telemetry: Sendable {
     }
     func flush() {}
 }
+#endif
 #endif
 
 extension SwiftUI.View {
