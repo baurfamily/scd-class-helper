@@ -46,6 +46,7 @@ struct PlanItemPage: View {
                 .id(summary.id)
         }
         .navigationTitle(summary.displayName)
+        .trackScreen("Plan Item")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif

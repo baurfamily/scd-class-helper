@@ -74,6 +74,7 @@ enum SubscriptionService {
         let subscription = ListSubscription(owner: lists.first?.owner ?? owner, ownerName: lists.first?.ownerFullname ?? "")
         subscription.lastChecked = .now
         context.insert(subscription)
+        Telemetry.shared.event("list.subscribe", attributes: ["list.count": lists.count, "list.include_past": includePast])
         for summary in lists {
             context.insert(SubscribedList(summary: summary, isDismissed: !includePast))
         }
@@ -130,6 +131,7 @@ enum SubscriptionService {
                 let summaries = try await publishedLists(owner: subscription.owner)
                 merge(summaries, for: subscription, known: known, in: context)
             } catch {
+                Telemetry.shared.error("list.subscription.refresh.failed", error)
                 failure = "Couldn't check \(subscription.displayName): \(error.localizedDescription)"
             }
         }

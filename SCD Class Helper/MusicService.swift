@@ -201,8 +201,10 @@ final class MusicService {
             hasPlayed = true
             reopenForNextItem = false
             errorMessage = nil
+            Telemetry.shared.event("music.play", attributes: ["music.song_count": songs.count])
             startMonitoring()
         } catch {
+            Telemetry.shared.error("music.play.failed", error)
             errorMessage = error.localizedDescription
         }
     }

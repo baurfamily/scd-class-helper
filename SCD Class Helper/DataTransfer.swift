@@ -265,7 +265,9 @@ private struct ImportDataModifier: ViewModifier {
                 ? try CSVImport.decode(data, collectionName: url.deletingPathExtension().lastPathComponent)
                 : try ExportCoding.decode(data)
             message = await DataTransfer.importFile(file, into: modelContext)
+            Telemetry.shared.event("data.import", attributes: ["data.format": url.pathExtension.lowercased() == "csv" ? "csv" : "json"])
         } catch {
+            Telemetry.shared.error("data.import.failed", error)
             message = error.localizedDescription
         }
     }

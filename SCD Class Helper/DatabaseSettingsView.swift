@@ -131,6 +131,7 @@ struct DatabaseSettingsView: View {
                 }
             }
             .navigationTitle("About")
+            .trackScreen("Settings About")
             .settingsDoneButton(onDone)
         }
     }
@@ -154,6 +155,7 @@ struct DatabaseSettingsView: View {
                 }
             }
             .navigationTitle("Display")
+            .trackScreen("Settings Display")
             .settingsDoneButton(onDone)
         }
     }
@@ -281,6 +283,7 @@ struct DatabaseSettingsView: View {
                 }
             }
             .navigationTitle("Database")
+            .trackScreen("Settings Database")
             .settingsDoneButton(onDone)
         }
     }

@@ -116,7 +116,9 @@ final class DatabaseUpdater {
             lastUpdateError = nil
             await refreshInfo()
             state = .ready
+            Telemetry.shared.event("database.update", attributes: ["database.source": "server"])
         } catch {
+            Telemetry.shared.error("database.update.failed", error, attributes: ["database.source": "server"])
             progress = nil
             // Keep using the existing copy if an update fails.
             state = wasReady ? .ready : .failed(error.localizedDescription)
@@ -160,6 +162,7 @@ final class DatabaseUpdater {
             }
             info = latest
         } catch {
+            Telemetry.shared.error("database.shared_copy.failed", error, attributes: ["database.step": "check"])
             let reason = accountProblem.map { " \($0)" } ?? ""
             sharedCopyNote = "Couldn't reach the shared copy: \(error.localizedDescription)\(reason)"
             return .unavailable
@@ -181,8 +184,10 @@ final class DatabaseUpdater {
             progress = nil
             state = .importing
             try await DanceDatabase.shared.installSnapshot(at: file, expectedVersion: info.version)
+            Telemetry.shared.event("database.update", attributes: ["database.source": "shared copy"])
             return .installed
         } catch {
+            Telemetry.shared.error("database.shared_copy.failed", error, attributes: ["database.step": "install"])
             sharedCopyNote = "Couldn't use the shared copy: \(error.localizedDescription)"
             return .unavailable
         }
@@ -210,7 +215,9 @@ final class DatabaseUpdater {
         let observer = DownloadObserver { fraction in
             Task { @MainActor in self.progress = fraction }
         }
-        return try await URLSession.shared.download(from: Self.dumpURL, delegate: observer)
+        return try await Telemetry.shared.http(Self.dumpURL) {
+            try await URLSession.shared.download(from: Self.dumpURL, delegate: observer)
+        }
     }
 
     /// Downloads the dump. Simulator debug builds share a copy on the Mac, so each

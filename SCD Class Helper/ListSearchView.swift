@@ -66,6 +66,7 @@ struct ListSearchView: View {
             }
         }
         .navigationTitle("Public Lists")
+        .trackScreen("Public Lists Search")
         .overlay { if isLoading { ProgressView() } }
     }
 
@@ -85,8 +86,10 @@ struct ListSearchView: View {
             guard !Task.isCancelled else { return }
             results = page.items
             errorMessage = nil
+            Telemetry.shared.event("search.public_lists", attributes: ["search.result_count": page.items.count])
         } catch is CancellationError {
         } catch {
+            Telemetry.shared.error("search.public_lists.failed", error)
             errorMessage = error.localizedDescription
         }
     }

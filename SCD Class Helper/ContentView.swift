@@ -39,7 +39,7 @@ enum AppTab: String, CaseIterable, Identifiable {
     @MainActor @ViewBuilder var content: some View {
         switch self {
         case .lists: ClassPlansView()
-        case .dances: DanceSearchView()
+        case .dances: DanceSearchView().trackScreen("Dances")
         case .books: PublicationsView()
         case .publicLists: PublicListsView()
         }

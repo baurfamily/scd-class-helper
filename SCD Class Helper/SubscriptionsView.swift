@@ -68,6 +68,7 @@ private struct SubscribeFlow: ViewModifier {
             }
             pending = Pending(owner: first.owner, name: first.ownerFullname ?? first.owner, lists: lists)
         } catch {
+            Telemetry.shared.error("list.subscription.lookup.failed", error)
             message = "Couldn't look up \(name): \(error.localizedDescription)"
         }
     }
@@ -197,6 +198,7 @@ struct SubscriptionsView: View {
                 }
             }
             .navigationTitle("Subscriptions")
+            .trackScreen("Subscriptions")
             .navigationDestination(for: ListSubscription.self) { subscription in
                 SubscriptionListsView(subscription: subscription)
             }
@@ -334,6 +336,7 @@ struct SubscriptionListsView: View {
             }
         }
         .navigationTitle(subscription.displayName)
+        .trackScreen("Subscribed Lists")
         .navigationDestination(for: SubscribedList.self) { list in
             DanceListDetailView(listID: list.listID, title: list.name, ownerName: subscription.ownerName)
         }

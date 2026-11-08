@@ -1250,6 +1250,7 @@ private struct FullScreenCribView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
         .navigationTitle(summary.displayName)
+        .trackScreen("Dance Detail")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.hidden, for: .tabBar)

@@ -307,6 +307,7 @@ struct ClassPlansView: View {
             entrySection("Past", entries: pastEntries)
         }
         .navigationTitle("My Lists")
+        .trackScreen("My Lists")
         .searchable(text: $searchText, prompt: "List or dance name")
         .toolbar {
             #if os(iOS)
@@ -451,6 +452,7 @@ struct ClassPlanView: View {
         .environment(\.editMode, .constant(editingDetails ? .active : .inactive))
         #endif
         .navigationTitle(plan.name)
+        .trackScreen("Class Plan")
         .toolbar {
             ToolbarItem {
                 Button("Share", systemImage: "square.and.arrow.up") { showingShare = true }
@@ -521,6 +523,7 @@ struct BooksNeededDetail: View {
     var body: some View {
         List { content }
             .navigationTitle("Books Needed")
+            .trackScreen("Books Needed")
             .task(id: NeededKey(danceIDs: dances.map(\.id), allowed: useAllBooks ? nil : active?.publicationIDs)) {
                 let allowed = useAllBooks ? nil : active?.publicationIDs
                 needed = try? await DanceDatabase.shared.booksNeeded(for: dances, allowedBooks: allowed)

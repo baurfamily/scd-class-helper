@@ -41,7 +41,7 @@ nonisolated struct StrathspeyClient {
     }
 
     private func data(from url: URL) async throws -> Data {
-        let (data, response) = try await session.data(from: url)
+        let (data, response) = try await Telemetry.shared.http(url) { try await session.data(from: url) }
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
             throw URLError(.badServerResponse)
         }
