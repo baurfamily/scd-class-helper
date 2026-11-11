@@ -168,6 +168,7 @@ struct MusicSearchView: View {
             }
             .searchable(text: $filterText, prompt: "Filter suggestions")
             .navigationTitle("Suggested Music")
+            .trackScreen("Suggested Music")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -351,6 +352,7 @@ struct FreeMusicSearchView: View {
                 }
             }
             .navigationTitle("Search for Music")
+            .trackScreen("Music Search")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif

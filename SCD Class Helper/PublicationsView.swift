@@ -125,6 +125,7 @@ struct PublicationsView: View {
             }
         }
         .navigationTitle(browsingAll ? "All Books" : (active?.name ?? "Books"))
+        .trackScreen("Books")
         .navigationSubtitle(subtitle)
         .searchable(text: $text, prompt: "Book title")
         .toolbar {
@@ -305,6 +306,7 @@ private struct BookDancesView: View {
         .listStyle(.insetGrouped)
         #endif
         .navigationTitle(book.name)
+        .trackScreen("Book Dances")
         .toolbar {
             if showsInfo {
                 ToolbarItem {

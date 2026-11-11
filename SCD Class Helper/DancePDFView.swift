@@ -110,6 +110,7 @@ struct DanceAttachmentRow: View {
                 try attachment.pdfData.write(to: url, options: .atomic)
                 previewURL = url
             } catch {
+                Telemetry.shared.error("attachment.preview.failed", error)
                 importError = error.localizedDescription
             }
         }
@@ -143,6 +144,7 @@ struct DanceAttachmentRow: View {
             }
             try modelContext.save()
         } catch {
+            Telemetry.shared.error("attachment.import.failed", error)
             importError = error.localizedDescription
         }
     }

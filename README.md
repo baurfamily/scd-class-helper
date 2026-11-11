@@ -29,14 +29,16 @@ You will need your own signing team, and your own iCloud container and MusicKit 
 defaults write net.baurhome.SCDClassHelper allowServerDownload -bool YES
 ```
 
-### New Relic token (optional)
+### Analytics (optional, opt-in)
 
-Usage analytics use the New Relic agent. The app token is kept out of source control in a git-ignored `Secrets.xcconfig`:
+Usage analytics only run after the user agrees on first launch (changeable in Settings ▸ About ▸ Privacy). Keys are kept out of source control in a git-ignored `Secrets.xcconfig`:
 
-1. Copy `Secrets.example.xcconfig` to `Secrets.xcconfig` and set `NEW_RELIC_TOKEN` to your mobile application token.
-2. In Xcode, make sure `Secrets.xcconfig` is set as the base configuration for the project (Project ▸ Info ▸ Configurations) and that the app target has the build setting `INFOPLIST_KEY_NewRelicToken = $(NEW_RELIC_TOKEN)`.
+1. Copy `Secrets.example.xcconfig` to `Secrets.xcconfig` and fill in `NEW_RELIC_TOKEN` (your mobile application token, used by the iOS/visionOS agent) and `OTEL_API_KEY` (a New Relic ingest license key, a different key, used on macOS). `OTEL_ENDPOINT` is optional and defaults to `https://otlp.nr-data.net`.
+2. In Xcode, make sure `Secrets.xcconfig` is set as the base configuration for the project (Project ▸ Info ▸ Configurations). The values reach the app through `SCD-Class-Helper-Info.plist` (`NewRelicToken`, `OTelAPIKey`, `OTelEndpoint`).
 
-If the token is empty or the file is missing, the app builds and runs without analytics. CI builds need `Secrets.xcconfig` generated from a secret.
+The New Relic agent has no macOS build, so on macOS the app exports OpenTelemetry (via the `opentelemetry-swift` SDK, see `Telemetry.swift`) to New Relic's OTLP endpoint instead. Use `Telemetry.shared.event(...)` / `.span(...)` to record custom data. Export activity is logged under the `Telemetry` category in Console.app.
+
+If a key is empty or the file is missing, the app builds and runs without analytics. CI builds need `Secrets.xcconfig` generated from a secret.
 
 ## Testing
 
@@ -100,7 +102,7 @@ This needs a user token from <https://icloud.developer.apple.com>, saved with `x
 
 **Apple Music:** the app uses MusicKit with your permission. It stores no Apple Music account data.
 
-There are no analytics, ads, or accounts, and no data is sent to anyone other than the services listed above.
+There are no ads or accounts. Anonymous usage, performance and crash data is sent to New Relic only if you agree to it on first launch (you can change this in Settings ▸ About), and no other data is sent to anyone other than the services listed above.
 
 ## Acknowledgements
 

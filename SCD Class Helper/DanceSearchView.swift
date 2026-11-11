@@ -97,7 +97,9 @@ struct DanceSearchView: View {
             do {
                 results = try await DanceDatabase.shared.search(text: text, filter: filter, publicationIDs: publicationFilter)
                 errorMessage = nil
+                Telemetry.shared.event("search.dances", attributes: ["search.result_count": results.count, "search.has_text": !text.isEmpty])
             } catch {
+                Telemetry.shared.error("search.dances.failed", error)
                 errorMessage = error.localizedDescription
             }
         }

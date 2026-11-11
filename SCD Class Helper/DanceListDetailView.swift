@@ -45,6 +45,7 @@ struct DanceListDetailView: View {
             }
         }
         .navigationTitle(title.decodingHTMLEntities)
+        .trackScreen("Public List")
         .toolbar {
             if let list {
                 ToolbarItem {
@@ -155,6 +156,7 @@ struct DanceListDetailView: View {
             rawData = data
             list = try JSONDecoder().decode(DanceList.self, from: data)
         } catch {
+            Telemetry.shared.error("list.load.failed", error)
             errorMessage = error.localizedDescription
         }
     }
@@ -171,6 +173,7 @@ struct DanceListDetailView: View {
             errorMessage = nil
             refreshError = nil
         } catch {
+            Telemetry.shared.error("list.refresh.failed", error)
             refreshError = "Couldn't refresh: \(error.localizedDescription)"
         }
     }

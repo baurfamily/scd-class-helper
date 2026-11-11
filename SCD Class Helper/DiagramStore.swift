@@ -50,7 +50,7 @@ actor DiagramStore {
             return cached
         }
         guard let url = diagram.pngURL,
-              let (data, response) = try? await URLSession.shared.data(from: url),
+              let (data, response) = try? await Telemetry.shared.http(url, { try await URLSession.shared.data(from: url) }),
               (response as? HTTPURLResponse)?.statusCode == 200,
               data.starts(with: [0x89, 0x50, 0x4E, 0x47]) else {
             return try? Data(contentsOf: file)

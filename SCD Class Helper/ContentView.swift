@@ -39,7 +39,7 @@ enum AppTab: String, CaseIterable, Identifiable {
     @MainActor @ViewBuilder var content: some View {
         switch self {
         case .lists: ClassPlansView()
-        case .dances: DanceSearchView()
+        case .dances: DanceSearchView().trackScreen("Dances")
         case .books: PublicationsView()
         case .publicLists: PublicListsView()
         }
@@ -58,7 +58,16 @@ struct ContentView: View {
     /// Empty until the user answers the first-launch question.
     @AppStorage(BookTracking.key) private var trackBooks = true
     @AppStorage(UserRole.answeredKey) private var hasChosenRole = false
+    @AppStorage(AnalyticsConsent.key) private var analyticsConsent = AnalyticsConsent.unanswered.rawValue
     @State private var introductionRole: UserRole?
+
+    /// Asked once, after the role prompt and introduction are out of the way.
+    private var isAskingAboutAnalytics: Binding<Bool> {
+        Binding(
+            get: { hasChosenRole && introductionRole == nil && analyticsConsent == AnalyticsConsent.unanswered.rawValue },
+            set: { _ in }
+        )
+    }
 
     private var firstLaunchSheet: Binding<Bool> {
         Binding(
@@ -111,6 +120,15 @@ struct ContentView: View {
             Button("Use Existing Copy", role: .cancel) { updater.answerStaleCopyPrompt(download: false) }
         } message: {
             Text("The shared copy of the dance database is out of date. Keep using the copy on this device, or download a fresh one from the Strathspey server (about 40 MB)?")
+        }
+        .alert("Share Anonymous Usage Data?", isPresented: isAskingAboutAnalytics) {
+            Button("Share") {
+                analyticsConsent = AnalyticsConsent.granted.rawValue
+                AnalyticsConsent.startIfGranted()
+            }
+            Button("Don't Share", role: .cancel) { analyticsConsent = AnalyticsConsent.denied.rawValue }
+        } message: {
+            Text("SCD Class Helper can send anonymous usage, performance, and crash information to help improve the app. It never includes your data or personal info. You can change this any time in Settings.")
         }
         .sheet(isPresented: firstLaunchSheet) {
             Group {
