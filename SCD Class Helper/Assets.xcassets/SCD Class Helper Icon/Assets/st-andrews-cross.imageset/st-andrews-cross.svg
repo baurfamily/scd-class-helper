@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!-- Created with Inkscape (http://www.inkscape.org/) -->
+<svg
+   xmlns:dc="http://purl.org/dc/elements/1.1/"
+   xmlns:cc="http://creativecommons.org/ns#"
+   xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+   xmlns:svg="http://www.w3.org/2000/svg"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   width="497.84555"
+   height="300.00943"
+   id="svg2"
+   sodipodi:version="0.32"
+   inkscape:version="0.46"
+   sodipodi:docname="St_Andrews_Cross.svg"
+   inkscape:output_extension="org.inkscape.output.svg.inkscape"
+   version="1.0">
+  <defs
+     id="defs4">
+    <inkscape:perspective
+       sodipodi:type="inkscape:persp3d"
+       inkscape:vp_x="0 : 526.18109 : 1"
+       inkscape:vp_y="0 : 1000 : 0"
+       inkscape:vp_z="744.09448 : 526.18109 : 1"
+       inkscape:persp3d-origin="372.04724 : 350.78739 : 1"
+       id="perspective10" />
+  </defs>
+  <sodipodi:namedview
+     id="base"
+     pagecolor="#ffffff"
+     bordercolor="#666666"
+     borderopacity="1.0"
+     gridtolerance="10000"
+     guidetolerance="10"
+     objecttolerance="24"
+     inkscape:pageopacity="0.0"
+     inkscape:pageshadow="2"
+     inkscape:zoom="0.98994949"
+     inkscape:cx="244.92618"
+     inkscape:cy="138.66236"
+     inkscape:document-units="px"
+     inkscape:current-layer="layer1"
+     showgrid="false"
+     inkscape:window-width="1219"
+     inkscape:window-height="980"
+     inkscape:window-x="162"
+     inkscape:window-y="0"
+     inkscape:snap-bbox="true"
+     inkscape:bbox-paths="true"
+     inkscape:bbox-nodes="true"
+     inkscape:object-nodes="true"
+     inkscape:object-paths="true">
+    <inkscape:grid
+       type="xygrid"
+       id="grid3179"
+       visible="true"
+       enabled="true" />
+  </sodipodi:namedview>
+  <metadata
+     id="metadata7">
+    <rdf:RDF>
+      <cc:Work
+         rdf:about="">
+        <dc:format>image/svg+xml</dc:format>
+        <dc:type
+           rdf:resource="http://purl.org/dc/dcmitype/StillImage" />
+      </cc:Work>
+    </rdf:RDF>
+  </metadata>
+  <g
+     inkscape:label="Layer 1"
+     inkscape:groupmode="layer"
+     id="layer1"
+     transform="translate(-182.01158,-487.89841)">
+    <rect
+       style="opacity:1;fill:#f0f7ff;fill-opacity:1;fill-rule:nonzero;stroke:#000000;stroke-width:2.11114001;stroke-linecap:round;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1"
+       id="rect2383"
+       width="495.73441"
+       height="297.89828"
+       x="183.06715"
+       y="488.95398" />
+    <path
+       style="fill:#005fd6;fill-opacity:1;fill-rule:nonzero;stroke:none;stroke-width:16.91600037;stroke-linecap:round;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dashoffset:0;stroke-opacity:1"
+       d="M 251.73123,496.48125 C 323.85986,539.76212 380.5882,573.85613 430.91873,604.1375 C 480.18735,574.49275 539.02254,539.15385 610.13748,496.48125 L 251.73123,496.48125 z M 196.63748,529.54375 L 196.63748,745.8875 C 205.23242,740.58132 217.56306,733.01758 240.51248,719.075 C 269.17836,701.65948 312.47459,675.45576 375.91873,637.23125 C 325.01845,606.62578 268.09735,572.41063 196.63748,529.54375 z M 665.23123,529.54375 C 594.11603,572.20387 536.41678,606.86561 485.91873,637.23125 C 549.12637,675.3091 593.03994,701.87186 621.35623,719.075 C 644.30565,733.01758 656.63629,740.58132 665.23123,745.8875 L 665.23123,529.54375 z M 430.91873,670.29375 C 354.20291,716.47899 301.9547,748.06852 269.94998,767.5125 C 261.56457,772.60693 256.72382,775.57224 250.57498,779.325 L 611.29373,779.325 C 605.14489,775.57224 600.30414,772.60693 591.91873,767.5125 C 560.08987,748.17536 507.40911,716.33953 430.91873,670.29375 z"
+       id="rect3155" />
+  </g>
+</svg>
