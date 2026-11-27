@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <title>Scottish country dancer in a long dress</title>
+  <circle cx="32" cy="9" r="4.5" fill="currentColor"/>
+  <g stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M32 17v16"/>
+    <path d="m29 21-8 10-8-8m22-2 9 12 6-4"/>
+    <path d="m29 49-2 7-7 3m16-10 5 7 6-3"/>
+  </g>
+  <path d="M28 29h8l10 23H18z" fill="currentColor"/>
+</svg>

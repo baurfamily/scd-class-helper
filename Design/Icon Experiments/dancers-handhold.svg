@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 112" fill="none">
+  <title>Scottish country dance couple with a W-shaped handhold</title>
+  <circle cx="40" cy="15" r="7" fill="currentColor"/>
+  <circle cx="88" cy="15" r="7" fill="currentColor"/>
+  <g stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M40 28v34m48-34v31"/>
+    <path d="m34 34-9 17-6-4m75-13 9 17 6-4"/>
+    <path d="m46 34 9 17 9-14 9 14 9-17"/>
+    <path d="m35 76 1 23-10 6m19-29 9 18 8-5"/>
+    <path d="m82 88-1 12-10 5m23-17 3 11 10 5"/>
+  </g>
+  <path d="M31 59h18l6 21H25z" fill="currentColor"/>
+  <path d="M82 53h12l12 38H70z" fill="currentColor"/>
+</svg>
