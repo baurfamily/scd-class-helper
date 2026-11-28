@@ -21,7 +21,7 @@ struct ListSearchView: View {
             if let selection {
                 DanceListDetailView(listID: selection.id, title: selection.name, ownerName: selection.ownerFullname).id(selection.id)
             } else {
-                ContentUnavailableView("Select a List", systemImage: "list.bullet")
+                ContentUnavailableView(.selectAList, systemImage: "list.bullet")
             }
         }
         .subscribeFlow(owner: $subscribeOwner)
@@ -46,7 +46,7 @@ struct ListSearchView: View {
                     .disabled(isLoading)
             }
             if hasSearched {
-                Section("Results") {
+                Section(.results) {
                     if let errorMessage {
                         Text(errorMessage).foregroundStyle(.red)
                     } else if results.isEmpty && !isLoading {
@@ -65,7 +65,7 @@ struct ListSearchView: View {
                 }
             }
         }
-        .navigationTitle("Public Lists")
+        .navigationTitle(.publicLists)
         .trackScreen("Public Lists Search")
         .overlay { if isLoading { ProgressView() } }
     }

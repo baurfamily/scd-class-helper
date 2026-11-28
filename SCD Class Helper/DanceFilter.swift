@@ -53,7 +53,7 @@ struct FilterMenu<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
-        Menu("Filter", systemImage: isActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle") {
+        Menu(.filter, systemImage: isActive ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle") {
             content
         }
     }
@@ -69,7 +69,7 @@ struct FilterSubmenu<Value: Hashable, Content: View>: View {
     var body: some View {
         Menu(selection.wrappedValue.map { "\(title): \(valueLabel($0))" } ?? title) {
             Picker(title, selection: selection) {
-                Text("Any").tag(Value?.none)
+                Text(.`Any`).tag(Value?.none)
                 content
             }
             .pickerStyle(.inline)

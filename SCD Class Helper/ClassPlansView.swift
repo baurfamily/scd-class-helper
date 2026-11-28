@@ -173,7 +173,7 @@ struct ClassPlansView: View {
                 }
                 .id(list.persistentModelID)
             case nil:
-                ContentUnavailableView("Select a List", systemImage: "list.bullet.clipboard")
+                ContentUnavailableView(.selectAList, systemImage: "list.bullet.clipboard")
             }
             }
             .wideListColumn(ideal: 330)
@@ -183,7 +183,7 @@ struct ClassPlansView: View {
                     DanceDetailView(summary: selectedDance, page: $detailPage, siblings: orderedDances, onSelect: { self.selectedDance = $0 })
                 }
             } else {
-                ContentUnavailableView("Select a Dance", systemImage: "figure.dance")
+                ContentUnavailableView(.selectADance, systemImage: "figure.dance")
             }
         }
         .onChange(of: selection) {
@@ -229,7 +229,7 @@ struct ClassPlansView: View {
                     .contextMenu {
                         switch entry {
                         case .plan(let plan):
-                            Button("Save to File", systemImage: "square.and.arrow.down") {
+                            Button(.saveToFile, systemImage: "square.and.arrow.down") {
                                 exportName = plan.name
                                 exportDocument = ExportDocument(file: DataTransfer.makeFile(classes: [plan]))
                             }
@@ -241,7 +241,7 @@ struct ClassPlansView: View {
                                 selection = .plan(plan)
                             }
                         case .subscribed(let list):
-                            Button("Remove from My Lists", systemImage: "minus.circle", role: .destructive) {
+                            Button(.removeFromMyLists, systemImage: "minus.circle", role: .destructive) {
                                 list.isDismissed = true
                             }
                         }
@@ -286,7 +286,7 @@ struct ClassPlansView: View {
             if case .saved = entry {
                 Image(systemName: "bookmark.fill")
                     .foregroundStyle(.tint)
-                    .accessibilityLabel("Saved public list")
+                    .accessibilityLabel(.savedPublicList)
             } else if case .subscribed = entry {
                 BookmarkBadge(isSaved: false)
             }
@@ -312,7 +312,7 @@ struct ClassPlansView: View {
         .toolbar {
             #if os(iOS)
             ToolbarItem(placement: .topBarLeading) {
-                Button("Settings", systemImage: "gearshape") { showingSettings = true }
+                Button(.settings, systemImage: "gearshape") { showingSettings = true }
             }
             #endif
             ToolbarItem {
@@ -455,14 +455,14 @@ struct ClassPlanView: View {
         .trackScreen("Class Plan")
         .toolbar {
             ToolbarItem {
-                Button("Share", systemImage: "square.and.arrow.up") { showingShare = true }
+                Button(.share, systemImage: "square.and.arrow.up") { showingShare = true }
                     .help("Share this list, for example by email")
             }
             ToolbarItem {
-                Button("Save to File", systemImage: "square.and.arrow.down") {
+                Button(.saveToFile, systemImage: "square.and.arrow.down") {
                     exportDocument = ExportDocument(file: DataTransfer.makeFile(classes: [plan]))
                 }
-                .help("Save this list as a file")
+                .help(.saveThisListAsAFile)
             }
             ToolbarItem {
                 Button("Add to Calendar", systemImage: "calendar.badge.plus") {

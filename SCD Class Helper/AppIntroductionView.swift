@@ -15,7 +15,7 @@ struct AppIntroductionView: View {
                 dancerFeatures
             }
         }
-        .navigationTitle("How to Use")
+        .navigationTitle(.infoHowToTitle)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button("Done") {

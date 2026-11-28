@@ -56,7 +56,7 @@ struct RecordingsPlaylistView: View {
                 }
             }
         }
-        .navigationTitle("Recordings")
+        .navigationTitle(.recordings)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif

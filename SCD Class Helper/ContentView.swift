@@ -116,17 +116,17 @@ struct ContentView: View {
             get: { updater.isAskingAboutStaleCopy },
             set: { if !$0, updater.isAskingAboutStaleCopy { updater.answerStaleCopyPrompt(download: false) } }
         )) {
-            Button("Download from Strathspey") { updater.answerStaleCopyPrompt(download: true) }
-            Button("Use Existing Copy", role: .cancel) { updater.answerStaleCopyPrompt(download: false) }
+            Button(.downloadFromStrathspey) { updater.answerStaleCopyPrompt(download: true) }
+            Button(.useExistingCopy, role: .cancel) { updater.answerStaleCopyPrompt(download: false) }
         } message: {
             Text("The shared copy of the dance database is out of date. Keep using the copy on this device, or download a fresh one from the Strathspey server (about 40 MB)?")
         }
         .alert("Share Anonymous Usage Data?", isPresented: isAskingAboutAnalytics) {
-            Button("Share") {
+            Button(.share) {
                 analyticsConsent = AnalyticsConsent.granted.rawValue
                 AnalyticsConsent.startIfGranted()
             }
-            Button("Don't Share", role: .cancel) { analyticsConsent = AnalyticsConsent.denied.rawValue }
+            Button(.dontShare, role: .cancel) { analyticsConsent = AnalyticsConsent.denied.rawValue }
         } message: {
             Text("SCD Class Helper can send anonymous usage, performance, and crash information to help improve the app. It never includes your data or personal info. You can change this any time in Settings.")
         }

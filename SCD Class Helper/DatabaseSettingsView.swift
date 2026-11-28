@@ -107,10 +107,10 @@ struct DatabaseSettingsView: View {
                     NavigationLink {
                         AppIntroductionView()
                     } label: {
-                        Label("How to Use", systemImage: "questionmark.circle")
+                        Label(.infoHowToTitle, systemImage: "questionmark.circle")
                     }
                     if let appVersion {
-                        LabeledContent("Version", value: appVersion)
+                        LabeledContent(.version, value: appVersion)
                     }
                 }
                 Section {
@@ -122,7 +122,7 @@ struct DatabaseSettingsView: View {
                         }
                     ))
                 } header: {
-                    Text("Privacy")
+                    Text(.privacy)
                 } footer: {
                     Text("Anonymous usage, performance and crash information is sent to New Relic. Turning this off takes effect the next time the app launches.")
                 }
@@ -140,7 +140,7 @@ struct DatabaseSettingsView: View {
         NavigationStack {
             List {
                 Section {
-                    Button("Reset defaults", systemImage: "arrow.counterclockwise") {
+                    Button(.resetDefaults, systemImage: "arrow.counterclockwise") {
                         showingRolePrompt = true
                     }
                 } footer: {
@@ -168,7 +168,7 @@ struct DatabaseSettingsView: View {
     }
 
     private var attributionText: some View {
-        Text("Dance data from the Strathspey Scottish Country Dance Database (my.strathspey.org), licensed under Creative Commons Attribution 3.0 Germany.")
+        Text(.infoDatabaseAttribution)
             .font(.footnote)
     }
 
@@ -180,7 +180,7 @@ struct DatabaseSettingsView: View {
                 Text("On shows it in the Summary section of the dance's page; off moves it to the Summary page.")
             }
         }
-        .navigationTitle("Summary")
+        .navigationTitle(.summary)
         .reorderable()
     }
 
@@ -205,7 +205,7 @@ struct DatabaseSettingsView: View {
                 Text("Lets headings, notes, steps and other class items open their own page with music, teaching notes and an attachment. Off hides the arrow and skips them when stepping.")
             }
             Section {
-                Toggle("Track Books", isOn: $trackBooks)
+                Toggle(.trackBooks, isOn: $trackBooks)
                     .accessibilityIdentifier("trackBooks")
             } footer: {
                 Text("Shows the Books tab, the My Books Only filter and Books Needed. Your collections are kept when this is off.")
@@ -260,8 +260,8 @@ struct DatabaseSettingsView: View {
                         LabeledContent("Data from", value: formatted(version))
                     }
                     LabeledContent("Dances", value: updater.danceCount.formatted())
-                    LabeledContent("Publications", value: updater.publicationCount.formatted())
-                    LabeledContent("RSCDS Publications", value: updater.rscdsPublicationCount.formatted())
+                    LabeledContent(.publications, value: updater.publicationCount.formatted())
+                    LabeledContent(.rscdsPublications, value: updater.rscdsPublicationCount.formatted())
                     if let source = updater.source {
                         LabeledContent("Downloaded from", value: source)
                     }
@@ -271,7 +271,7 @@ struct DatabaseSettingsView: View {
                     if let note = updater.sharedCopyNote, updater.source == "Strathspey server" {
                         Text(note).font(.footnote).foregroundStyle(.secondary)
                     }
-                    Button("Update Now", systemImage: "arrow.down.circle") {
+                    Button(.updateNow, systemImage: "arrow.down.circle") {
                         Task { await updater.update() }
                     }
                     .disabled(updater.state == .downloading || updater.state == .importing)
@@ -372,7 +372,7 @@ struct DatabaseGateView: View {
             switch updater.state {
             case .failed(let message):
                 ContentUnavailableView("Couldn't Download Dances", systemImage: "wifi.exclamationmark", description: Text(message))
-                Button("Try Again") { Task { await updater.update() } }
+                Button(.tryAgain) { Task { await updater.update() } }
                     .buttonStyle(.borderedProminent)
             case .importing:
                 progressBar(value: updater.progress)

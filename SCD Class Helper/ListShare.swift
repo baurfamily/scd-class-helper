@@ -211,14 +211,14 @@ struct ShareListSheet: View {
                 if hasAnyAttachments {
                     Toggle("Include dance attachments (\(attachments.count))", isOn: $includeAttachments)
                 }
-                Section("Preview") {
+                Section(.preview) {
                     Text(shareText)
                         .font(.callout)
                         .textSelection(.enabled)
                 }
             }
             .formStyle(.grouped)
-            .navigationTitle("Share List")
+            .navigationTitle(.shareList)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 #if os(macOS)
@@ -229,9 +229,9 @@ struct ShareListSheet: View {
                 #endif
                 ToolbarItem(placement: .confirmationAction) {
                     #if os(macOS)
-                    Button("Share", systemImage: "square.and.arrow.up") { showPicker() }
+                    Button(.share, systemImage: "square.and.arrow.up") { showPicker() }
                     #else
-                    Button("Share", systemImage: "square.and.arrow.up") { presentActivitySheet() }
+                    Button(.share, systemImage: "square.and.arrow.up") { presentActivitySheet() }
                     #endif
                 }
             }

@@ -44,7 +44,7 @@ struct PublicationsView: View {
                         toggleOwned: { requestToggle(selectedBook) }
                     ).id(selectedBook.id)
                 } else {
-                    ContentUnavailableView("Select a Book", systemImage: "books.vertical")
+                    ContentUnavailableView(.selectABook, systemImage: "books.vertical")
                 }
             }
             .wideListColumn(ideal: 330)
@@ -68,7 +68,7 @@ struct PublicationsView: View {
                     ToolbarItem { ownershipToolbarButton(for: selectedBook) }
                 }
             } else {
-                ContentUnavailableView("Select a Book", systemImage: "books.vertical")
+                ContentUnavailableView(.selectABook, systemImage: "books.vertical")
             }
         }
         .onChange(of: selectedBook) {
@@ -119,7 +119,7 @@ struct PublicationsView: View {
             isPresented: Binding(get: { bookToRemove != nil }, set: { if !$0 { bookToRemove = nil } }),
             titleVisibility: .visible
         ) {
-            Button("Remove", role: .destructive) {
+            Button(.remove, role: .destructive) {
                 if let bookToRemove { toggleOwned(bookToRemove) }
                 bookToRemove = nil
             }
@@ -132,12 +132,12 @@ struct PublicationsView: View {
             ToolbarItem { collectionFilterMenu }
             ToolbarItem { collectionsMenu }
         }
-        .alert(nameEntry == .new ? "New Collection" : "Rename Collection", isPresented: Binding(
+        .alert(nameEntry == .new ? "New Collection" : .renameCollection, isPresented: Binding(
             get: { nameEntry != nil },
             set: { if !$0 { nameEntry = nil } }
         )) {
             TextField("Name", text: $enteredName)
-            Button(nameEntry == .new ? "Create" : "Rename") { commitName() }
+            Button(nameEntry == .new ? "Create" : .renameCollection) { commitName() }
             Button("Cancel", role: .cancel) { nameEntry = nil }
         }
         .importDataFile(isPresented: $showingImporter)
@@ -173,7 +173,7 @@ struct PublicationsView: View {
     private var collectionsMenu: some View {
         Menu("Collections", systemImage: "ellipsis.circle") {
             Button("New Collection…", systemImage: "plus") { enteredName = ""; nameEntry = .new }
-            Button("Rename…", systemImage: "pencil") { enteredName = active?.name ?? ""; nameEntry = .rename }
+            Button(.rename, systemImage: "pencil") { enteredName = active?.name ?? ""; nameEntry = .rename }
                 .disabled(browsingAll)
             Button("Duplicate", systemImage: "plus.square.on.square") { duplicateActive() }
                 .disabled(browsingAll)
@@ -259,12 +259,12 @@ struct PublicationsView: View {
                       systemImage: owned ? "checkmark.circle.fill" : "plus.circle") {
             requestToggle(book)
         }
-        .help(owned ? "Remove from Collection" : "Add to Collection")
+        .help(owned ? .removeFromCollection : "Add to Collection")
     }
 
     private func ownershipButton(for book: PublicationSummary) -> some View {
         let owned = ownedIDs.contains(book.id)
-        return Button(owned ? "Remove from Collection" : "Add to Collection",
+        return Button(owned ? .removeFromCollection : "Add to Collection",
                       systemImage: owned ? "minus.circle" : "plus.circle") {
             requestToggle(book)
         }
@@ -345,12 +345,12 @@ private struct BookInfoSections: View {
             Section {
                 if let detail {
                     if !detail.author.isEmpty { LabeledContent("Author", value: detail.author) }
-                    if detail.year > 0 { LabeledContent("Year", value: String(detail.year)) }
+                    if detail.year > 0 { LabeledContent(.year, value: String(detail.year)) }
                     if !detail.shortName.isEmpty, detail.shortName != detail.name {
-                        LabeledContent("Short Name", value: detail.shortName)
+                        LabeledContent(.shortName, value: detail.shortName)
                     }
                     LabeledContent("Dances", value: detail.danceCount.formatted())
-                    if detail.isRSCDS { LabeledContent("Publisher", value: "RSCDS") }
+                    if detail.isRSCDS { LabeledContent(.publisher, value: "RSCDS") }
                     LabeledContent("Format", value: formats(detail))
                 }
             }

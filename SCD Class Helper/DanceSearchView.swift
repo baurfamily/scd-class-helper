@@ -25,7 +25,7 @@ struct DanceSearchView: View {
                     DanceDetailView(summary: selection, page: $detailPage, siblings: results, onSelect: { self.selection = $0 })
                 }
             } else {
-                ContentUnavailableView("Select a Dance", systemImage: "figure.dance")
+                ContentUnavailableView(.selectADance, systemImage: "figure.dance")
             }
         }
         .onChange(of: selection) { lastDanceID = selection?.id ?? 0 }
@@ -40,7 +40,7 @@ struct DanceSearchView: View {
             if let errorMessage {
                 Text(errorMessage).foregroundStyle(.red)
             } else if results.isEmpty {
-                Text("No dances found").foregroundStyle(.secondary)
+                Text(.noDancesFound).foregroundStyle(.secondary)
             }
             ForEach(results) { dance in
                 NavigationLink(value: dance) {
@@ -53,13 +53,13 @@ struct DanceSearchView: View {
                 .selectionHighlight(selection == dance)
             }
         }
-        .navigationTitle("Dances")
+        .navigationTitle(.dances)
         .navigationSubtitle(countSubtitle)
-        .searchable(text: $text, prompt: "Dance name")
+        .searchable(text: $text, prompt: .danceName)
         .toolbar {
             if trackBooks {
                 ToolbarItem {
-                    Toggle("My Books Only", systemImage: "books.vertical", isOn: $onlyMyBooks)
+                    Toggle(.myBooksOnly, systemImage: "books.vertical", isOn: $onlyMyBooks)
                 }
             }
             ToolbarItem {
@@ -81,7 +81,7 @@ struct DanceSearchView: View {
                     }
                     if filter.isActive {
                         Divider()
-                        Button("Clear Filters", systemImage: "xmark.circle") { filter = DanceFilter() }
+                        Button(.clearFilters, systemImage: "xmark.circle") { filter = DanceFilter() }
                     }
                 }
             }

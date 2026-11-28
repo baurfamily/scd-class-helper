@@ -101,7 +101,7 @@ struct UserRolePrompt: View {
                 }
             }
             if let onCancel {
-                Button("Cancel", role: .cancel, action: onCancel)
+                Button(.cancel, role: .cancel, action: onCancel)
                     .accessibilityIdentifier("userRole.cancel")
             }
         }

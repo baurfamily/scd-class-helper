@@ -37,15 +37,15 @@ struct DanceMusicSection: View {
     }
 
     var body: some View {
-        Section("Recordings") {
-            Menu("Choose Music", systemImage: "music.note.list") {
+        Section(.recordings) {
+            Menu(String(localized:"button.choose-music", defaultValue: "Choose Music"), systemImage: "music.note.list") {
                 if case .dance = source {
-                    Button("Suggested for This Dance", systemImage: "wand.and.stars") { showingSearch = true }
+                    Button(.suggestedForThisDance, systemImage: "wand.and.stars") { showingSearch = true }
                 }
-                Button("Search Music", systemImage: "magnifyingglass") {
+                Button(.searchMusic, systemImage: "magnifyingglass") {
                     if case .dance = source { showingFreeSearch = true } else { showingSearch = true }
                 }
-                Button("From a Playlist", systemImage: "music.note.list") { showingPlaylists = true }
+                Button(.fromAPlaylist, systemImage: "music.note.list") { showingPlaylists = true }
             }
             .sheet(isPresented: $showingSearch) {
                 switch source {
@@ -74,7 +74,7 @@ struct DanceMusicSection: View {
                 }
                 .claimsRowSwipes()
                 .swipeActions {
-                    Button("Remove", systemImage: "trash", role: .destructive) { modelContext.delete(song) }
+                    Button(.remove, systemImage: "trash", role: .destructive) { modelContext.delete(song) }
                 }
             }
         }

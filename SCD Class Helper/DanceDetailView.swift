@@ -96,13 +96,13 @@ struct DanceDetailView: View {
                 Text(errorMessage).foregroundStyle(.red)
             }
             if let detail {
-                Section("Summary") {
+                Section(.summary) {
                     summaryRow
                     ForEach(sections(inSummary: true, detail: detail)) { rowItem($0, detail: detail) }
                 }
                 ForEach(pinnedSections(detail)) { detailSection($0, detail: detail) }
             } else {
-                Section("Summary") { summaryRow }
+                Section(.summary) { summaryRow }
                 if errorMessage == nil { ProgressView() }
             }
         }
@@ -144,7 +144,7 @@ struct DanceDetailView: View {
                 #endif
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) {
-                        Button("Done") { describedVideo = nil }
+                        Button(.done) { describedVideo = nil }
                     }
                 }
             }
@@ -174,9 +174,9 @@ struct DanceDetailView: View {
         .toolbar {
             DanceStepperToolbar(model: model)
             ToolbarItem {
-                Menu("Add to Class", systemImage: "plus") {
+                Menu(.addToClass, systemImage: "plus") {
                     if plans.isEmpty {
-                        Text("Create a class first")
+                        Text(.createAClassFirst)
                     }
                     ForEach(plans) { plan in
                         Button(plan.name) { add(to: plan) }
@@ -294,7 +294,7 @@ struct DanceDetailView: View {
             DisclosureGroup(isExpanded: $notesExpanded) {
                 Text(detail.notes)
             } label: {
-                Label("Notes", systemImage: "note.text")
+                Label(.notes, systemImage: "note.text")
             }
         case .teachingNotes:
             DanceTeachingNotesSection(
@@ -307,11 +307,11 @@ struct DanceDetailView: View {
         case .attachments:
             DanceAttachmentRow(danceID: summary.id)
         case .details:
-            if shown.bars > 0 { LabeledContent("Bars", value: String(shown.bars)) }
-            if !detail.couples.isEmpty { LabeledContent("Couples", value: detail.couples) }
-            if !detail.progression.isEmpty { LabeledContent("Progression", value: detail.progression) }
-            if let devised = detail.devised { LabeledContent("Devised", value: devised) }
-            if !shown.devisor.isEmpty { LabeledContent("Devisor", value: shown.devisor) }
+            if shown.bars > 0 { LabeledContent(.bars, value: String(shown.bars)) }
+            if !detail.couples.isEmpty { LabeledContent(.couples, value: detail.couples) }
+            if !detail.progression.isEmpty { LabeledContent(.progression, value: detail.progression) }
+            if let devised = detail.devised { LabeledContent(.devised, value: devised) }
+            if !shown.devisor.isEmpty { LabeledContent(.devisor, value: shown.devisor) }
         case .formations:
             listedRow("Formations", detail.formations)
         case .steps:
@@ -368,16 +368,16 @@ struct DanceDetailView: View {
         case .diagram:
             if let diagram = detail.diagram,
                !DanceDiagramPreferences.excludedSourceIDs(from: excludedDiagramSources).contains(diagram.sourceID) {
-                Section("Diagram") {
+                Section(.diagram) {
                     DiagramImageView(image: model.diagramImage, failed: model.diagramFailed)
                         .contentShape(Rectangle())
                         .onTapGesture { page = .diagram }
-                    Text("Diagram: Keith Rose").font(.caption2).foregroundStyle(.secondary)
+                    Text(.diagramKeithRose).font(.caption2).foregroundStyle(.secondary)
                 }
             }
         case .videos:
             if !detail.videos.isEmpty {
-                Section("Videos") {
+                Section(.videos) {
                     ForEach(limited(detail.videos, showAll: showAllVideos)) { video in
                         HStack {
                             Button {
@@ -398,7 +398,7 @@ struct DanceDetailView: View {
                             .buttonStyle(.plain)
                             .contextMenu {
                                 if !video.credit.isEmpty {
-                                    Button("Show Full Description", systemImage: "text.alignleft") { describedVideo = video }
+                                    Button(.showFullDescription, systemImage: "text.alignleft") { describedVideo = video }
                                 }
                             }
                             Link(destination: video.url) {
@@ -416,7 +416,7 @@ struct DanceDetailView: View {
             DanceMusicSection(detail: detail)
         case .links:
             if !detail.links.isEmpty {
-                Section("Links") {
+                Section(.links) {
                     ForEach(detail.links) { link in
                         Link(destination: link.url) {
                             HStack {
@@ -440,7 +440,7 @@ struct DanceDetailView: View {
                     page = .intensity
                 } label: {
                     HStack {
-                        LabeledContent("Intensity", value: text)
+                        LabeledContent(.summaryIntensityTitle, value: text)
                         Image(systemName: "chevron.right")
                             .font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
                     }
@@ -448,7 +448,7 @@ struct DanceDetailView: View {
                 }
                 .buttonStyle(.plain)
             } else {
-                LabeledContent("Intensity", value: text)
+                LabeledContent(.summaryIntensityTitle, value: text)
             }
         }
     }
@@ -497,13 +497,13 @@ struct DanceDetailView: View {
         if !detail.publications.isEmpty {
             let mine = detail.publications.filter(inActive)
             let showing = (showAllPublications || active == nil) ? detail.publications : mine
-            Section("Published In") {
+            Section(.publishedIn) {
                 ForEach(showing) { publication in
                     Label("\(publication.name)\(location(of: publication))",
                           systemImage: inActive(publication) ? "checkmark.circle.fill" : "book.closed")
                 }
                 if active != nil && mine.count < detail.publications.count {
-                    Button(showAllPublications ? "Show Only My Collection" : "Show All \(detail.publications.count) Publications") {
+                    Button(showAllPublications ? .showOnlyMyCollection : "Show All \(detail.publications.count) Publications") {
                         withAnimation { showAllPublications.toggle() }
                     }
                 }
@@ -515,7 +515,7 @@ struct DanceDetailView: View {
     @ViewBuilder
     private func recordingsListSection(_ detail: DanceDetail) -> some View {
         if !detail.recordings.isEmpty {
-            Section("Recordings") {
+            Section(.recordings) {
                 ForEach(detail.recordings) { recording in
                     VStack(alignment: .leading, spacing: 2) {
                         Text(recording.name)
@@ -575,13 +575,13 @@ struct DanceTeachingNotesSection: View {
                     TeachingNotesView(note: notes.first)
                 } label: {
                     HStack {
-                        Label("Teaching Notes", systemImage: "note.text")
+                        Label(.teachingNotes, systemImage: "note.text")
                         Spacer()
-                        Button("Edit Teaching Notes", systemImage: "pencil", action: onEdit)
+                        Button(.editTeachingNotes, systemImage: "pencil", action: onEdit)
                             .labelStyle(.iconOnly)
                             .buttonStyle(.borderless)
                             .accessibilityIdentifier("edit-teaching-notes")
-                        Button("Full Screen", systemImage: "arrow.up.left.and.arrow.down.right", action: onFullScreen)
+                        Button(.fullScreen, systemImage: "arrow.up.left.and.arrow.down.right", action: onFullScreen)
                             .labelStyle(.iconOnly)
                             .buttonStyle(.borderless)
                             .accessibilityIdentifier("fullscreen-teaching-notes")
@@ -590,14 +590,14 @@ struct DanceTeachingNotesSection: View {
                 }
                 .accessibilityIdentifier("teaching-notes-disclosure")
                 .contextMenu {
-                    Button("Delete Teaching Notes", systemImage: "trash", role: .destructive) {
+                    Button(.deleteTeachingNotes, systemImage: "trash", role: .destructive) {
                         showingDeleteConfirmation = true
                     }
                     .accessibilityIdentifier("delete-teaching-notes-context")
                 }
             } else {
                 Button(action: onEdit) {
-                    Label("Add Teaching Notes", systemImage: "plus")
+                    Label(String(localized: "button.add-notes", defaultValue: "Add Teaching Notes" ), systemImage: "plus")
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
                 }
@@ -606,11 +606,11 @@ struct DanceTeachingNotesSection: View {
             }
         }
         .confirmationDialog(
-            "Delete Teaching Notes?",
+            .deleteTeachingNotes,
             isPresented: $showingDeleteConfirmation,
             titleVisibility: .visible
         ) {
-            Button("Delete Teaching Notes", role: .destructive) {
+            Button(.deleteTeachingNotes, role: .destructive) {
                 for note in notes {
                     modelContext.delete(note)
                 }
@@ -715,12 +715,12 @@ struct DanceTeachingNotesEditorView: View {
             TextEditor(text: $richText, selection: $selection)
                 .padding(.horizontal)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .accessibilityLabel("Teaching notes")
+                .accessibilityLabel(.teachingNotes)
                 .accessibilityIdentifier("teaching-notes-editor")
 
             if TeachingNotesText.hasContent(notes.first) {
                 Divider()
-                Button("Delete Teaching Notes", systemImage: "trash", role: .destructive) {
+                Button(.deleteTeachingNotes, systemImage: "trash", role: .destructive) {
                     showingDeleteConfirmation = true
                 }
                 .padding()
@@ -730,18 +730,18 @@ struct DanceTeachingNotesEditorView: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             VStack(spacing: 0) {
                 HStack(spacing: 18) {
-                    Button("Bold", systemImage: "bold", action: toggleBold)
+                    Button(.bold, systemImage: "bold", action: toggleBold)
                         .accessibilityIdentifier("teaching-notes-bold")
-                    Button("Italic", systemImage: "italic", action: toggleItalic)
+                    Button(.italic, systemImage: "italic", action: toggleItalic)
                         .accessibilityIdentifier("teaching-notes-italic")
-                    Menu("Headings", systemImage: "textformat.size") {
+                    Menu(.headings, systemImage: "textformat.size") {
                         Button("Title") { applyFont(.largeTitle) }
-                        Button("Heading") { applyFont(.title) }
-                        Button("Subheading") { applyFont(.title2) }
-                        Button("Body") { applyFont(.body) }
+                        Button(.heading) { applyFont(.title) }
+                        Button(.subheading) { applyFont(.title2) }
+                        Button(.body) { applyFont(.body) }
                     }
                     .accessibilityIdentifier("teaching-notes-headings")
-                    Button("Bulleted List", systemImage: "list.bullet", action: addBullets)
+                    Button(.bulletedList, systemImage: "list.bullet", action: addBullets)
                         .accessibilityIdentifier("teaching-notes-bulleted-list")
                     Spacer()
                 }
@@ -750,7 +750,7 @@ struct DanceTeachingNotesEditorView: View {
                 .padding(.horizontal)
                 .padding(.vertical, 8)
                 .accessibilityElement(children: .contain)
-                .accessibilityLabel("Text formatting")
+                .accessibilityLabel(.textFormatting)
                 Divider()
             }
             .background(.bar)
@@ -760,11 +760,11 @@ struct DanceTeachingNotesEditorView: View {
         .navigationBarTitleDisplayMode(.inline)
         #endif
         .confirmationDialog(
-            "Delete Teaching Notes?",
+            .deleteTeachingNotes,
             isPresented: $showingDeleteConfirmation,
             titleVisibility: .visible
         ) {
-            Button("Delete Teaching Notes", role: .destructive) {
+            Button(.deleteTeachingNotes, role: .destructive) {
                 deleteNotes()
                 onDelete()
             }
@@ -1057,7 +1057,7 @@ struct FullScreenTeachingNotesView: View {
                 if TeachingNotesText.hasContent(notes.first) {
                     TeachingNotesView(note: notes.first)
                 } else {
-                    Text("No teaching notes yet.")
+                    Text(.noTeachingNotesYet)
                 }
             }
                 .multilineTextAlignment(.leading)
@@ -1119,7 +1119,7 @@ private struct CribSection: View {
                 HStack {
                     Text("Crib – \(crib.source)")
                     Spacer()
-                    Button("Full Screen", systemImage: "arrow.up.left.and.arrow.down.right", action: onOpen)
+                    Button(.fullScreen, systemImage: "arrow.up.left.and.arrow.down.right", action: onOpen)
                         .labelStyle(.iconOnly)
                         .buttonStyle(.borderless)
                         .accessibilityIdentifier("fullscreen-crib-\(crib.id)")
@@ -1232,7 +1232,7 @@ private struct FullScreenCribView: View {
                             showingTeachingNotes.toggle()
                         } label: {
                             Label(
-                                showingTeachingNotes ? "Show Crib" : "Teaching Notes",
+                                showingTeachingNotes ? .showCrib : .teachingNotes,
                                 systemImage: showingTeachingNotes ? "arrow.uturn.backward" : "note.text"
                             )
                         }
@@ -1543,7 +1543,7 @@ private struct DanceStepperToolbar: ToolbarContent {
                 DanceMusicMenu(danceID: model.shown.id)
             }
             if showsTeachingNotesEdit {
-                Button("Edit Teaching Notes", systemImage: "pencil", action: onEditTeachingNotes)
+                Button(.editTeachingNotes, systemImage: "pencil", action: onEditTeachingNotes)
                     .accessibilityIdentifier("edit-teaching-notes-toolbar")
             }
             #if !os(macOS)
@@ -1694,7 +1694,7 @@ private struct DancePageView<Info: View>: View {
                 // The real page supplies the toolbar.
             } else if case .teachingNotes = page {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done", action: onDoneEditing)
+                    Button(.done, action: onDoneEditing)
                         .accessibilityIdentifier("teaching-notes-done")
                 }
             } else {

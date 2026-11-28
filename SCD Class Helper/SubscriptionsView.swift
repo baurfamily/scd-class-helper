@@ -38,15 +38,15 @@ private struct SubscribeFlow: ViewModifier {
                 Button("Subscribe and Add \(pending.lists.count) Existing") {
                     SubscriptionService.subscribe(owner: pending.owner, lists: pending.lists, includePast: true, in: modelContext)
                 }
-                Button("Subscribe to New Lists Only") {
+                Button(.subscribeToNewListsOnly) {
                     SubscriptionService.subscribe(owner: pending.owner, lists: pending.lists, includePast: false, in: modelContext)
                 }
-                Button("Cancel", role: .cancel) {}
+                Button(.cancel, role: .cancel) {}
             } message: { pending in
                 Text("\(pending.name) has \(pending.lists.count) published \(pending.lists.count == 1 ? "list" : "lists"). Lists they publish from now on will appear in My Lists.")
             }
-            .alert("Subscriptions", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
-                Button("OK") {}
+            .alert(.subscriptions, isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
+                Button(.ok) {}
             } message: {
                 Text(message ?? "")
             }
@@ -138,7 +138,7 @@ struct PublicListsModePicker: View {
     @Binding var mode: PublicListsMode
 
     var body: some View {
-        Picker("Show", selection: $mode) {
+        Picker(.show, selection: $mode) {
             ForEach(PublicListsMode.allCases) { Text($0.rawValue).tag($0) }
         }
         .pickerStyle(.segmented)
@@ -165,11 +165,11 @@ struct SubscriptionsView: View {
                 PublicListsModePicker(mode: $mode)
                 if subscriptions.isEmpty {
                     ContentUnavailableView {
-                        Label("No Subscriptions", systemImage: "bookmark")
+                        Label(.noSubscriptions, systemImage: "bookmark")
                     } description: {
                         Text("Subscribe to a user and the lists they publish will show up in My Lists. You can also subscribe from a public list.")
                     } actions: {
-                        Button("Subscribe to a User") { showingAdd = true }
+                        Button(.subscribeToAUser) { showingAdd = true }
                     }
                     .listRowBackground(Color.clear)
                 }
@@ -190,14 +190,14 @@ struct SubscriptionsView: View {
                         }
                     }
                     .swipeActions {
-                        Button("Unsubscribe", role: .destructive) { unsubscribe(subscription) }
+                        Button(.unsubscribe, role: .destructive) { unsubscribe(subscription) }
                     }
                     .contextMenu {
-                        Button("Unsubscribe", systemImage: "person.badge.minus", role: .destructive) { unsubscribe(subscription) }
+                        Button(.unsubscribe, systemImage: "person.badge.minus", role: .destructive) { unsubscribe(subscription) }
                     }
                 }
             }
-            .navigationTitle("Subscriptions")
+            .navigationTitle(.subscriptions)
             .trackScreen("Subscriptions")
             .navigationDestination(for: ListSubscription.self) { subscription in
                 SubscriptionListsView(subscription: subscription)
@@ -205,7 +205,7 @@ struct SubscriptionsView: View {
             .refreshable { errorMessage = await SubscriptionService.refreshDue(subscriptions, known: allLists, force: true, in: modelContext) }
             .toolbar {
                 ToolbarItem {
-                    Button("Subscribe", systemImage: "person.badge.plus") {
+                    Button(.subscribe, systemImage: "person.badge.plus") {
                         newOwner = ""
                         showingAdd = true
                     }
@@ -219,7 +219,7 @@ struct SubscriptionsView: View {
     private var addSheet: some View {
         NavigationStack {
             Form {
-                TextField("Username", text: $newOwner)
+                TextField(.username, text: $newOwner)
                     .autocorrectionDisabled()
                     #if os(iOS)
                     .textInputAutocapitalization(.never)
@@ -229,16 +229,16 @@ struct SubscriptionsView: View {
                     .font(.footnote).foregroundStyle(.secondary)
             }
             .formStyle(.grouped)
-            .navigationTitle("Subscribe")
+            .navigationTitle(.subscribe)
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { showingAdd = false }
+                    Button(.cancel) { showingAdd = false }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Subscribe", action: submitNewOwner)
+                    Button(.subscribe, action: submitNewOwner)
                         .disabled(newOwner.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
@@ -312,7 +312,7 @@ struct SubscriptionListsView: View {
                         if list.isDismissed {
                             Image(systemName: "bookmark.slash")
                                 .foregroundStyle(.secondary)
-                                .accessibilityLabel("Removed")
+                                .accessibilityLabel(.removed)
                         } else {
                             BookmarkBadge(isSaved: savedIDs.contains(list.listID))
                         }
@@ -321,16 +321,16 @@ struct SubscriptionListsView: View {
                 }
                 .swipeActions {
                     if list.isDismissed {
-                        Button("Restore") { list.isDismissed = false }.tint(.accentColor)
+                        Button(.restore) { list.isDismissed = false }.tint(.accentColor)
                     } else {
-                        Button("Remove", role: .destructive) { list.isDismissed = true }
+                        Button(.remove, role: .destructive) { list.isDismissed = true }
                     }
                 }
                 .contextMenu {
                     if list.isDismissed {
-                        Button("Restore to My Lists", systemImage: "arrow.uturn.backward") { list.isDismissed = false }
+                        Button(.restoreToMyLists, systemImage: "arrow.uturn.backward") { list.isDismissed = false }
                     } else {
-                        Button("Remove from My Lists", systemImage: "minus.circle", role: .destructive) { list.isDismissed = true }
+                        Button(.removeFromMyLists, systemImage: "minus.circle", role: .destructive) { list.isDismissed = true }
                     }
                 }
             }
@@ -346,13 +346,13 @@ struct SubscriptionListsView: View {
         .toolbar {
             if removedCount > 0 || showRemoved {
                 ToolbarItem {
-                    Toggle("Show Removed", systemImage: "eye", isOn: $showRemoved)
+                    Toggle(.showRemoved, systemImage: "eye", isOn: $showRemoved)
                 }
             }
         }
         .overlay {
             if lists.isEmpty {
-                ContentUnavailableView("No Lists", systemImage: "bookmark", description: Text("Lists \(subscription.displayName) publishes will appear here and in My Lists."))
+                ContentUnavailableView(.noLists, systemImage: "bookmark", description: Text("Lists \(subscription.displayName) publishes will appear here and in My Lists."))
             }
         }
     }
@@ -365,6 +365,6 @@ struct BookmarkBadge: View {
     var body: some View {
         Image(systemName: isSaved ? "bookmark.fill" : "bookmark")
             .foregroundStyle(isSaved ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-            .accessibilityLabel(isSaved ? "Saved" : "From subscription")
+            .accessibilityLabel(isSaved ? .saved : LocalizedStringResource.fromSubscription)
     }
 }

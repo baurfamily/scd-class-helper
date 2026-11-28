@@ -42,10 +42,10 @@ struct DanceAttachmentRow: View {
                 }
                 .buttonStyle(.plain)
                 .contextMenu {
-                    Button("Replace Attachment…", systemImage: "arrow.triangle.2.circlepath") {
+                    Button(.replaceAttachment, systemImage: "arrow.triangle.2.circlepath") {
                         isImporting = true
                     }
-                    Button("Remove Attachment", systemImage: "trash", role: .destructive) {
+                    Button(.removeAttachment, systemImage: "trash", role: .destructive) {
                         removeAttachments()
                     }
                 }
@@ -53,7 +53,7 @@ struct DanceAttachmentRow: View {
                 Button {
                     isImporting = true
                 } label: {
-                    Label("Add Attachment", systemImage: "plus")
+                    Label(.addAttachment, systemImage: "plus")
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
                 }
@@ -63,11 +63,11 @@ struct DanceAttachmentRow: View {
         .fileImporter(isPresented: $isImporting, allowedContentTypes: [.item]) { result in
             importAttachment(result)
         }
-        .alert("Attachment Error", isPresented: Binding(
+        .alert(.attachmentError, isPresented: Binding(
             get: { importError != nil },
             set: { if !$0 { importError = nil } }
         )) {
-            Button("OK", role: .cancel) {}
+            Button(.ok, role: .cancel) {}
         } message: {
             Text(importError ?? "")
         }
@@ -216,7 +216,7 @@ private struct DanceAttachmentReader: View {
                 ContentUnavailableView("PDF Viewing Unavailable", systemImage: "doc.questionmark")
                 #endif
             } else {
-                ContentUnavailableView("PDF Unavailable", systemImage: "doc.questionmark")
+                ContentUnavailableView(.pdfUnavailable, systemImage: "doc.questionmark")
             }
         }
         .navigationTitle(selection.filename)
@@ -225,7 +225,7 @@ private struct DanceAttachmentReader: View {
         #endif
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
-                Button("Done") { dismiss() }
+                Button(.done) { dismiss() }
             }
         }
     }
@@ -241,7 +241,7 @@ private struct AttachmentMarkupToolbar: View {
         HStack(spacing: 10) {
             Slider(value: $penSize, in: 1...35, step: 1)
                 .frame(width: 120)
-                .accessibilityLabel("Brush size")
+                .accessibilityLabel(.brushSize)
             Capsule()
                 .fill(Color.primary)
                 .frame(width: 30, height: min(max(penSize, 2), 24))
@@ -298,7 +298,7 @@ private struct AttachmentMarkupToolbar: View {
                     .frame(width: 30, height: 36)
             }
             .disabled(!history.canUndo)
-            .accessibilityLabel("Undo")
+            .accessibilityLabel(.undo)
 
             Button {
                 history.redo()
@@ -307,7 +307,7 @@ private struct AttachmentMarkupToolbar: View {
                     .frame(width: 30, height: 36)
             }
             .disabled(!history.canRedo)
-            .accessibilityLabel("Redo")
+            .accessibilityLabel(.redo)
         }
         .frame(maxWidth: .infinity)
     }

@@ -55,7 +55,7 @@ struct SummariesSection: View {
 
     var body: some View {
         if !dances.isEmpty {
-            Section("Summaries") {
+            Section(.summaries) {
                 ForEach(kinds, id: \.self) { kind in
                     NavigationLink {
                         ListSummaryView(kind: kind, listName: listName, items: items)
@@ -67,7 +67,7 @@ struct SummariesSection: View {
                     NavigationLink {
                         RecordingsPlaylistView(listName: listName, entries: playlist)
                     } label: {
-                        Label("Recordings", systemImage: "music.note.list")
+                        Label(.recordings, systemImage: "music.note.list")
                     }
                 }
                 if trackBooks {
@@ -75,7 +75,7 @@ struct SummariesSection: View {
                         BooksNeededDetail(dances: dances)
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
-                            Label("Books Needed", systemImage: "books.vertical")
+                            Label(.booksNeeded, systemImage: "books.vertical")
                             if let booksSummary {
                                 Text(booksSummary).font(.subheadline).foregroundStyle(.secondary)
                             }
@@ -356,7 +356,7 @@ struct SummaryBlock: View {
                 CribTable(crib: crib, bars: entry.detail?.summary.bars ?? dance.bars)
             }
         } else {
-            Text("No crib available").foregroundStyle(.secondary)
+            Text(.noCribAvailable).foregroundStyle(.secondary)
         }
     }
 
@@ -367,10 +367,10 @@ struct SummaryBlock: View {
             Image(platformImage: image).resizable().scaledToFit()
         } else if entry.diagram == nil {
             title(dance)
-            Text("No diagram available").foregroundStyle(.secondary)
+            Text(.noDiagramAvailable).foregroundStyle(.secondary)
         } else {
             title(dance)
-            Text("Loading diagram…").foregroundStyle(.secondary)
+            Text(.loadingDiagram).foregroundStyle(.secondary)
         }
     }
 
@@ -387,7 +387,7 @@ struct SummaryBlock: View {
                     }
                 Text("\(percent)%").font(.headline.monospacedDigit()).frame(width: 52, alignment: .trailing)
             } else {
-                Text("No data").foregroundStyle(.secondary)
+                Text(.noData).foregroundStyle(.secondary)
             }
         }
     }
@@ -484,9 +484,9 @@ struct DiagramPagerView: View {
         FullScreenDiagramView(title: entries[index].dance?.displayName ?? "", diagram: entries[index].diagram)
             .toolbar {
                 ToolbarItemGroup {
-                    Button("Previous Dance", systemImage: "chevron.up") { index -= 1 }
+                    Button(.previousDance, systemImage: "chevron.up") { index -= 1 }
                         .disabled(index == 0)
-                    Button("Next Dance", systemImage: "chevron.down") { index += 1 }
+                    Button(.nextDance, systemImage: "chevron.down") { index += 1 }
                         .disabled(index == entries.count - 1)
                 }
             }
@@ -519,7 +519,7 @@ struct FullScreenDiagramView: View {
                 )
                 .onTapGesture(count: 2) { withAnimation { zoom = 1; committedZoom = 1 } }
             } else if diagram == nil || failed {
-                ContentUnavailableView("No Diagram", systemImage: "square.grid.3x1.below.line.grid.1x2",
+                ContentUnavailableView(.noDiagram, systemImage: "square.grid.3x1.below.line.grid.1x2",
                                        description: Text("This dance doesn't have one."))
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
