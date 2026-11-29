@@ -7,13 +7,8 @@ struct AppIntroductionView: View {
 
     var body: some View {
         List {
-            if role == .dancer {
-                dancerFeatures
-                teacherFeatures
-            } else {
-                teacherFeatures
-                dancerFeatures
-            }
+            dancerFeatures
+            teacherFeatures
         }
         .navigationTitle(.howToTitle)
         .toolbar {

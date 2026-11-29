@@ -128,8 +128,7 @@ struct DatabaseSettingsView: View {
                 }
                 Section(.attribution) {
                     attributionText
-                    
-                    
+                    aiAttributionText
                 }
             }
             .navigationTitle(.about)
@@ -171,6 +170,11 @@ struct DatabaseSettingsView: View {
 
     private var attributionText: some View {
         Text(.databaseAttribution)
+            .font(.footnote)
+    }
+
+    private var aiAttributionText: some View {
+        Text(.aiAttribution)
             .font(.footnote)
     }
 
