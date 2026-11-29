@@ -118,7 +118,9 @@ struct ClassPlansView: View {
     private var upcomingEntries: [MyListEntry] {
         let startOfToday = Calendar.current.startOfDay(for: .now)
         let start = Calendar.current.date(byAdding: .day, value: 1, to: startOfToday) ?? startOfToday
-        return visibleEntries.filter { $0.sortDate >= start }.sorted { $0.sortDate < $1.sortDate }
+        return visibleEntries.filter {
+            $0.sortDate.timeIntervalSince1970 >= start.timeIntervalSince1970
+        }.sorted { $0.sortDate < $1.sortDate }
     }
 
     /// Most recent first.
