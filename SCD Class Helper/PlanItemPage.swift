@@ -29,7 +29,7 @@ struct PlanItemPage: View {
                 }
                 Text(summary.name).font(.title3.bold())
             }
-            Section("Teaching Notes") {
+            Section(.teachingNotes) {
                 DanceTeachingNotesSection(
                     danceID: summary.id,
                     isExpanded: $notesExpanded,

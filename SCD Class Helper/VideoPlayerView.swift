@@ -274,7 +274,7 @@ struct VideoPlayerView: View {
         }
         .ignoresSafeArea(isFullscreen ? .all : [])
         .navigationTitle(video.title.isEmpty ? "Video" : video.title)
-        .navigationSubtitle(videoIndex.map { videos.count > 1 ? "Video \($0 + 1) of \(videos.count)" : "" } ?? "")
+        .navigationSubtitle(videoIndex.map { videos.count > 1 ? LocalizedStringResource.videoPageInfo($0 + 1, videos.count) : "" } ?? "")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarVisibility(isFullscreen ? .hidden : .automatic, for: .navigationBar)
@@ -284,15 +284,15 @@ struct VideoPlayerView: View {
         .toolbar {
             if videos.count > 1, let index = videoIndex {
                 ToolbarItemGroup {
-                    Button("Previous Video", systemImage: "chevron.left") { show(videos[index - 1]) }
+                    Button(.previousVideo, systemImage: "chevron.left") { show(videos[index - 1]) }
                         .disabled(index == 0)
-                    Button("Next Video", systemImage: "chevron.right") { show(videos[index + 1]) }
+                    Button(.nextVideo, systemImage: "chevron.right") { show(videos[index + 1]) }
                         .disabled(index == videos.count - 1)
                 }
             }
             ToolbarItem {
                 Link(destination: video.url) {
-                    Label("Open in Browser", systemImage: "arrow.up.right.square")
+                    Label(.openInBrowser, systemImage: "arrow.up.right.square")
                 }
             }
         }
@@ -329,11 +329,11 @@ struct VideoPlayerView: View {
 
     private func unavailable(_ message: String) -> some View {
         ContentUnavailableView {
-            Label("Video Unavailable", systemImage: "play.slash")
+            Label(.videoUnavailable, systemImage: "play.slash")
         } description: {
             Text(message)
         } actions: {
-            Link("Open in Browser", destination: video.url)
+            Link(.openInBrowser, destination: video.url)
         }
         .foregroundStyle(.white)
     }
@@ -358,14 +358,14 @@ struct VideoPlayerView: View {
             HStack(spacing: 20) {
                 Text(Self.format(scrubTime ?? controller.currentTime))
                 Spacer()
-                Button("Back 10 seconds", systemImage: "gobackward.10") {
+                Button(.back10Seconds, systemImage: "gobackward.10") {
                     Task { await controller.skip(by: -10) }
                 }
-                Button(controller.isPlaying ? "Pause" : "Play", systemImage: controller.isPlaying ? "pause.fill" : "play.fill") {
+                Button(controller.isPlaying ? .pause : .play, systemImage: controller.isPlaying ? "pause.fill" : "play.fill") {
                     Task { await controller.togglePlayback() }
                 }
                 .font(.title)
-                Button("Forward 10 seconds", systemImage: "goforward.10") {
+                Button(.forward10Seconds, systemImage: "goforward.10") {
                     Task { await controller.skip(by: 10) }
                 }
                 Spacer()
@@ -385,7 +385,7 @@ struct VideoPlayerView: View {
                     Text(Self.format(rate: controller.rate)).monospacedDigit()
                 }
                 .fixedSize()
-                Button(isFullscreen ? "Exit Full Screen" : "Full Screen",
+                Button(isFullscreen ? .exitFullScreen : .fullScreen,
                        systemImage: isFullscreen ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right") {
                     setFullscreen(!isFullscreen)
                 }

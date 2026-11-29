@@ -13,11 +13,11 @@ struct NowPlayingContainer<Content: View>: View {
 
     var body: some View {
         layout
-            .alert("Couldn't Play Music", isPresented: Binding(
+            .alert(.couldntPlayMusic, isPresented: Binding(
                 get: { music.errorMessage != nil },
                 set: { if !$0 { music.errorMessage = nil } }
             )) {
-                Button("OK") {}
+                Button(.ok) {}
             } message: {
                 Text(music.errorMessage ?? "")
             }
@@ -169,12 +169,12 @@ struct NowPlayingBar: View {
                 }
                 Spacer()
                 if music.queueCount > 1 {
-                    Button("Previous", systemImage: "backward.fill") { Task { await music.skipToPrevious() } }
+                    Button(.previous, systemImage: "backward.fill") { Task { await music.skipToPrevious() } }
                         .disabled(music.locksSongChanges)
-                    Button("Next", systemImage: "forward.fill") { Task { await music.skipToNext() } }
+                    Button(.next, systemImage: "forward.fill") { Task { await music.skipToNext() } }
                         .disabled(music.locksSongChanges)
                 }
-                Button("Back to Start", systemImage: "backward.end.fill") { music.restart() }
+                Button(.backToStart, systemImage: "backward.end.fill") { music.restart() }
                 moreMenu
             }
             .labelStyle(.iconOnly)
@@ -198,7 +198,7 @@ struct NowPlayingBar: View {
                                 .frame(width: side * 0.35, height: side * 0.35)
                         }
                         .buttonStyle(.borderless)
-                        .accessibilityLabel(music.isPlaying ? "Pause" : "Play")
+                        .accessibilityLabel(music.isPlaying ? .pause : .play)
                         Text(Self.format(time) + " / " + Self.format(music.duration))
                             .font(.system(size: max(12, side * 0.07)).monospacedDigit())
                             .foregroundStyle(.secondary)
@@ -215,13 +215,13 @@ struct NowPlayingBar: View {
     }
 
     private var moreMenu: some View {
-        Menu("More", systemImage: "ellipsis.circle") {
-            Toggle("Large Player", systemImage: "rectangle.expand.vertical", isOn: $isLarge)
-            Toggle("Return to Start When Pausing", systemImage: "arrow.counterclockwise", isOn: Binding(
+        Menu(.more, systemImage: "ellipsis.circle") {
+            Toggle(.playerLargeTitle, systemImage: "rectangle.expand.vertical", isOn: $isLarge)
+            Toggle(.returnToStartWhenPausing, systemImage: "arrow.counterclockwise", isOn: Binding(
                 get: { music.rewindOnPause },
                 set: { music.rewindOnPause = $0 }
             ))
-            Button("Dismiss Player", systemImage: "xmark.circle") { music.stop() }
+            Button(.dismissPlayer, systemImage: "xmark.circle") { music.stop() }
         }
     }
 
@@ -248,16 +248,16 @@ struct NowPlayingBar: View {
     private var controls: some View {
         HStack(spacing: 14) {
             if music.queueCount > 1 {
-                Button("Previous", systemImage: "backward.fill") { Task { await music.skipToPrevious() } }
+                Button(.previous, systemImage: "backward.fill") { Task { await music.skipToPrevious() } }
                     .disabled(music.locksSongChanges)
             }
-            Button("Back to Start", systemImage: "backward.end.fill") { music.restart() }
-            Button(music.isPlaying ? "Pause" : "Play", systemImage: music.isPlaying ? "pause.fill" : "play.fill") {
+            Button(.backToStart, systemImage: "backward.end.fill") { music.restart() }
+            Button(music.isPlaying ? .pause : .play, systemImage: music.isPlaying ? "pause.fill" : "play.fill") {
                 Task { await music.togglePlayback() }
             }
             .font(.title3)
             if music.queueCount > 1 {
-                Button("Next", systemImage: "forward.fill") { Task { await music.skipToNext() } }
+                Button(.next, systemImage: "forward.fill") { Task { await music.skipToNext() } }
                     .disabled(music.locksSongChanges)
             }
             moreMenu
@@ -329,9 +329,9 @@ struct DanceMusicMenu: View {
     var body: some View {
         Menu {
             if isPlayingSomething {
-                Button("Back to Start", systemImage: "backward.end.fill") { music.restart() }
+                Button(.backToStart, systemImage: "backward.end.fill") { music.restart() }
             } else if songs.isEmpty {
-                Text("No music saved for this dance")
+                Text(.noMusicSavedForThisDance)
             } else {
                 ForEach(songs) { song in
                     Button(song.title, systemImage: "play") {
@@ -340,7 +340,7 @@ struct DanceMusicMenu: View {
                 }
             }
         } label: {
-            Label("Music", systemImage: music.isPlaying ? "pause.fill" : "play.fill")
+            Label(.music, systemImage: music.isPlaying ? "pause.fill" : "play.fill")
         } primaryAction: {
             Task {
                 if isPlayingSomething {

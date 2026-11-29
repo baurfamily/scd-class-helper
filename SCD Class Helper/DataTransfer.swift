@@ -248,8 +248,8 @@ private struct ImportDataModifier: ViewModifier {
             .fileImporter(isPresented: $isPresented, allowedContentTypes: [.json, .commaSeparatedText]) { result in
                 Task { await handle(result) }
             }
-            .alert("Import", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
-                Button("OK") {}
+            .alert(.`import`, isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
+                Button(.ok) {}
             } message: {
                 Text(message ?? "")
             }

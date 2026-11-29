@@ -159,25 +159,25 @@ struct MusicSearchView: View {
                 if model.isSearching {
                     HStack { Spacer(); ProgressView(); Spacer() }
                 } else if !model.hasResults, model.errorMessage == nil {
-                    ContentUnavailableView("No Music Found", systemImage: "music.note.slash",
-                                           description: Text("Nothing in Apple Music or your library matched this dance."))
+                    ContentUnavailableView(.noMusicFound, systemImage: "music.note.slash",
+                                           description: Text(.noMusicMatch))
                 } else if isFiltering, model.hasResults, MusicMatching.Category.allCases.allSatisfy({ filtered(model.results[$0] ?? []).isEmpty }) {
-                    ContentUnavailableView("No Matches", systemImage: "line.3.horizontal.decrease.circle",
-                                           description: Text("Nothing in the suggestions matches your filter."))
+                    ContentUnavailableView(.noMatches, systemImage: "line.3.horizontal.decrease.circle",
+                                           description: Text(.noFilterMatch))
                 }
             }
-            .searchable(text: $filterText, prompt: "Filter suggestions")
-            .navigationTitle("Suggested Music")
+            .searchable(text: $filterText, prompt: .filterSuggestions)
+            .navigationTitle(.suggestedMusic)
             .trackScreen("Suggested Music")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(.cancel) { dismiss() } }
                 ToolbarItem {
-                    Toggle("My Library Only", systemImage: "music.note.house", isOn: $libraryOnly)
+                    Toggle(.myLibraryOnly, systemImage: "music.note.house", isOn: $libraryOnly)
                 }
-                ToolbarItem(placement: .confirmationAction) { Button("Save") { save(); dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(.save) { save(); dismiss() } }
             }
             .task { await model.search(detail: detail) }
             .onDisappear { music.stopPreview() }
@@ -228,13 +228,13 @@ struct MusicCandidateRow: View {
                     Spacer(minLength: 0)
                     if candidate.isLibrary {
                         Image(systemName: "music.note.house").foregroundStyle(.secondary)
-                            .accessibilityLabel("In your library")
+                            .accessibilityLabel(.inYourLibrary)
                     }
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            Button(music.previewingID == song.id ? "Stop" : "Preview",
+            Button(music.previewingID == song.id ? .stop : .preview,
                    systemImage: music.previewingID == song.id ? "stop.circle" : "play.circle") {
                 Task { await music.togglePreview(song) }
             }
@@ -311,14 +311,14 @@ struct FreeMusicSearchView: View {
         NavigationStack {
             List {
                 Section {
-                    TextField("Search Apple Music and your library", text: $term)
+                    TextField(.searchMusic, text: $term)
                         .onSubmit { Task { await runSearch() } }
                         #if os(iOS)
                         .submitLabel(.search)
                         #endif
                 }
                 if !keptSongs.isEmpty {
-                    Section("Saved") {
+                    Section(.saved) {
                         ForEach(keptSongs) { song in
                             Button {
                                 if selected.contains(song.songID) { selected.remove(song.songID) } else { selected.insert(song.songID) }
@@ -341,7 +341,7 @@ struct FreeMusicSearchView: View {
                     Text(errorMessage).foregroundStyle(.red)
                 }
                 if !model.freeResults.isEmpty {
-                    Section("Results") {
+                    Section(.results) {
                         ForEach(model.freeResults) { MusicCandidateRow(candidate: $0, selected: $selected) }
                     }
                 }
@@ -351,14 +351,14 @@ struct FreeMusicSearchView: View {
                     ContentUnavailableView.search(text: searchedTerm)
                 }
             }
-            .navigationTitle("Search for Music")
+            .navigationTitle(.searchForMusic)
             .trackScreen("Music Search")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Save") { save(); dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(.cancel) { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button(.save) { save(); dismiss() } }
             }
             .task { await runSearch() }
             .onDisappear { music.stopPreview() }

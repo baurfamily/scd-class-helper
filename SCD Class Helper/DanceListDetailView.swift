@@ -39,7 +39,7 @@ struct DanceListDetailView: View {
             if let list {
                 content(for: list)
             } else if let errorMessage {
-                ContentUnavailableView("Couldn't Load List", systemImage: "wifi.exclamationmark", description: Text(errorMessage))
+                ContentUnavailableView(.loadListFailed, systemImage: "wifi.exclamationmark", description: Text(errorMessage))
             } else {
                 ProgressView()
             }
@@ -49,34 +49,34 @@ struct DanceListDetailView: View {
         .toolbar {
             if let list {
                 ToolbarItem {
-                    Button("Share", systemImage: "square.and.arrow.up") { showingShare = true }
-                        .help("Share this list, for example by email")
+                    Button(.share, systemImage: "square.and.arrow.up") { showingShare = true }
+                        .help(.shareList)
                 }
                 ToolbarItem {
-                    Button("Save to File", systemImage: "square.and.arrow.down") {
+                    Button(.saveToFile, systemImage: "square.and.arrow.down") {
                         exportDocument = ExportDocument(file: DataTransfer.makeFile(list: list))
                     }
-                    .help("Save this list as a file")
+                    .help(.saveThisListAsAFile)
                 }
             }
             if let onDuplicate, let list {
                 ToolbarItem {
-                    Button("Duplicate", systemImage: "doc.on.doc") {
+                    Button(.duplicate, systemImage: "doc.on.doc") {
                         let plan = ClassPlan(copying: list)
                         modelContext.insert(plan)
                         onDuplicate(plan)
                     }
-                    .help("Make an editable copy in My Lists")
+                    .help(.makeEditableCopy)
                 }
             }
             if let list, !list.owner.isEmpty, !isSubscribed(to: list.owner) {
                 ToolbarItem {
-                    Button("Subscribe", systemImage: "person.badge.plus") { subscribeOwner = list.owner }
-                        .help("Follow \(ownerDisplayName(for: list))'s future lists")
+                    Button(.subscribe, systemImage: "person.badge.plus") { subscribeOwner = list.owner }
+                        .help(.followUserPrompt(ownerDisplayName(for: list)))
                 }
             }
             ToolbarItem {
-                Button(existingSave == nil ? "Save" : "Saved", systemImage: existingSave == nil ? "bookmark" : "bookmark.fill") {
+                Button(existingSave == nil ? .save : .saved, systemImage: existingSave == nil ? "bookmark" : "bookmark.fill") {
                     toggleSaved()
                 }
                 .disabled(list == nil)
@@ -113,8 +113,8 @@ struct DanceListDetailView: View {
             if selectedDance == nil {
                 Section {
                     Label(existingSave == nil
-                          ? "To get list summaries and dance details, bookmark this list, then open it from My Lists."
-                          : "This list is saved. Open it from My Lists to get list summaries and dance details.",
+                          ? .listPreviewMessage
+                          : LocalizedStringResource.listSavedMessage,
                           systemImage: "info.circle")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
@@ -137,7 +137,7 @@ struct DanceListDetailView: View {
                     }
                 }
             } header: {
-                Text("Dances")
+                Text(.dances)
             }
             if selectedDance != nil {
                 SummariesSection(listName: title, items: list.listItems.enumerated().map { $1.summaryItem(id: $0) })

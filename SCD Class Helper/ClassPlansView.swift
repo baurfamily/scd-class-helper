@@ -173,7 +173,7 @@ struct ClassPlansView: View {
                 }
                 .id(list.persistentModelID)
             case nil:
-                ContentUnavailableView("Select a List", systemImage: "list.bullet.clipboard")
+                ContentUnavailableView(.selectAList, systemImage: "list.bullet.clipboard")
             }
             }
             .wideListColumn(ideal: 330)
@@ -183,7 +183,7 @@ struct ClassPlansView: View {
                     DanceDetailView(summary: selectedDance, page: $detailPage, siblings: orderedDances, onSelect: { self.selectedDance = $0 })
                 }
             } else {
-                ContentUnavailableView("Select a Dance", systemImage: "figure.dance")
+                ContentUnavailableView(.selectADance, systemImage: "figure.dance")
             }
         }
         .onChange(of: selection) {
@@ -229,7 +229,7 @@ struct ClassPlansView: View {
                     .contextMenu {
                         switch entry {
                         case .plan(let plan):
-                            Button("Save to File", systemImage: "square.and.arrow.down") {
+                            Button(.saveToFile, systemImage: "square.and.arrow.down") {
                                 exportName = plan.name
                                 exportDocument = ExportDocument(file: DataTransfer.makeFile(classes: [plan]))
                             }
@@ -241,7 +241,7 @@ struct ClassPlansView: View {
                                 selection = .plan(plan)
                             }
                         case .subscribed(let list):
-                            Button("Remove from My Lists", systemImage: "minus.circle", role: .destructive) {
+                            Button(.removeFromMyLists, systemImage: "minus.circle", role: .destructive) {
                                 list.isDismissed = true
                             }
                         }
@@ -286,7 +286,7 @@ struct ClassPlansView: View {
             if case .saved = entry {
                 Image(systemName: "bookmark.fill")
                     .foregroundStyle(.tint)
-                    .accessibilityLabel("Saved public list")
+                    .accessibilityLabel(.savedPublicList)
             } else if case .subscribed = entry {
                 BookmarkBadge(isSaved: false)
             }
@@ -312,7 +312,7 @@ struct ClassPlansView: View {
         .toolbar {
             #if os(iOS)
             ToolbarItem(placement: .topBarLeading) {
-                Button("Settings", systemImage: "gearshape") { showingSettings = true }
+                Button(.settings, systemImage: "gearshape") { showingSettings = true }
             }
             #endif
             ToolbarItem {
@@ -337,13 +337,13 @@ struct ClassPlansView: View {
         .overlay {
             if !entries.isEmpty && visibleEntries.isEmpty {
                 if searchText.isEmpty {
-                    ContentUnavailableView("No \(filterKind?.label ?? "") Lists", systemImage: "line.3.horizontal.decrease.circle")
+                    ContentUnavailableView(.noLists(filterKind?.label ?? ""), systemImage: "line.3.horizontal.decrease.circle")
                 } else {
                     ContentUnavailableView.search(text: searchText)
                 }
             }
             if entries.isEmpty {
-                ContentUnavailableView("No Lists Yet", systemImage: "list.bullet.clipboard", description: Text("Tap + to plan a class, function or other list, or save one from Public Lists."))
+                ContentUnavailableView("No Lists Yet", systemImage: "list.bullet.clipboard", description: Text(.noListsPrompt))
             }
         }
         .importDataFile(isPresented: $showingImporter)
@@ -363,7 +363,7 @@ struct ClassPlansView: View {
             NavigationStack {
                 Form {
                     TextField("Name", text: $newName)
-                    Picker("Type", selection: $newKind) {
+                    Picker(.typeLabel, selection: $newKind) {
                         ForEach(ListKind.allCases) { Text($0.label).tag($0) }
                     }
                     DatePicker("Date", selection: $newDate, displayedComponents: .date)
@@ -373,7 +373,7 @@ struct ClassPlansView: View {
                             showingNew = false
                         }
                     } footer: {
-                        Text("Bring in lists and collections exported from this app.")
+                        Text(.importPrompt)
                     }
                 }
                 .navigationTitle("New List")
@@ -414,7 +414,7 @@ struct ClassPlanView: View {
             Section {
                 if showsForm {
                     TextField("Name", text: $plan.name)
-                    Picker("Type", selection: $plan.kind) {
+                    Picker(.typeLabel, selection: $plan.kind) {
                         ForEach(ListKind.allCases) { Text($0.label).tag($0) }
                     }
                     DatePicker("Date", selection: $plan.date, displayedComponents: .date)
@@ -455,14 +455,14 @@ struct ClassPlanView: View {
         .trackScreen("Class Plan")
         .toolbar {
             ToolbarItem {
-                Button("Share", systemImage: "square.and.arrow.up") { showingShare = true }
-                    .help("Share this list, for example by email")
+                Button(.share, systemImage: "square.and.arrow.up") { showingShare = true }
+                    .help(.shareList)
             }
             ToolbarItem {
-                Button("Save to File", systemImage: "square.and.arrow.down") {
+                Button(.saveToFile, systemImage: "square.and.arrow.down") {
                     exportDocument = ExportDocument(file: DataTransfer.makeFile(classes: [plan]))
                 }
-                .help("Save this list as a file")
+                .help(.saveThisListAsAFile)
             }
             ToolbarItem {
                 Button("Add to Calendar", systemImage: "calendar.badge.plus") {
@@ -472,7 +472,7 @@ struct ClassPlanView: View {
                         description: ListShare(plan: plan).body(includingNonDance: true)
                     )
                 }
-                .help("Add this list as an all-day event in Calendar")
+                .help(.addCalendarEvent)
             }
             ToolbarItem {
                 Button(editingDetails ? "Done" : "Edit") { editingDetails.toggle() }
@@ -493,11 +493,11 @@ struct ClassPlanView: View {
         .sheet(item: $pickerKind) { kind in
             DancePickerView { plan.append(ClassPlanItem(dance: $0, kind: kind)) }
         }
-        .alert("New \(textEntry?.label ?? "Item")", isPresented: Binding(
+        .alert(.newItemPrompt(textEntry?.label ?? "Item"), isPresented: Binding(
             get: { textEntry != nil },
             set: { if !$0 { textEntry = nil } }
         )) {
-            TextField("Text", text: $enteredText)
+            TextField(.textLabel, text: $enteredText)
             Button("Add") {
                 if let kind = textEntry, !enteredText.isEmpty {
                     plan.append(ClassPlanItem(kind: kind, text: enteredText))
@@ -540,7 +540,7 @@ struct BooksNeededDetail: View {
         if !dances.isEmpty {
             Section {
                 Picker("Books From", selection: $useAllBooks) {
-                    Text(active.map { "My Collection: \($0.name)" } ?? "My Collection").tag(false)
+                    Text(active.map { LocalizedStringResource.collectionPrefix($0.name) } ?? "My Collection").tag(false)
                     Text("All Books").tag(true)
                 }
             }

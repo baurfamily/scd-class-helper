@@ -21,7 +21,7 @@ struct ListSearchView: View {
             if let selection {
                 DanceListDetailView(listID: selection.id, title: selection.name, ownerName: selection.ownerFullname).id(selection.id)
             } else {
-                ContentUnavailableView("Select a List", systemImage: "list.bullet")
+                ContentUnavailableView(.selectAList, systemImage: "list.bullet")
             }
         }
         .subscribeFlow(owner: $subscribeOwner)
@@ -30,7 +30,7 @@ struct ListSearchView: View {
     private var sidebar: some View {
         List(selection: $selection) {
             PublicListsModePicker(mode: $mode)
-            Section("Search") {
+            Section(.search) {
                 TextField("List name", text: $name)
                     .onSubmit { runSearch() }
                 TextField("Owner (username)", text: $owner)
@@ -39,14 +39,14 @@ struct ListSearchView: View {
                     .textInputAutocapitalization(.never)
                     #endif
                     .onSubmit { runSearch() }
-                Picker("Type", selection: $type) {
+                Picker(.typeLabel, selection: $type) {
                     ForEach(DanceListType.allCases) { Text($0.label).tag($0) }
                 }
-                Button("Search", systemImage: "magnifyingglass") { runSearch() }
+                Button(.search, systemImage: "magnifyingglass") { runSearch() }
                     .disabled(isLoading)
             }
             if hasSearched {
-                Section("Results") {
+                Section(.results) {
                     if let errorMessage {
                         Text(errorMessage).foregroundStyle(.red)
                     } else if results.isEmpty && !isLoading {
@@ -57,7 +57,7 @@ struct ListSearchView: View {
                             ListRow(summary: summary)
                         }
                         .contextMenu {
-                            Button("Subscribe to \(summary.ownerFullname ?? summary.owner)", systemImage: "person.badge.plus") {
+                            Button(.subscribeTo(summary.ownerFullname ?? summary.owner), systemImage: "person.badge.plus") {
                                 subscribeOwner = summary.owner
                             }
                         }
@@ -65,7 +65,7 @@ struct ListSearchView: View {
                 }
             }
         }
-        .navigationTitle("Public Lists")
+        .navigationTitle(.publicLists)
         .trackScreen("Public Lists Search")
         .overlay { if isLoading { ProgressView() } }
     }
