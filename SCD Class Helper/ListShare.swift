@@ -206,10 +206,10 @@ struct ShareListSheet: View {
                     Toggle("Include non-dance items", isOn: $includeNonDance)
                 }
                 if share.hasExtras {
-                    Toggle("Include extra and alternative dances", isOn: $includeExtras)
+                    Toggle(.includeExtraDances, isOn: $includeExtras)
                 }
                 if hasAnyAttachments {
-                    Toggle("Include dance attachments (\(attachments.count))", isOn: $includeAttachments)
+                    Toggle(.includeAttachmentsPrompt(attachments.count), isOn: $includeAttachments)
                 }
                 Section(.preview) {
                     Text(shareText)

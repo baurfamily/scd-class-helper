@@ -38,14 +38,14 @@ struct DanceMusicSection: View {
 
     var body: some View {
         Section(.recordings) {
-            Menu(String(localized:"button.choose-music", defaultValue: "Choose Music"), systemImage: "music.note.list") {
+            Menu(String(localized:.chooseMusicPrompt), systemImage: "music.note.list") {
                 if case .dance = source {
                     Button(.suggestedForThisDance, systemImage: "wand.and.stars") { showingSearch = true }
                 }
                 Button(.searchMusic, systemImage: "magnifyingglass") {
                     if case .dance = source { showingFreeSearch = true } else { showingSearch = true }
                 }
-                Button(.fromAPlaylist, systemImage: "music.note.list") { showingPlaylists = true }
+                Button(.fromPlaylist, systemImage: "music.note.list") { showingPlaylists = true }
             }
             .sheet(isPresented: $showingSearch) {
                 switch source {

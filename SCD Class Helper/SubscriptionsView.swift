@@ -30,12 +30,12 @@ private struct SubscribeFlow: ViewModifier {
             }
             .overlay { if isChecking { ProgressView().controlSize(.large) } }
             .confirmationDialog(
-                "Subscribe to \(pending?.name ?? "")?",
+                .subscribeQuestion(pending?.name ?? ""),
                 isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
                 titleVisibility: .visible,
                 presenting: pending
             ) { pending in
-                Button("Subscribe and Add \(pending.lists.count) Existing") {
+                Button(.subscribeAction(pending.lists.count)) {
                     SubscriptionService.subscribe(owner: pending.owner, lists: pending.lists, includePast: true, in: modelContext)
                 }
                 Button(.subscribeToNewListsOnly) {
@@ -43,7 +43,7 @@ private struct SubscribeFlow: ViewModifier {
                 }
                 Button(.cancel, role: .cancel) {}
             } message: { pending in
-                Text("\(pending.name) has \(pending.lists.count) published \(pending.lists.count == 1 ? "list" : "lists"). Lists they publish from now on will appear in My Lists.")
+                Text(.subscriptionConfirmation(pending.name, pending.lists.count, pending.lists.count == 1 ? "list" : "lists"))
             }
             .alert(.subscriptions, isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
                 Button(.ok) {}
@@ -167,7 +167,7 @@ struct SubscriptionsView: View {
                     ContentUnavailableView {
                         Label(.noSubscriptions, systemImage: "bookmark")
                     } description: {
-                        Text("Subscribe to a user and the lists they publish will show up in My Lists. You can also subscribe from a public list.")
+                        Text(.subscribeExplaination)
                     } actions: {
                         Button(.subscribeToAUser) { showingAdd = true }
                     }
@@ -225,7 +225,7 @@ struct SubscriptionsView: View {
                     .textInputAutocapitalization(.never)
                     #endif
                     .onSubmit(submitNewOwner)
-                Text("Use the username shown on Strathspey, for example “by …” on a list.")
+                Text(.userSearchPrompt)
                     .font(.footnote).foregroundStyle(.secondary)
             }
             .formStyle(.grouped)
@@ -352,7 +352,7 @@ struct SubscriptionListsView: View {
         }
         .overlay {
             if lists.isEmpty {
-                ContentUnavailableView(.noLists, systemImage: "bookmark", description: Text("Lists \(subscription.displayName) publishes will appear here and in My Lists."))
+                ContentUnavailableView(.noLists, systemImage: "bookmark", description: Text(.noPublishedListsTitle(subscription.displayName)))
             }
         }
     }

@@ -15,7 +15,7 @@ struct AppIntroductionView: View {
                 dancerFeatures
             }
         }
-        .navigationTitle(.infoHowToTitle)
+        .navigationTitle(.howToTitle)
         .toolbar {
             ToolbarItem(placement: .confirmationAction) {
                 Button("Done") {
@@ -31,16 +31,17 @@ struct AppIntroductionView: View {
 
     private var dancerFeatures: some View {
         Section("For Dancers") {
-            Label("Look up dances, including their cribs, diagrams and videos.", systemImage: "figure.dance")
-            Label("Follow list publishers to see the lists they share.", systemImage: "person.crop.circle.badge.checkmark")
+            Label(.helpDanceInfo, systemImage: "figure.dance")
+            Label(.followPublisherTitle, systemImage: "person.crop.circle.badge.checkmark")
         }
     }
 
     private var teacherFeatures: some View {
         Section("For Teachers") {
-            Label("Track the books you own and see which books are needed for a class.", systemImage: "books.vertical")
-            Label("Add teaching notes and PDF attachments to dances.", systemImage: "note.text")
-            Label("Assign music to a class and open cribs full screen with notes and the music player.", systemImage: "music.note")
+            Label(.helpBooks, systemImage: "books.vertical")
+            Label(.teachingNotesInfoText, systemImage: "note.text")
+            Label("Help Text Cribs", systemImage: "music.note")
+            Label(.helpMusic, systemImage: "music.note")
         }
     }
 }

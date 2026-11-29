@@ -44,13 +44,13 @@ struct PlaylistMusicPickerView: View {
                     HStack { Spacer(); ProgressView(); Spacer() }
                 } else if playlists.isEmpty, errorMessage == nil {
                     ContentUnavailableView(.noPlaylists, systemImage: "music.note.list",
-                                           description: Text("Your library doesn't have any playlists."))
+                                           description: Text(.noPlaylistsWarning))
                 } else if !playlists.isEmpty, shownPlaylists.isEmpty {
                     ContentUnavailableView.search(text: filter)
                 }
             }
             .searchable(text: $filter, prompt: .filterPlaylists)
-            .navigationTitle(.chooseAPlaylist)
+            .navigationTitle(.choosePlaylist)
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -100,7 +100,7 @@ private struct PlaylistSongsList: View {
                 HStack { Spacer(); ProgressView(); Spacer() }
             } else if songs.isEmpty, errorMessage == nil {
                 ContentUnavailableView(.noSongs, systemImage: "music.note.slash",
-                                       description: Text("This playlist doesn't have any songs."))
+                                       description: Text(.noSongsWarning))
             }
         }
         .navigationTitle(playlist.name)

@@ -112,7 +112,7 @@ struct IntensityView: View {
                         .font(.caption)
                 }
             }
-            Text("Height is how many bars each couple is active in a phrase.")
+            Text(.intensityGraphExplaination)
                 .font(.caption).foregroundStyle(.secondary)
         }
     }

@@ -286,7 +286,7 @@ private struct AttachmentMarkupToolbar: View {
                         .frame(width: 30, height: 36)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("\(color.rawValue.capitalized) ink")
+                .accessibilityLabel(.inkLabel(color.rawValue.capitalized))
             }
 
             Divider().frame(height: 28)

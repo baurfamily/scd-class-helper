@@ -69,7 +69,7 @@ struct FilterSubmenu<Value: Hashable, Content: View>: View {
     var body: some View {
         Menu(selection.wrappedValue.map { "\(title): \(valueLabel($0))" } ?? title) {
             Picker(title, selection: selection) {
-                Text(.`Any`).tag(Value?.none)
+                Text(.anyTextValue).tag(Value?.none)
                 content
             }
             .pickerStyle(.inline)

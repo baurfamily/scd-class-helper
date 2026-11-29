@@ -103,18 +103,18 @@ struct DatabaseSettingsView: View {
         NavigationStack {
             List {
                 Section {
-                    Text("SCD Class Helper helps Scottish country dance teachers and dancers plan classes and functions, browse dances, cribs, diagrams and music, and keep track of the books they own.")
+                    Text(.helpAppOverview)
                     NavigationLink {
                         AppIntroductionView()
                     } label: {
-                        Label(.infoHowToTitle, systemImage: "questionmark.circle")
+                        Label(.howToTitle, systemImage: "questionmark.circle")
                     }
                     if let appVersion {
                         LabeledContent(.version, value: appVersion)
                     }
                 }
                 Section {
-                    Toggle("Share Anonymous Usage Data", isOn: Binding(
+                    Toggle(.usageDataTitle, isOn: Binding(
                         get: { analyticsConsent == AnalyticsConsent.granted.rawValue },
                         set: {
                             analyticsConsent = ($0 ? AnalyticsConsent.granted : .denied).rawValue
@@ -124,7 +124,7 @@ struct DatabaseSettingsView: View {
                 } header: {
                     Text(.privacy)
                 } footer: {
-                    Text("Anonymous usage, performance and crash information is sent to New Relic. Turning this off takes effect the next time the app launches.")
+                    Text(.telemetryUsageInfo)
                 }
                 Section("Attribution") {
                     attributionText
@@ -144,7 +144,7 @@ struct DatabaseSettingsView: View {
                         showingRolePrompt = true
                     }
                 } footer: {
-                    Text("Asks your role again and restores the default settings.")
+                    Text(.resetRoleText)
                 }
                 Section {
                     NavigationLink("Info", destination: infoPage)
@@ -168,7 +168,7 @@ struct DatabaseSettingsView: View {
     }
 
     private var attributionText: some View {
-        Text(.infoDatabaseAttribution)
+        Text(.databaseAttribution)
             .font(.footnote)
     }
 
@@ -177,7 +177,7 @@ struct DatabaseSettingsView: View {
             Section {
                 sectionToggles(summaryParts)
             } footer: {
-                Text("On shows it in the Summary section of the dance's page; off moves it to the Summary page.")
+                Text(.settingsSummaryPage)
             }
         }
         .navigationTitle(.summary)
@@ -202,13 +202,13 @@ struct DatabaseSettingsView: View {
                 Toggle("Details for Non-Dance Items", isOn: $showsItemDetails)
                     .accessibilityIdentifier("showsItemDetails")
             } footer: {
-                Text("Lets headings, notes, steps and other class items open their own page with music, teaching notes and an attachment. Off hides the arrow and skips them when stepping.")
+                Text(.settingsSummaryInfo)
             }
             Section {
                 Toggle(.trackBooks, isOn: $trackBooks)
                     .accessibilityIdentifier("trackBooks")
             } footer: {
-                Text("Shows the Books tab, the My Books Only filter and Books Needed. Your collections are kept when this is off.")
+                Text(.trackBooksExplaination)
             }
         }
         .navigationTitle("Other")
@@ -226,7 +226,7 @@ struct DatabaseSettingsView: View {
                     cribOrder = DanceCribPreferences.storageValue(for: reordered.map(\.id))
                 }
             } footer: {
-                Text("Cribs are shown in this order; off hides a source.")
+                Text(.settingsCribs)
             }
         }
         .navigationTitle("Cribs")
@@ -245,7 +245,7 @@ struct DatabaseSettingsView: View {
                     diagramOrder = DanceDiagramPreferences.storageValue(for: reordered.map(\.id))
                 }
             } footer: {
-                Text("Diagrams are shown in this order; off hides a source.")
+                Text(.settingsDiagrams)
             }
         }
         .navigationTitle("Diagrams")
@@ -278,7 +278,7 @@ struct DatabaseSettingsView: View {
                     if updater.state == .downloading { ProgressView("Downloading…", value: updater.progress) }
                     if updater.state == .importing { ProgressView("Importing…", value: updater.progress) }
                     if let error = updater.lastUpdateError {
-                        Text("Last update failed: \(error)").foregroundStyle(.red).textSelection(.enabled)
+                        Text(.updateFailed(error)).foregroundStyle(.red).textSelection(.enabled)
                     }
                 }
             }
@@ -379,7 +379,7 @@ struct DatabaseGateView: View {
                 Text("Preparing the dance database…")
             default:
                 progressBar(value: updater.progress)
-                Text("Downloading the dance database (about 40 MB)…")
+                Text(.downloadingProgressTitle)
             }
         }
         .padding()

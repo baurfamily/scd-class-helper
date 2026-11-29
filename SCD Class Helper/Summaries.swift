@@ -352,7 +352,7 @@ struct SummaryBlock: View {
     private func cribBody(_ dance: DanceSummary) -> some View {
         if let crib = entry.detail?.cribs.first {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Crib – \(crib.source)").font(.caption).foregroundStyle(.secondary)
+                Text(.cribTitle(crib.source)).font(.caption).foregroundStyle(.secondary)
                 CribTable(crib: crib, bars: entry.detail?.summary.bars ?? dance.bars)
             }
         } else {
@@ -520,7 +520,7 @@ struct FullScreenDiagramView: View {
                 .onTapGesture(count: 2) { withAnimation { zoom = 1; committedZoom = 1 } }
             } else if diagram == nil || failed {
                 ContentUnavailableView(.noDiagram, systemImage: "square.grid.3x1.below.line.grid.1x2",
-                                       description: Text("This dance doesn't have one."))
+                                       description: Text(.noDiagramWarning))
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }

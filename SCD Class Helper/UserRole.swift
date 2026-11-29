@@ -69,10 +69,10 @@ struct UserRolePrompt: View {
                 .font(.system(size: 48))
                 .foregroundStyle(.tint)
                 .accessibilityHidden(true)
-            Text("How will you use SCD Class Helper?")
+            Text(.userPersonaQuestion)
                 .font(.title2.bold())
                 .multilineTextAlignment(.center)
-            Text("This sets which features are shown by default. You can change them any time in Settings.")
+            Text(.helpRoleReset)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
             VStack(spacing: 12) {
@@ -83,7 +83,7 @@ struct UserRolePrompt: View {
                                 .font(.title2)
                                 .frame(width: 32)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text("I'm a \(role.title)").font(.headline)
+                                Text(.userPersonaPrompt(role.title)).font(.headline)
                                 Text(role.summary)
                                     .font(.subheadline)
                                     .foregroundStyle(.secondary)

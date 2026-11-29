@@ -39,7 +39,7 @@ struct DanceListDetailView: View {
             if let list {
                 content(for: list)
             } else if let errorMessage {
-                ContentUnavailableView(.couldntLoadList, systemImage: "wifi.exclamationmark", description: Text(errorMessage))
+                ContentUnavailableView(.loadListFailed, systemImage: "wifi.exclamationmark", description: Text(errorMessage))
             } else {
                 ProgressView()
             }
@@ -50,7 +50,7 @@ struct DanceListDetailView: View {
             if let list {
                 ToolbarItem {
                     Button(.share, systemImage: "square.and.arrow.up") { showingShare = true }
-                        .help("Share this list, for example by email")
+                        .help(.shareList)
                 }
                 ToolbarItem {
                     Button(.saveToFile, systemImage: "square.and.arrow.down") {
@@ -66,13 +66,13 @@ struct DanceListDetailView: View {
                         modelContext.insert(plan)
                         onDuplicate(plan)
                     }
-                    .help(.makeAnEditableCopyInMyLists)
+                    .help(.makeEditableCopy)
                 }
             }
             if let list, !list.owner.isEmpty, !isSubscribed(to: list.owner) {
                 ToolbarItem {
                     Button(.subscribe, systemImage: "person.badge.plus") { subscribeOwner = list.owner }
-                        .help("Follow \(ownerDisplayName(for: list))'s future lists")
+                        .help(.followUserPrompt(ownerDisplayName(for: list)))
                 }
             }
             ToolbarItem {
@@ -113,8 +113,8 @@ struct DanceListDetailView: View {
             if selectedDance == nil {
                 Section {
                     Label(existingSave == nil
-                          ? "To get list summaries and dance details, bookmark this list, then open it from My Lists."
-                          : "This list is saved. Open it from My Lists to get list summaries and dance details.",
+                          ? .listPreviewMessage
+                          : LocalizedStringResource.listSavedMessage,
                           systemImage: "info.circle")
                         .font(.footnote)
                         .foregroundStyle(.secondary)

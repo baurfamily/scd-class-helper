@@ -160,10 +160,10 @@ struct MusicSearchView: View {
                     HStack { Spacer(); ProgressView(); Spacer() }
                 } else if !model.hasResults, model.errorMessage == nil {
                     ContentUnavailableView(.noMusicFound, systemImage: "music.note.slash",
-                                           description: Text("Nothing in Apple Music or your library matched this dance."))
+                                           description: Text(.noMusicMatch))
                 } else if isFiltering, model.hasResults, MusicMatching.Category.allCases.allSatisfy({ filtered(model.results[$0] ?? []).isEmpty }) {
                     ContentUnavailableView(.noMatches, systemImage: "line.3.horizontal.decrease.circle",
-                                           description: Text("Nothing in the suggestions matches your filter."))
+                                           description: Text(.noFilterMatch))
                 }
             }
             .searchable(text: $filterText, prompt: .filterSuggestions)
@@ -311,7 +311,7 @@ struct FreeMusicSearchView: View {
         NavigationStack {
             List {
                 Section {
-                    TextField("Search Apple Music and your library", text: $term)
+                    TextField(.searchMusic, text: $term)
                         .onSubmit { Task { await runSearch() } }
                         #if os(iOS)
                         .submitLabel(.search)

@@ -30,7 +30,7 @@ struct ListSearchView: View {
     private var sidebar: some View {
         List(selection: $selection) {
             PublicListsModePicker(mode: $mode)
-            Section("Search") {
+            Section(.search) {
                 TextField("List name", text: $name)
                     .onSubmit { runSearch() }
                 TextField("Owner (username)", text: $owner)
@@ -39,10 +39,10 @@ struct ListSearchView: View {
                     .textInputAutocapitalization(.never)
                     #endif
                     .onSubmit { runSearch() }
-                Picker("Type", selection: $type) {
+                Picker(.typeLabel, selection: $type) {
                     ForEach(DanceListType.allCases) { Text($0.label).tag($0) }
                 }
-                Button("Search", systemImage: "magnifyingglass") { runSearch() }
+                Button(.search, systemImage: "magnifyingglass") { runSearch() }
                     .disabled(isLoading)
             }
             if hasSearched {
@@ -57,7 +57,7 @@ struct ListSearchView: View {
                             ListRow(summary: summary)
                         }
                         .contextMenu {
-                            Button("Subscribe to \(summary.ownerFullname ?? summary.owner)", systemImage: "person.badge.plus") {
+                            Button(.subscribeTo(summary.ownerFullname ?? summary.owner), systemImage: "person.badge.plus") {
                                 subscribeOwner = summary.owner
                             }
                         }

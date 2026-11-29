@@ -274,7 +274,7 @@ struct VideoPlayerView: View {
         }
         .ignoresSafeArea(isFullscreen ? .all : [])
         .navigationTitle(video.title.isEmpty ? "Video" : video.title)
-        .navigationSubtitle(videoIndex.map { videos.count > 1 ? "Video \($0 + 1) of \(videos.count)" : "" } ?? "")
+        .navigationSubtitle(videoIndex.map { videos.count > 1 ? LocalizedStringResource.videoPageInfo($0 + 1, videos.count) : "" } ?? "")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         .toolbarVisibility(isFullscreen ? .hidden : .automatic, for: .navigationBar)

@@ -176,7 +176,7 @@ struct DanceDetailView: View {
             ToolbarItem {
                 Menu(.addToClass, systemImage: "plus") {
                     if plans.isEmpty {
-                        Text(.createAClassFirst)
+                        Text(.createClass)
                     }
                     ForEach(plans) { plan in
                         Button(plan.name) { add(to: plan) }
@@ -503,7 +503,7 @@ struct DanceDetailView: View {
                           systemImage: inActive(publication) ? "checkmark.circle.fill" : "book.closed")
                 }
                 if active != nil && mine.count < detail.publications.count {
-                    Button(showAllPublications ? .showOnlyMyCollection : "Show All \(detail.publications.count) Publications") {
+                    Button(showAllPublications ? .showOnlyMyCollection : LocalizedStringResource.showAllPublications(detail.publications.count)) {
                         withAnimation { showAllPublications.toggle() }
                     }
                 }
@@ -536,7 +536,7 @@ struct DanceDetailView: View {
     }
 
     private func expandToggle(isExpanded: Binding<Bool>, total: Int, noun: String) -> some View {
-        Button(isExpanded.wrappedValue ? "Show Fewer \(noun)" : "Show All \(total) \(noun)") {
+        Button(isExpanded.wrappedValue ? .showFewerItems(noun) : .showAllItems(total, noun)) {
             withAnimation { isExpanded.wrappedValue.toggle() }
         }
     }
@@ -597,7 +597,7 @@ struct DanceTeachingNotesSection: View {
                 }
             } else {
                 Button(action: onEdit) {
-                    Label(String(localized: "button.add-notes", defaultValue: "Add Teaching Notes" ), systemImage: "plus")
+                    Label(String(localized: .addNotesPrompt), systemImage: "plus")
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .contentShape(Rectangle())
                 }
@@ -735,7 +735,7 @@ struct DanceTeachingNotesEditorView: View {
                     Button(.italic, systemImage: "italic", action: toggleItalic)
                         .accessibilityIdentifier("teaching-notes-italic")
                     Menu(.headings, systemImage: "textformat.size") {
-                        Button("Title") { applyFont(.largeTitle) }
+                        Button(.buttonTextTitle) { applyFont(.largeTitle) }
                         Button(.heading) { applyFont(.title) }
                         Button(.subheading) { applyFont(.title2) }
                         Button(.body) { applyFont(.body) }
@@ -1117,7 +1117,7 @@ private struct CribSection: View {
                 withAnimation { expanded = !isExpanded }
             } label: {
                 HStack {
-                    Text("Crib – \(crib.source)")
+                    Text(.cribTitle(crib.source))
                     Spacer()
                     Button(.fullScreen, systemImage: "arrow.up.left.and.arrow.down.right", action: onOpen)
                         .labelStyle(.iconOnly)
@@ -1224,7 +1224,7 @@ private struct FullScreenCribView: View {
         GeometryReader { geometry in
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    Text("Crib – \(crib.source)")
+                    Text(.cribTitle(crib.source))
                         .font(.headline)
                     Spacer()
                     if hasNotes {
@@ -1709,7 +1709,7 @@ private struct DancePageView<Info: View>: View {
     }
 
     private func missing(_ title: String, systemImage: String) -> some View {
-        ContentUnavailableView(title, systemImage: systemImage, description: Text("This dance doesn't have any."))
+        ContentUnavailableView(title, systemImage: systemImage, description: Text(.noMovesWarning))
             .navigationTitle(model.summary.displayName)
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

@@ -93,7 +93,7 @@ struct PublicationsView: View {
     private var sidebar: some View {
         List(selection: $selectedBook) {
             if publications.isEmpty {
-                Text(browsingAll ? "No books found" : "No books in this collection yet. Add some from All Books.")
+                Text(.noBooksPrompt)
                     .foregroundStyle(.secondary)
             }
             ForEach(publications) { book in
@@ -115,7 +115,7 @@ struct PublicationsView: View {
             }
         }
         .confirmationDialog(
-            "Remove \(bookToRemove?.name ?? "book") from \(active?.name ?? "this collection")?",
+            .removeBookQuestion(bookToRemove?.name ?? "book", active?.name ?? "this collection"),
             isPresented: Binding(get: { bookToRemove != nil }, set: { if !$0 { bookToRemove = nil } }),
             titleVisibility: .visible
         ) {
@@ -132,7 +132,7 @@ struct PublicationsView: View {
             ToolbarItem { collectionFilterMenu }
             ToolbarItem { collectionsMenu }
         }
-        .alert(nameEntry == .new ? "New Collection" : .renameCollection, isPresented: Binding(
+        .alert(nameEntry == .new ? .newCollection : .renameCollection, isPresented: Binding(
             get: { nameEntry != nil },
             set: { if !$0 { nameEntry = nil } }
         )) {
