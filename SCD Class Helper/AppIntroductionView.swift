@@ -39,9 +39,10 @@ struct AppIntroductionView: View {
     private var teacherFeatures: some View {
         Section("For Teachers") {
             Label(.helpBooks, systemImage: "books.vertical")
-            Label(.teachingNotesInfoText, systemImage: "note.text")
-            Label("Help Text Cribs", systemImage: "music.note")
+            Label(.helpTeachingNotes, systemImage: "note.text")
             Label(.helpMusic, systemImage: "music.note")
+            Label("Help Text Cribs", systemImage: "scribble.variable")
+            
         }
     }
 }

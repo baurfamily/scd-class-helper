@@ -73,8 +73,8 @@ struct DatabaseSettingsView: View {
 
     var body: some View {
         TabView {
-            Tab("About", systemImage: "info.circle") { aboutTab }
-            Tab("Display", systemImage: "slider.horizontal.3") { displayTab }
+            Tab(.about, systemImage: "info.circle") { aboutTab }
+            Tab(.display, systemImage: "slider.horizontal.3") { displayTab }
             Tab("Database", systemImage: "externaldrive") { databasePage }
         }
         .sheet(isPresented: $showingRolePrompt) {
@@ -126,11 +126,13 @@ struct DatabaseSettingsView: View {
                 } footer: {
                     Text(.telemetryUsageInfo)
                 }
-                Section("Attribution") {
+                Section(.attribution) {
                     attributionText
+                    
+                    
                 }
             }
-            .navigationTitle("About")
+            .navigationTitle(.about)
             .trackScreen("Settings About")
             .settingsDoneButton(onDone)
         }
@@ -154,7 +156,7 @@ struct DatabaseSettingsView: View {
                     NavigationLink("Diagrams", destination: diagramsPage)
                 }
             }
-            .navigationTitle("Display")
+            .navigationTitle(.display)
             .trackScreen("Settings Display")
             .settingsDoneButton(onDone)
         }
@@ -199,7 +201,7 @@ struct DatabaseSettingsView: View {
     private var otherPage: some View {
         List {
             Section {
-                Toggle("Details for Non-Dance Items", isOn: $showsItemDetails)
+                Toggle(.detailsForNonDanceItems, isOn: $showsItemDetails)
                     .accessibilityIdentifier("showsItemDetails")
             } footer: {
                 Text(.settingsSummaryInfo)
