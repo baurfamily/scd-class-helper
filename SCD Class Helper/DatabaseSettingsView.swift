@@ -128,7 +128,9 @@ struct DatabaseSettingsView: View {
                 }
                 Section(.attribution) {
                     attributionText
+                    openSourceText
                     aiAttributionText
+                    feedbackText
                 }
             }
             .navigationTitle(.about)
@@ -175,6 +177,16 @@ struct DatabaseSettingsView: View {
 
     private var aiAttributionText: some View {
         Text(.aiAttribution)
+            .font(.footnote)
+    }
+
+    private var openSourceText: some View {
+        Text(.attributionOpenSource)
+            .font(.footnote)
+    }
+
+    private var feedbackText: some View {
+        Text(.attributionFeedbackText)
             .font(.footnote)
     }
 
