@@ -107,11 +107,9 @@ There are no ads or accounts. Anonymous usage, performance and crash data is sen
 ## Acknowledgements
 
 - **[The Strathspey Server / Scottish Country Dance Database](https://my.strathspey.org/)** and its volunteers, for the dance data, lists API and video/recording information. This project is unofficial and not affiliated with or endorsed by them.
-- **Keith Rose**, creator of the dance diagrams shown in the app.
 - The **Royal Scottish Country Dance Society (RSCDS)**, whose dance and teaching traditions this app supports. Not affiliated.
-- Dance cribs and data remain the property of their respective authors and publishers.
-- Apple's SwiftUI, SwiftData, CloudKit and MusicKit frameworks.
+- Dance cribs, diagrams and data remain the property of their respective authors and publishers.
 
 ## License
 
-Not yet specified. Add a `LICENSE` file before publishing.
+This work is published under the MIT license. In a nutshell, you are welcome to use or copy this code, but please credit me.
