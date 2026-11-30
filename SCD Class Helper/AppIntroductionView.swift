@@ -36,7 +36,7 @@ struct AppIntroductionView: View {
             Label(.helpBooks, systemImage: "books.vertical")
             Label(.helpTeachingNotes, systemImage: "note.text")
             Label(.helpMusic, systemImage: "music.note")
-            Label("Help Text Cribs", systemImage: "scribble.variable")
+            Label(.helpTextCribs, systemImage: "scribble.variable")
             
         }
     }
