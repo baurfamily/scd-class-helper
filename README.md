@@ -2,6 +2,8 @@
 
 A SwiftUI app (macOS, iPad, iPhone) for Scottish Country Dance teachers to search dances, plan classes and dance lists, and prepare printable summaries; usable by anyone in the community who would like to lookup dances or track lists, though!
 
+See the [privacy policy](PRIVACY.md) for how SCD Class Helper handles data on iOS and macOS.
+
 ## Features
 
 - Search a local copy of the Strathspey Scottish Country Dance Database (dances, crib, formations, intensity, videos, recordings, publications).
