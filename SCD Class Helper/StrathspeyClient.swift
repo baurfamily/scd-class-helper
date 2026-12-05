@@ -14,6 +14,11 @@ nonisolated struct StrathspeyClient {
         limit: Int = 50,
         offset: Int = 0
     ) async throws -> DanceListPage {
+        #if DEBUG
+        if TestMode.isUITesting {
+            return DanceListPage(items: [TestFixture.publicListSummary], count: 1)
+        }
+        #endif
         var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false)!
         var query = [
             URLQueryItem(name: "limit", value: String(limit)),
@@ -28,12 +33,22 @@ nonisolated struct StrathspeyClient {
     }
 
     func list(id: Int) async throws -> DanceList {
-        try await fetch(baseURL.appending(path: String(id)))
+        #if DEBUG
+        if TestMode.isUITesting {
+            return TestFixture.publicList
+        }
+        #endif
+        return try await fetch(baseURL.appending(path: String(id)))
     }
 
     /// Returns the raw JSON too, so a list can be saved for offline use.
     func listData(id: Int) async throws -> Data {
-        try await data(from: baseURL.appending(path: String(id)))
+        #if DEBUG
+        if TestMode.isUITesting {
+            return try JSONEncoder().encode(TestFixture.publicList)
+        }
+        #endif
+        return try await data(from: baseURL.appending(path: String(id)))
     }
 
     private func fetch<T: Decodable>(_ url: URL) async throws -> T {

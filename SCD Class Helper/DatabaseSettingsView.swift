@@ -17,6 +17,7 @@ struct DatabaseSettingsView: View {
     @AppStorage(AnalyticsConsent.key) private var analyticsConsent = AnalyticsConsent.unanswered.rawValue
     @AppStorage(UserRole.itemDetailsKey) private var showsItemDetails = true
     @AppStorage(UserRole.listPresentationKey) private var showsListPresentation = true
+    @AppStorage(DatabaseUpdater.reloadOnNextLaunchKey) private var reloadOnNextLaunch = false
 
     private var orderedSections: [DanceDetailSection] {
         DanceDetailSection.ordered(from: sectionOrder)
@@ -312,6 +313,15 @@ struct DatabaseSettingsView: View {
                         Text(.updateFailed(error)).foregroundStyle(.red).textSelection(.enabled)
                     }
                 }
+                Section {
+                    Toggle(
+                        LocalizedStringResource("Reload dance database on next launch"),
+                        isOn: $reloadOnNextLaunch
+                    )
+                    .accessibilityIdentifier("database.reloadOnNextLaunch")
+                } footer: {
+                    Text(LocalizedStringResource("Downloads a fresh shared copy the next time the app starts. This does not change your lists or other personal data."))
+                }
             }
             .navigationTitle("Database")
             .trackScreen("Settings Database")
@@ -414,7 +424,7 @@ struct DatabaseReadinessView: View {
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                 Button {
-                    Task { await updater.update() }
+                    Task { await updater.retry() }
                 } label: {
                     Text(LocalizedStringResource("Try Again"))
                 }

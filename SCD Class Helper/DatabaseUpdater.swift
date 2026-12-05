@@ -15,6 +15,7 @@ final class DatabaseUpdater {
     }
 
     static let dumpURL = URL(string: "https://media.strathspey.org/scddata/scddata-2.0.sql")!
+    static let reloadOnNextLaunchKey = "databaseReloadOnNextLaunch"
 
     private(set) var state: State = .checking {
         didSet { if state == .ready { hasBeenReady = true } }
@@ -39,9 +40,14 @@ final class DatabaseUpdater {
     private(set) var updateStatus: String?
     /// Why the shared copy wasn't used on the last update, if it wasn't.
     private(set) var sharedCopyNote: String?
+    @ObservationIgnored private var retryForceReload = false
 
     func start() async {
         guard state == .checking else { return }
+        let forceReload = UserDefaults.standard.bool(forKey: Self.reloadOnNextLaunchKey)
+        if forceReload {
+            UserDefaults.standard.removeObject(forKey: Self.reloadOnNextLaunchKey)
+        }
         #if DEBUG
         if TestMode.isUITesting {
             if TestMode.isSimulatingDatabaseDownload {
@@ -59,33 +65,41 @@ final class DatabaseUpdater {
             return
         }
         #endif
-        if DanceDatabase.shared.isInstalled {
+        if DanceDatabase.shared.isInstalled && !forceReload {
             await refreshInfo()
             state = .ready
+        } else if DanceDatabase.shared.isInstalled {
+            await refreshInfo()
+            hasBeenReady = true
+            state = .ready
+            await update(forceReload: true)
         } else {
-            await update()
+            await update(forceReload: forceReload)
         }
     }
 
-    func update() async {
-        let wasReady = state == .ready
+    func update(forceReload: Bool = false) async {
+        let wasReady = state == .ready || hasBeenReady
+        retryForceReload = forceReload
         updateStatus = nil
         state = .downloading
         progress = nil
-        switch await updateFromSharedCopy() {
+        switch await updateFromSharedCopy(forceReload: forceReload) {
         case .installed:
             source = "Shared copy"
             updateStatus = "Updated from the shared copy."
+            retryForceReload = false
             await refreshInfo()
             state = .ready
             return
         case .upToDate:
             lastUpdateError = nil
             updateStatus = "Already up to date with the shared copy."
+            retryForceReload = false
             state = .ready
             return
         case .unavailable:
-            if sharedCopyIsStale && DanceDatabase.shared.isInstalled {
+            if !forceReload && sharedCopyIsStale && DanceDatabase.shared.isInstalled {
                 state = .ready
                 let download = await askAboutStaleSharedCopy()
                 if !download {
@@ -121,6 +135,7 @@ final class DatabaseUpdater {
             source = "Strathspey server"
             updateStatus = "Updated from the Strathspey server."
             lastUpdateError = nil
+            retryForceReload = false
             await refreshInfo()
             state = .ready
             Telemetry.shared.event("database.update", attributes: ["database.source": "server"])
@@ -131,6 +146,10 @@ final class DatabaseUpdater {
             state = wasReady ? .ready : .failed(error.localizedDescription)
             if wasReady { lastUpdateError = error.localizedDescription }
         }
+    }
+
+    func retry() async {
+        await update(forceReload: retryForceReload)
     }
 
     private(set) var lastUpdateError: String?
@@ -157,7 +176,7 @@ final class DatabaseUpdater {
     private enum SharedResult { case installed, upToDate, unavailable }
 
     /// Prefers the shared copy in CloudKit; anything that goes wrong falls back to the server.
-    private func updateFromSharedCopy() async -> SharedResult {
+    private func updateFromSharedCopy(forceReload: Bool) async -> SharedResult {
         sharedCopyNote = nil
         sharedCopyIsStale = false
         let accountProblem = await SharedSnapshot.accountProblem()
@@ -181,7 +200,7 @@ final class DatabaseUpdater {
         }
 
         let local = try? await DanceDatabase.shared.dumpVersion()
-        if let local, local >= info.version { return .upToDate }
+        if !forceReload, let local, local >= info.version { return .upToDate }
 
         do {
             let file = try await SharedSnapshot.download(info) { fraction in

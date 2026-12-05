@@ -2644,6 +2644,30 @@
         }
       }
     },
+    "Downloads a fresh shared copy the next time the app starts. This does not change your lists or other personal data." : {
+      "comment" : "Explains the one-time database reload setting and that it preserves personal data.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Downloads a fresh shared copy the next time the app starts. This does not change your lists or other personal data."
+          }
+        }
+      }
+    },
+    "Reload dance database on next launch" : {
+      "comment" : "A one-time setting that forces the shared dance database to reload when the app next starts.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reload dance database on next launch"
+          }
+        }
+      }
+    },
     "Remove" : {
       "comment" : "A button that deletes a song from a dance.",
       "extractionState" : "manual",

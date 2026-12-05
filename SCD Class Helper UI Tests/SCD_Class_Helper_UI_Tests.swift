@@ -67,6 +67,13 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
     }
 
     @MainActor
+    func testBooksDefaultsToAllWhenActiveCollectionIsEmpty() {
+        tab("Books").tap()
+        expectNavBar("All Books")
+        XCTAssertTrue(app.staticTexts["Test Book One"].waitForExistence(timeout: 20))
+    }
+
+    @MainActor
     func testAppRemainsUsableDuringInitialDatabaseDownload() {
         app.terminate()
         app.launchArguments = ["-UITesting", "-SimulateDatabaseDownload", "-onlyMyBooks", "NO"]
@@ -97,7 +104,16 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Downloading Dance Database"].waitForExistence(timeout: 10))
 
         tab("Public Lists").tap()
-        XCTAssertTrue(app.textFields["List name"].waitForExistence(timeout: 10), "Public-list search should remain available")
+        let listName = app.textFields["List name"]
+        XCTAssertTrue(listName.waitForExistence(timeout: 10), "Public-list search should remain available")
+        listName.tap()
+        listName.typeText("Fixture\n")
+        let publicList = listRow("Fixture Public Class")
+        XCTAssertTrue(publicList.waitForExistence(timeout: 10), "Public-list search should remain usable during download")
+        publicList.tap()
+        XCTAssertTrue(app.staticTexts["Alpha Reel"].waitForExistence(timeout: 10), "The selected public list should load")
+        app.staticTexts["Alpha Reel"].tap()
+        XCTAssertTrue(app.staticTexts["Downloading Dance Database"].waitForExistence(timeout: 10))
     }
 
     @MainActor
@@ -125,6 +141,29 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
         app.buttons["userRole.teacher"].tap()
         app.buttons["Done"].tap()
         expectNavBar("My Lists")
+    }
+
+    @MainActor
+    func testDatabaseReloadOnNextLaunchIsOneShot() {
+        func openReloadToggle() -> XCUIElement {
+            tab("My Lists").tap()
+            app.buttons["Settings"].tap()
+            tab("Database").tap()
+            return app.switches["database.reloadOnNextLaunch"]
+        }
+
+        let reload = openReloadToggle()
+        XCTAssertTrue(reload.waitForExistence(timeout: 10))
+        reload.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        expectation(for: NSPredicate(format: "value == %@", "1"), evaluatedWith: reload)
+        waitForExpectations(timeout: 10)
+
+        app.terminate()
+        app.launch()
+
+        let consumed = openReloadToggle()
+        XCTAssertTrue(consumed.waitForExistence(timeout: 10))
+        XCTAssertEqual(consumed.value as? String, "0")
     }
 
     @MainActor

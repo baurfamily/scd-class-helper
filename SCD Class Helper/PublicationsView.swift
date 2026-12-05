@@ -10,7 +10,7 @@ struct PublicationsView: View {
     private enum NameEntry { case new, rename }
 
     /// True while browsing the virtual "All Books" collection; the active collection still receives adds and removes.
-    /// Remembered with the active collection so the tab reopens on whatever was used last, defaulting to a (faster) collection.
+    /// Remembered across launches, unless the active collection is still empty.
     @AppStorage("booksBrowsingAll") private var browsingAll = false
     @State private var text = ""
     @State private var publications: [PublicationSummary] = []
@@ -80,6 +80,12 @@ struct PublicationsView: View {
         .onChange(of: selectedDance) {
             if selectedDance == nil { detailPage = nil }
             lastDanceID = selectedDance?.id ?? 0
+        }
+        .onChange(of: ownedIDs.count, initial: true) {
+            if ownedIDs.isEmpty { browsingAll = true }
+        }
+        .onChange(of: active?.persistentModelID) {
+            if ownedIDs.isEmpty { browsingAll = true }
         }
         .task(id: updater.isReady) {
             guard updater.isReady, selectedBook == nil, lastBookID != 0 else { return }

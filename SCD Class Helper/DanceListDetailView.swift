@@ -23,7 +23,6 @@ struct DanceListDetailView: View {
     @State private var errorMessage: String?
     @State private var refreshError: String?
     @State private var selectedItemID: String?
-    @State private var detailPage: DanceDetailView.Page?
 
     init(listID: Int, title: String, ownerName: String? = nil, saved: SavedList? = nil, selectedDance: Binding<DanceSummary?>? = nil, onDuplicate: ((ClassPlan) -> Void)? = nil) {
         self.listID = listID
@@ -137,9 +136,8 @@ struct DanceListDetailView: View {
                             .selectionHighlight(selectedItemID == item.listDisplayItemID)
                     } else if let summary = item.danceSummary {
                         NavigationLink {
-                            DanceDetailView(
+                            PublicDanceDetailView(
                                 summary: summary,
-                                page: $detailPage,
                                 siblings: list.listItems.compactMap(\.danceSummary)
                             )
                         } label: {
@@ -258,6 +256,17 @@ struct DanceListDetailView: View {
         } else if let list, let rawData {
             modelContext.insert(SavedList(list: list, detailData: rawData, ownerName: ownerDisplayName(for: list)))
         }
+    }
+}
+
+/// Keeps dance-navigation state out of the parent list view's copy initializer.
+private struct PublicDanceDetailView: View {
+    let summary: DanceSummary
+    let siblings: [DanceSummary]
+    @State private var page: DanceDetailView.Page?
+
+    var body: some View {
+        DanceDetailView(summary: summary, page: $page, siblings: siblings)
     }
 }
 
