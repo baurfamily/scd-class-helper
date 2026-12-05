@@ -61,6 +61,19 @@ There is no redundant action or full-screen audience mode on the controlling dev
 4. The teacher may resize, move, or full-screen the window on a TV or second monitor.
 5. Closing the audience window does not close the controlling list window. Opening it again restores or reuses the single presentation window rather than creating duplicates.
 
+### AirPlay screen mirroring fallback
+
+Some AirPlay configurations expose only screen mirroring rather than a distinct external-display scene. Provide an explicit on-device presentation mode from the list's Summaries section:
+
+1. Add a localized **Present List** action beside Cribs, Diagrams, Intensity, Recordings, and Books Needed.
+2. It opens the audience layout full-screen on the controlling iPhone or iPad.
+3. Swipe up advances to the next list item; swipe down returns to the previous item.
+4. Each swipe changes the actual selected list item, keeping the current, previous, and upcoming items synchronized.
+5. Swiping does not wrap at either end of the list.
+6. A system dismissal flow returns to the normal list at the newly selected item.
+
+This fallback is intentionally user-invoked and does not try to preserve the teacher's normal interface on the device. A distinct external-display scene remains preferred because it lets the teacher continue using the app independently.
+
 ## Display content
 
 ### List identity
@@ -248,6 +261,8 @@ This setting controls appearance only; it must not affect the playback session o
 13. The macOS audience window moves, full-screens, closes, and cannot duplicate itself.
 14. No teaching notes, cribs, recordings, attachments, or other private detail content appears externally.
 15. VoiceOver, Dynamic Type, localization, contrast, long titles, and varied display geometry remain usable.
+16. The AirPlay mirroring fallback advances and reverses by one complete list item, including non-dance rows, without wrapping.
+17. Leaving mirrored presentation returns to the normal list at the newly selected item.
 
 ## Resolved product decisions
 
@@ -261,6 +276,7 @@ This setting controls appearance only; it must not affect the playback session o
 - The end of the upcoming sequence is blank rather than showing an end-state message.
 - One preceding item is desired as a nice-to-have carousel element, subordinate to the current and upcoming items.
 - A per-list presentation background image is desired and belongs in list editing as an optional audience-display enhancement.
+- AirPlay Screen Mirroring uses an explicit **Present List** action in the list Summaries section; swiping up selects the next item and swiping down selects the previous item.
 
 ## Acceptance criteria
 
