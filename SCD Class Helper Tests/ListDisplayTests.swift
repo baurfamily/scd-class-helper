@@ -47,6 +47,16 @@ struct ListDisplayTests {
         #expect(last.upcoming.isEmpty)
     }
 
+    @Test func adjacentItemDoesNotWrap() {
+        let items = (1...3).map { item($0) }
+        let first = ListDisplaySnapshot(listName: "Class", items: items, selectedItemID: "1")
+        let last = ListDisplaySnapshot(listName: "Class", items: items, selectedItemID: "3")
+
+        #expect(first.adjacentItemID(offset: -1) == nil)
+        #expect(first.adjacentItemID(offset: 1) == "2")
+        #expect(last.adjacentItemID(offset: 1) == nil)
+    }
+
     @Test func publicItemsPreserveProgrammeRows() throws {
         let json = """
         {"id": 9, "number": 1, "type": "P", "description": "Tea break",

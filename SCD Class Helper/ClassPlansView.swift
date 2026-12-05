@@ -407,6 +407,7 @@ struct ClassPlanView: View {
     @State private var editingDetails = false
     @State private var exportDocument: ExportDocument?
     @State private var showingShare = false
+    @State private var showingListDisplay = false
     private var showsForm: Bool { editingDetails }
     @State private var textEntry: ClassPlanItem.Kind?
     @State private var enteredText = ""
@@ -451,7 +452,11 @@ struct ClassPlanView: View {
                 Text("Dances")
             }
             if !showsForm {
-                SummariesSection(listName: plan.name, items: plan.sortedItems.enumerated().map { $1.summaryItem(id: $0) })
+                SummariesSection(
+                    listName: plan.name,
+                    items: plan.sortedItems.enumerated().map { $1.summaryItem(id: $0) },
+                    onPresent: selectedItemID == nil ? nil : { showingListDisplay = true }
+                )
             }
         }
         #if os(iOS)
@@ -495,6 +500,15 @@ struct ClassPlanView: View {
         }
         .exportDataFile(document: $exportDocument, filename: plan.name)
         .sheet(isPresented: $showingShare) { ShareListSheet(share: ListShare(plan: plan)) }
+        #if os(iOS)
+        .fullScreenCover(isPresented: $showingListDisplay) {
+            ListDisplayPresentationView(
+                listName: plan.name,
+                items: displayItems,
+                selectedItemID: $selectedItemID
+            )
+        }
+        #endif
         .task {
             plan.itemList.forEach { $0.ensureItemKey() }
             syncSelectedItem()
@@ -552,6 +566,11 @@ struct ClassPlanView: View {
 
     private func syncSelectedItem() {
         guard let selectedDance else { return }
+        let selectedItem = plan.sortedItems.first { $0.listDisplayItemID == selectedItemID }
+        if selectedItem?.danceSummary?.id == selectedDance.id || selectedItem?.selectionSummary?.id == selectedDance.id {
+            updateListDisplay()
+            return
+        }
         let item = plan.sortedItems.first {
             $0.danceSummary?.id == selectedDance.id || $0.selectionSummary?.id == selectedDance.id
         }

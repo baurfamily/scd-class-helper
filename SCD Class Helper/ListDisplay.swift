@@ -36,6 +36,13 @@ nonisolated struct ListDisplaySnapshot: Equatable {
         let start = items.index(after: selectedIndex)
         return Array(items[start...].prefix(3))
     }
+
+    func adjacentItemID(offset: Int) -> String? {
+        guard let selectedIndex else { return nil }
+        let adjacentIndex = selectedIndex + offset
+        guard items.indices.contains(adjacentIndex) else { return nil }
+        return items[adjacentIndex].id
+    }
 }
 
 @MainActor
@@ -258,7 +265,59 @@ struct ListDisplayView: View {
         }
     }
 
-    private func accessibilityText(for item: ListDisplayItem) -> LocalizedStringResource {
-        LocalizedStringResource("\([item.kindLabel, item.title, item.details].filter { !$0.isEmpty }.joined(separator: ", "))")
+    private func accessibilityText(for item: ListDisplayItem) -> String {
+        [item.kindLabel, item.title, item.details].filter { !$0.isEmpty }.joined(separator: ", ")
     }
 }
+
+#if os(iOS)
+struct ListDisplayPresentationView: View {
+    let listName: String
+    let items: [ListDisplayItem]
+    @Binding var selectedItemID: String?
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        ListDisplayView()
+            .overlay(alignment: .topTrailing) {
+                Button(LocalizedStringResource("Done")) { dismiss() }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.white.opacity(0.18))
+                    .foregroundStyle(.white)
+                    .padding()
+            }
+            .contentShape(Rectangle())
+            .highPriorityGesture(
+                DragGesture(minimumDistance: 60)
+                    .onEnded { value in
+                        guard abs(value.translation.height) > abs(value.translation.width) else { return }
+                        move(by: value.translation.height < 0 ? 1 : -1)
+                    }
+            )
+            .accessibilityAction(.escape) { dismiss() }
+            .accessibilityAction(named: LocalizedStringResource("Previous Item")) { move(by: -1) }
+            .accessibilityAction(named: LocalizedStringResource("Next Item")) { move(by: 1) }
+            .task(id: selectedItemID) { publishSelection() }
+    }
+
+    private func move(by offset: Int) {
+        guard let selectedItemID else { return }
+        let snapshot = ListDisplaySnapshot(
+            listName: listName,
+            items: items,
+            selectedItemID: selectedItemID
+        )
+        guard let adjacentItemID = snapshot.adjacentItemID(offset: offset) else { return }
+        self.selectedItemID = adjacentItemID
+        publishSelection()
+    }
+
+    private func publishSelection() {
+        ListDisplayState.shared.show(
+            listName: listName,
+            items: items,
+            selectedItemID: selectedItemID
+        )
+    }
+}
+#endif

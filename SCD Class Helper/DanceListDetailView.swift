@@ -16,6 +16,7 @@ struct DanceListDetailView: View {
     @State private var subscribeOwner: String?
     @State private var exportDocument: ExportDocument?
     @State private var showingShare = false
+    @State private var showingListDisplay = false
 
     @State private var list: DanceList?
     @State private var rawData: Data?
@@ -141,7 +142,11 @@ struct DanceListDetailView: View {
                 Text(.dances)
             }
             if selectedDance != nil {
-                SummariesSection(listName: title, items: list.listItems.enumerated().map { $1.summaryItem(id: $0) })
+                SummariesSection(
+                    listName: title,
+                    items: list.listItems.enumerated().map { $1.summaryItem(id: $0) },
+                    onPresent: { showingListDisplay = true }
+                )
             }
         }
         .onChange(of: selectedItemID) { updateSelectedItem(in: list) }
@@ -151,6 +156,15 @@ struct DanceListDetailView: View {
             syncSelectedItem(in: list)
             updateListDisplay(for: list)
         }
+        #if os(iOS)
+        .fullScreenCover(isPresented: $showingListDisplay) {
+            ListDisplayPresentationView(
+                listName: list.name.decodingHTMLEntities,
+                items: list.listItems.map(\.listDisplayItem),
+                selectedItemID: $selectedItemID
+            )
+        }
+        #endif
     }
 
     private func updateSelectedItem(in list: DanceList) {
@@ -175,6 +189,10 @@ struct DanceListDetailView: View {
 
     private func syncSelectedItem(in list: DanceList) {
         guard let summary = selectedDance?.wrappedValue else { return }
+        if list.listItems.first(where: { $0.listDisplayItemID == selectedItemID })?.danceSummary?.id == summary.id {
+            updateListDisplay(for: list)
+            return
+        }
         let item = list.listItems.first { $0.danceSummary?.id == summary.id }
         let newID = item?.listDisplayItemID
         if selectedItemID != newID {

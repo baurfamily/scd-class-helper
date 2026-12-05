@@ -21,6 +21,7 @@ enum SummaryKind: String, Hashable {
 struct SummariesSection: View {
     let listName: String
     let items: [SummaryItem]
+    var onPresent: (() -> Void)?
 
     private var dances: [DanceSummary] { items.compactMap(\.dance) }
 
@@ -54,37 +55,48 @@ struct SummariesSection: View {
     }
 
     var body: some View {
-        if !dances.isEmpty {
+        if !dances.isEmpty || onPresent != nil {
             Section(.summaries) {
-                ForEach(kinds, id: \.self) { kind in
-                    NavigationLink {
-                        ListSummaryView(kind: kind, listName: listName, items: items)
+                #if os(iOS)
+                if let onPresent {
+                    Button {
+                        onPresent()
                     } label: {
-                        Label(kind.rawValue, systemImage: kind.icon)
+                        Label(LocalizedStringResource("Present List"), systemImage: "tv")
                     }
                 }
-                if !playlist.isEmpty {
-                    NavigationLink {
-                        RecordingsPlaylistView(listName: listName, entries: playlist)
-                    } label: {
-                        Label(.recordings, systemImage: "music.note.list")
+                #endif
+                if !dances.isEmpty {
+                    ForEach(kinds, id: \.self) { kind in
+                        NavigationLink {
+                            ListSummaryView(kind: kind, listName: listName, items: items)
+                        } label: {
+                            Label(kind.rawValue, systemImage: kind.icon)
+                        }
                     }
-                }
-                if trackBooks {
-                    NavigationLink {
-                        BooksNeededDetail(dances: dances)
-                    } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Label(.booksNeeded, systemImage: "books.vertical")
-                            if let booksSummary {
-                                Text(booksSummary).font(.subheadline).foregroundStyle(.secondary)
+                    if !playlist.isEmpty {
+                        NavigationLink {
+                            RecordingsPlaylistView(listName: listName, entries: playlist)
+                        } label: {
+                            Label(.recordings, systemImage: "music.note.list")
+                        }
+                    }
+                    if trackBooks {
+                        NavigationLink {
+                            BooksNeededDetail(dances: dances)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Label(.booksNeeded, systemImage: "books.vertical")
+                                if let booksSummary {
+                                    Text(booksSummary).font(.subheadline).foregroundStyle(.secondary)
+                                }
                             }
                         }
                     }
                 }
             }
             .task(id: BooksNeededDetail.NeededKey(danceIDs: dances.map(\.id), allowed: allowed)) {
-                guard trackBooks else { return }
+                guard trackBooks, !dances.isEmpty else { return }
                 needed = try? await DanceDatabase.shared.booksNeeded(for: dances, allowedBooks: allowed)
             }
         }
