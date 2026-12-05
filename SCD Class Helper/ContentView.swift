@@ -92,25 +92,21 @@ struct ContentView: View {
 
     private var mainContent: some View {
         Group {
-            if updater.state == .ready || updater.hasBeenReady {
-                Group {
-                    if let window {
-                        window.content
-                    } else {
-                        TabView(selection: tabSelection) {
-                            ForEach(AppTab.allCases.filter { $0 != .books || trackBooks }) { tab in
-                                Tab(tab.title, systemImage: tab.systemImage, value: tab) {
-                                    tab.content
-                                }
+            Group {
+                if let window {
+                    window.content
+                } else {
+                    TabView(selection: tabSelection) {
+                        ForEach(AppTab.allCases.filter { $0 != .books || trackBooks }) { tab in
+                            Tab(tab.title, systemImage: tab.systemImage, value: tab) {
+                                tab.content
                             }
                         }
-                        .tabViewStyle(.sidebarAdaptable)
                     }
+                    .tabViewStyle(.sidebarAdaptable)
                 }
-                .background { SubscriptionAutoRefresh() }
-            } else {
-                DatabaseGateView()
             }
+            .background { SubscriptionAutoRefresh() }
         }
         .alert(.outdatedSataWarning, isPresented: Binding(
             get: { updater.isAskingAboutStaleCopy },

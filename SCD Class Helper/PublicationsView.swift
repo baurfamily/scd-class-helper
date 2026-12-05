@@ -3,6 +3,7 @@ import SwiftData
 
 /// Browse publications, mark the ones you own, and see the dances in each.
 struct PublicationsView: View {
+    @Environment(DatabaseUpdater.self) private var updater
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \BookCollection.createdAt) private var collections: [BookCollection]
 
@@ -80,8 +81,8 @@ struct PublicationsView: View {
             if selectedDance == nil { detailPage = nil }
             lastDanceID = selectedDance?.id ?? 0
         }
-        .task {
-            guard selectedBook == nil, lastBookID != 0 else { return }
+        .task(id: updater.isReady) {
+            guard updater.isReady, selectedBook == nil, lastBookID != 0 else { return }
             guard let book = try? await DanceDatabase.shared.searchPublications(text: "", ids: [lastBookID]).first else { return }
             if lastDanceID != 0 {
                 restoredDance = try? await DanceDatabase.shared.danceSummary(id: lastDanceID)
@@ -114,6 +115,7 @@ struct PublicationsView: View {
                 .contextMenu { ownershipButton(for: book) }
             }
         }
+        .overlay { if !updater.isReady { DatabaseReadinessView() } }
         .confirmationDialog(
             .removeBookQuestion(bookToRemove?.name ?? "book", active?.name ?? "this collection"),
             isPresented: Binding(get: { bookToRemove != nil }, set: { if !$0 { bookToRemove = nil } }),
@@ -142,7 +144,8 @@ struct PublicationsView: View {
         }
         .importDataFile(isPresented: $showingImporter)
         .exportDataFile(document: $exportDocument, filename: active?.name ?? "Collection")
-        .task(id: SearchKey(text: text, browsingAll: browsingAll, ownedIDs: ownedIDs)) {
+        .task(id: SearchKey(text: text, browsingAll: browsingAll, ownedIDs: ownedIDs, isDatabaseReady: updater.isReady)) {
+            guard updater.isReady else { return }
             try? await Task.sleep(for: .milliseconds(250))
             guard !Task.isCancelled else { return }
             let ids: [Int]? = browsingAll ? nil : Array(ownedIDs)
@@ -224,6 +227,7 @@ struct PublicationsView: View {
         let text: String
         let browsingAll: Bool
         let ownedIDs: Set<Int>
+        let isDatabaseReady: Bool
     }
 
     private var subtitle: String {

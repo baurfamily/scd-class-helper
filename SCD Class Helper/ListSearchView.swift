@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct ListSearchView: View {
+    @Environment(DatabaseUpdater.self) private var updater
     @Binding var mode: PublicListsMode
     @State private var name = ""
     @State private var owner = ""
@@ -20,6 +21,8 @@ struct ListSearchView: View {
         } detail: {
             if let selection {
                 DanceListDetailView(listID: selection.id, title: selection.name, ownerName: selection.ownerFullname).id(selection.id)
+            } else if !updater.isReady {
+                DatabaseReadinessView()
             } else {
                 ContentUnavailableView(.selectAList, systemImage: "list.bullet")
             }

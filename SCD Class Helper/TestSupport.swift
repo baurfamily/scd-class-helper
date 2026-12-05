@@ -12,6 +12,15 @@ enum TestMode {
         false
         #endif
     }()
+
+    /// Keeps the fixture app in the first-launch database download state for UI testing.
+    nonisolated static let isSimulatingDatabaseDownload: Bool = {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("-SimulateDatabaseDownload")
+        #else
+        false
+        #endif
+    }()
 }
 
 #if DEBUG

@@ -22,6 +22,8 @@ final class DatabaseUpdater {
 
     /// Stays true once the database has been usable, so later updates don't tear down the app UI.
     private(set) var hasBeenReady = false
+    /// Whether views can safely query the local dance database.
+    var isReady: Bool { state == .ready || hasBeenReady }
     /// Fraction (0...1) of the current download or import, or nil when it can't be measured.
     private(set) var progress: Double?
     private(set) var dumpVersion: String?
@@ -42,6 +44,11 @@ final class DatabaseUpdater {
         guard state == .checking else { return }
         #if DEBUG
         if TestMode.isUITesting {
+            if TestMode.isSimulatingDatabaseDownload {
+                state = .downloading
+                progress = 0.42
+                return
+            }
             do {
                 try await TestFixture.install(into: DanceDatabase.shared)
                 await refreshInfo()

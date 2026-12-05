@@ -92,6 +92,18 @@
         }
       }
     },
+    "Approximately 40 MB. My Lists and Public Lists remain available while the database downloads." : {
+      "comment" : "Supporting text for first-launch database download progress.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Approximately 40 MB. My Lists and Public Lists remain available while the database downloads."
+          }
+        }
+      }
+    },
     "Add" : {
       "comment" : "A button that presents a menu for adding a new item to the list.",
       "extractionState" : "manual",
@@ -974,6 +986,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Downloaded from"
+          }
+        }
+      }
+    },
+    "Downloading Dance Database" : {
+      "comment" : "The title for the first-launch dance database download progress.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Downloading Dance Database"
           }
         }
       }
@@ -2431,6 +2455,18 @@
         }
       }
     },
+    "Preparing Dance Database" : {
+      "comment" : "The title shown while the downloaded dance database is prepared for use.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparing Dance Database"
+          }
+        }
+      }
+    },
     "Preparing the dance database…" : {
       "comment" : "A description of the progress bar when the dance database is being prepared.",
       "extractionState" : "manual",
@@ -3436,6 +3472,18 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Teaching notes"
+          }
+        }
+      }
+    },
+    "The download is complete. Preparing the database for its first use." : {
+      "comment" : "Supporting text shown while the downloaded dance database is being prepared.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The download is complete. Preparing the database for its first use."
           }
         }
       }

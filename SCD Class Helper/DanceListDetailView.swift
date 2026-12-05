@@ -23,6 +23,7 @@ struct DanceListDetailView: View {
     @State private var errorMessage: String?
     @State private var refreshError: String?
     @State private var selectedItemID: String?
+    @State private var detailPage: DanceDetailView.Page?
 
     init(listID: Int, title: String, ownerName: String? = nil, saved: SavedList? = nil, selectedDance: Binding<DanceSummary?>? = nil, onDuplicate: ((ClassPlan) -> Void)? = nil) {
         self.listID = listID
@@ -134,6 +135,16 @@ struct DanceListDetailView: View {
                         ItemRow(item: item, showsChevron: item.danceSummary != nil)
                             .tag(item.listDisplayItemID)
                             .selectionHighlight(selectedItemID == item.listDisplayItemID)
+                    } else if let summary = item.danceSummary {
+                        NavigationLink {
+                            DanceDetailView(
+                                summary: summary,
+                                page: $detailPage,
+                                siblings: list.listItems.compactMap(\.danceSummary)
+                            )
+                        } label: {
+                            ItemRow(item: item)
+                        }
                     } else {
                         ItemRow(item: item)
                     }

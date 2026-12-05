@@ -67,6 +67,40 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
     }
 
     @MainActor
+    func testAppRemainsUsableDuringInitialDatabaseDownload() {
+        app.terminate()
+        app.launchArguments = ["-UITesting", "-SimulateDatabaseDownload", "-onlyMyBooks", "NO"]
+        app.launch()
+
+        for name in ["My Lists", "Dances", "Books", "Public Lists"] {
+            XCTAssertTrue(tab(name).waitForExistence(timeout: 30), "Missing tab \(name) during download\n\(app.debugDescription)")
+        }
+        tab("My Lists").tap()
+        let localList = listRow("Test Class")
+        if localList.waitForExistence(timeout: 3) {
+            localList.tap()
+        }
+        expectNavBar("Test Class")
+
+        tab("Dances").tap()
+        XCTAssertTrue(app.staticTexts["Downloading Dance Database"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Approximately 40 MB")).firstMatch.exists)
+
+        tab("My Lists").tap()
+        if !navBar("Test Class").exists {
+            XCTAssertTrue(listRow("Test Class").waitForExistence(timeout: 10), "Local list should still be available")
+            listRow("Test Class").tap()
+        }
+        let dance = app.staticTexts["Alpha Reel"]
+        XCTAssertTrue(dance.waitForExistence(timeout: 10))
+        dance.tap()
+        XCTAssertTrue(app.staticTexts["Downloading Dance Database"].waitForExistence(timeout: 10))
+
+        tab("Public Lists").tap()
+        XCTAssertTrue(app.textFields["List name"].waitForExistence(timeout: 10), "Public-list search should remain available")
+    }
+
+    @MainActor
     func testSettingsOpensFromMyListsAndShowsStats() {
         tab("My Lists").tap()
         expectNavBar("My Lists")

@@ -395,39 +395,74 @@ private extension View {
     }
 }
 
-/// Shown instead of the app until the dance database is available.
-struct DatabaseGateView: View {
+/// Explains the shared database state in a view that depends on dance data.
+struct DatabaseReadinessView: View {
     @Environment(DatabaseUpdater.self) private var updater
 
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 12) {
             switch updater.state {
             case .failed(let message):
-                ContentUnavailableView("Couldn't Download Dances", systemImage: "wifi.exclamationmark", description: Text(message))
-                Button(.tryAgain) { Task { await updater.update() } }
-                    .buttonStyle(.borderedProminent)
+                Image(systemName: "wifi.exclamationmark")
+                    .font(.largeTitle)
+                    .foregroundStyle(.secondary)
+                Text(LocalizedStringResource("Couldn't Download Dances"))
+                    .font(.title2.weight(.semibold))
+                    .multilineTextAlignment(.center)
+                Text(message)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                Button {
+                    Task { await updater.update() }
+                } label: {
+                    Text(LocalizedStringResource("Try Again"))
+                }
+                .buttonStyle(.borderedProminent)
             case .importing:
-                progressBar(value: updater.progress)
-                Text("Preparing the dance database…")
+                progressIndicator(value: updater.progress)
+                Text(LocalizedStringResource("Preparing Dance Database"))
+                    .font(.title2.weight(.semibold))
+                    .multilineTextAlignment(.center)
+                Text(LocalizedStringResource("The download is complete. Preparing the database for its first use."))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
             default:
-                progressBar(value: updater.progress)
-                Text(.downloadingProgressTitle)
+                progressIndicator(value: updater.progress)
+                Text(LocalizedStringResource("Downloading Dance Database"))
+                    .font(.title2.weight(.semibold))
+                    .multilineTextAlignment(.center)
+                Text(LocalizedStringResource("Approximately 40 MB. My Lists and Public Lists remain available while the database downloads."))
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
             }
         }
+        .frame(maxWidth: 380)
         .padding()
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     @ViewBuilder
-    private func progressBar(value: Double?) -> some View {
+    private func progressIndicator(value: Double?) -> some View {
         if let value {
-            ProgressView(value: value) {
-                EmptyView()
-            } currentValueLabel: {
+            ZStack {
+                ProgressView(value: value)
+                    .progressViewStyle(.circular)
+                    .controlSize(.extraLarge)
+                    .tint(.accentColor)
                 Text(value, format: .percent.precision(.fractionLength(0)))
+                    .font(.caption2.weight(.semibold))
+                    .monospacedDigit()
             }
-            .frame(maxWidth: 280)
+            .frame(width: 72, height: 72)
         } else {
             ProgressView()
+                .progressViewStyle(.circular)
+                .controlSize(.extraLarge)
+                .tint(.accentColor)
+                .frame(width: 72, height: 72)
         }
     }
 }
