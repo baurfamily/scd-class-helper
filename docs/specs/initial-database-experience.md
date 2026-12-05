@@ -81,6 +81,19 @@ Once the database is ready, those results populate automatically.
 - Existing locally stored summaries and public-list API summaries remain visible while fuller dance data is unavailable.
 - Personal data, public-list data, and network operations must never wait on the dance download unless their selected action genuinely requires the local database.
 
+## Reload on next launch
+
+The Database settings page includes a **Reload dance database on next launch** toggle.
+
+- Turning it on schedules one forced reload of the shared dance database for the next app launch.
+- The setting can be turned off before relaunching to cancel the scheduled reload.
+- The next launch consumes the setting automatically; it remains enabled only until that launch begins.
+- The forced reload bypasses the normal "already up to date" check and replaces the local shared database with a fresh copy.
+- The existing database remains on disk until the replacement is ready to install, so interruption does not remove the last valid copy.
+- A failed forced reload continues to use the download-error retry flow, and retrying preserves the forced-reload intent rather than treating the previous local version as current.
+- This operation changes only the local public dance database. Personal lists, book collections, attachments, teaching notes, music choices, subscriptions, and other user data are preserved.
+- The switch is persisted locally and is never synced.
+
 ## Localization and accessibility
 
 - All user-facing text uses `LocalizedStringResource`.
