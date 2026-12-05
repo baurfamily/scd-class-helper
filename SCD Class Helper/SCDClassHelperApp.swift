@@ -3,6 +3,9 @@ import SwiftData
 
 @main struct SCDClassHelperApp: App {
     @State private var updater = DatabaseUpdater()
+    #if os(iOS)
+    @UIApplicationDelegateAdaptor(ExternalDisplayAppDelegate.self) private var externalDisplayDelegate
+    #endif
 
     init() {
         #if DEBUG
@@ -37,6 +40,10 @@ import SwiftData
         }
         .windowResizability(.contentSize)
         .defaultSize(width: 480, height: 120)
+        Window(LocalizedStringResource("List Display"), id: ListDisplayWindow.id) {
+            ListDisplayView()
+        }
+        .defaultSize(width: 1280, height: 720)
         Settings {
             DatabaseSettingsView()
                 .environment(updater)
@@ -81,6 +88,9 @@ private struct AreaCommands: Commands {
             }
             Button("Show Now Playing") { openWindow(id: NowPlayingWindow.id) }
                 .keyboardShortcut("0", modifiers: [.command, .option])
+            Button(LocalizedStringResource("Show List Display"), systemImage: "tv") {
+                openWindow(id: ListDisplayWindow.id)
+            }
         }
     }
 }

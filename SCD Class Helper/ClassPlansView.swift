@@ -189,6 +189,7 @@ struct ClassPlansView: View {
             }
         }
         .onChange(of: selection) {
+            ListDisplayState.shared.clear()
             selectedDance = restoredDance
             restoredDance = nil
             lastEntryKey = selection?.restorationKey ?? ""
@@ -409,10 +410,12 @@ struct ClassPlanView: View {
     private var showsForm: Bool { editingDetails }
     @State private var textEntry: ClassPlanItem.Kind?
     @State private var enteredText = ""
+    @State private var selectedItemID: String?
+    @AppStorage(UserRole.itemDetailsKey) private var showsItemDetails = true
     private var planDances: [DanceSummary] { plan.sortedItems.compactMap(\.danceSummary) }
 
     var body: some View {
-        List(selection: $selectedDance) {
+        List(selection: $selectedItemID) {
             Section {
                 if showsForm {
                     TextField("Name", text: $plan.name)
@@ -431,6 +434,7 @@ struct ClassPlanView: View {
             Section {
                 ForEach(plan.sortedItems) { item in
                     ItemView(item: item)
+                        .tag(item.listDisplayItemID)
                         .swipeActions(edge: .leading, allowsFullSwipe: false) {
                             Menu("Change Type", systemImage: "arrow.left.arrow.right") {
                                 ForEach(item.availableKinds) { kind in
@@ -491,7 +495,13 @@ struct ClassPlanView: View {
         }
         .exportDataFile(document: $exportDocument, filename: plan.name)
         .sheet(isPresented: $showingShare) { ShareListSheet(share: ListShare(plan: plan)) }
-        .task { plan.itemList.forEach { $0.ensureItemKey() } }
+        .task {
+            plan.itemList.forEach { $0.ensureItemKey() }
+            syncSelectedItem()
+        }
+        .onChange(of: selectedItemID) { updateSelectedItem() }
+        .onChange(of: selectedDance) { syncSelectedItem() }
+        .onChange(of: displayItems) { updateListDisplay() }
         .sheet(item: $pickerKind) { kind in
             DancePickerView { plan.append(ClassPlanItem(dance: $0, kind: kind)) }
         }
@@ -508,6 +518,48 @@ struct ClassPlanView: View {
                 textEntry = nil
             }
             Button("Cancel", role: .cancel) { enteredText = ""; textEntry = nil }
+        }
+    }
+
+    private var displayItems: [ListDisplayItem] {
+        plan.sortedItems.map(\.listDisplayItem)
+    }
+
+    private func updateSelectedItem() {
+        guard let selectedItemID,
+              let item = plan.sortedItems.first(where: { $0.listDisplayItemID == selectedItemID }) else {
+            selectedDance = nil
+            updateListDisplay()
+            return
+        }
+        if let dance = item.danceSummary {
+            selectedDance = dance
+        } else if showsItemDetails, let summary = item.selectionSummary {
+            selectedDance = summary
+        } else {
+            selectedDance = nil
+        }
+        updateListDisplay()
+    }
+
+    private func updateListDisplay() {
+        ListDisplayState.shared.show(
+            listName: plan.name,
+            items: displayItems,
+            selectedItemID: selectedItemID
+        )
+    }
+
+    private func syncSelectedItem() {
+        guard let selectedDance else { return }
+        let item = plan.sortedItems.first {
+            $0.danceSummary?.id == selectedDance.id || $0.selectionSummary?.id == selectedDance.id
+        }
+        let newID = item?.listDisplayItemID
+        if selectedItemID != newID {
+            selectedItemID = newID
+        } else {
+            updateListDisplay()
         }
     }
 }
@@ -631,7 +683,6 @@ private struct ItemView: View {
                     Spacer()
                     Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
                 }
-                .tag(summary)
                 .task(id: summary.id) { await fillMissingDetails(of: summary) }
             }
         }
@@ -646,7 +697,6 @@ private struct ItemView: View {
                 Spacer()
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
             }
-            .tag(summary)
         } else {
             content()
         }
