@@ -32,7 +32,8 @@ final class ExternalDisplaySceneDelegate: NSObject, UIWindowSceneDelegate {
     ) {
         guard let windowScene = scene as? UIWindowScene else { return }
         let window = UIWindow(windowScene: windowScene)
-        window.rootViewController = UIHostingController(rootView: ListDisplayView())
+        ExternalDisplayState.shared.connect()
+        window.rootViewController = UIHostingController(rootView: ListDisplayView(externalDisplayOnly: true))
         window.makeKeyAndVisible()
         self.window = window
     }
@@ -42,3 +43,36 @@ final class ExternalDisplaySceneDelegate: NSObject, UIWindowSceneDelegate {
 enum ListDisplayWindow {
     static let id = "list-display"
 }
+
+@MainActor
+@Observable
+final class ExternalDisplayState {
+    static let shared = ExternalDisplayState()
+
+    private(set) var isConnected = false
+    private(set) var isActive = false
+
+    private init() {}
+
+    func connect() {
+        isConnected = true
+    }
+
+    func disconnect() {
+        isConnected = false
+    }
+
+    func activate() {
+        guard isConnected else { return }
+        isActive = true
+    }
+}
+
+#if os(iOS)
+extension ExternalDisplaySceneDelegate {
+    func sceneDidDisconnect(_ scene: UIScene) {
+        window = nil
+        ExternalDisplayState.shared.disconnect()
+    }
+}
+#endif

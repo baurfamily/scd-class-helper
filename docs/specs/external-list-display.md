@@ -6,7 +6,7 @@
 
 Add an audience-facing presentation for an open list. A teacher uses the app normally while a TV or other screen shows the list's current item, context from the preceding item, and upcoming programme items.
 
-On iPhone or iPad, connecting an external display automatically activates this presentation. The controlling device continues to show whichever app UI the teacher has selected. On macOS, the presentation is a separate window that can be opened and moved or placed full screen like the app's other windows.
+On iPhone or iPad, connecting a distinct external display makes an external-presentation action available. Activating it leaves the controlling device on whichever app UI the teacher has selected. On macOS, the presentation is a separate window that can be opened and moved or placed full screen like the app's other windows.
 
 ## Goal
 
@@ -18,7 +18,7 @@ Help people at a class or event know what is currently happening, what comes nex
 
 - Follows the list and selected item in the controlling **My Lists** view.
 - Supports local lists, saved public lists, and subscribed lists.
-- Automatically starts on a connected iOS/iPadOS external display when there is a current list and selection to present.
+- Detects a distinct connected iOS/iPadOS external display and offers an explicit action to start the presentation there.
 - Provides a macOS window that can be opened from the Window menu or another consistent app-area window action.
 - Displays all selectable list items, including dances, extras, alternatives, headings, notes, step practice, formation practice, and programme/break items.
 - Keeps the controlling app completely usable and independent from the audience presentation.
@@ -45,13 +45,14 @@ This extension should not compromise the required current/upcoming hierarchy. If
 ### iPhone and iPad
 
 1. The teacher opens a list in **My Lists** and selects an item.
-2. When an external display is connected, the app automatically uses it for the audience presentation.
-3. The device continues to show the normal app and remains fully interactive.
-4. Selecting another item immediately updates the external presentation.
-5. Opening another list replaces the presentation with that list once a displayable selection is available.
-6. Disconnecting stops presentation without disturbing the controlling app. Reconnecting automatically resumes the last active presentation; it does not mirror stale content if the current list/selection is no longer valid.
+2. When an external display is connected, a **Present List on External Display** action appears in the list's Summaries section when list presentation is enabled.
+3. Invoking that action activates the audience presentation only on the external display.
+4. The device continues to show the normal app and remains fully interactive.
+5. Selecting another item immediately updates the external presentation.
+6. Opening another list replaces the presentation with that list once a displayable selection is available.
+7. Disconnecting stops presentation without disturbing the controlling app. Reconnecting automatically resumes the last active presentation; it does not mirror stale content if the current list/selection is no longer valid.
 
-There is no redundant action or full-screen audience mode on the controlling device when no external display is connected. The audience presentation is inherently external-display-only.
+The external-display workflow never enters full-screen mode on the controlling device. A separate, explicit on-device **Present List** action exists for AirPlay Screen Mirroring and preview when no distinct external app scene is available.
 
 ### macOS
 
@@ -65,12 +66,13 @@ There is no redundant action or full-screen audience mode on the controlling dev
 
 Some AirPlay configurations expose only screen mirroring rather than a distinct external-display scene. Provide an explicit on-device presentation mode from the list's Summaries section:
 
-1. Add a localized **Present List** action beside Cribs, Diagrams, Intensity, Recordings, and Books Needed in the list's existing **Summaries** section. In the app's Display settings, expose its visibility in a distinct **List Presentation** section and rename the dance-detail page from **Summary** to **Dance Summary** for clarity. The list-presentation setting does not need a sub-view.
-2. It opens the audience layout full-screen on the controlling iPhone or iPad.
-3. Swipe up advances to the next list item; swipe down returns to the previous item.
-4. Each swipe changes the actual selected list item, keeping the current, previous, and upcoming items synchronized.
-5. Swiping does not wrap at either end of the list.
-6. A system dismissal flow returns to the normal list at the newly selected item.
+1. Add a localized **Present List** action beside Cribs, Diagrams, Intensity, Recordings, and Books Needed in the list's existing **Summaries** section. In the app's Display settings, expose its visibility in a distinct **List Summaries** section and rename the dance-detail page from **Summary** to **Dance Summary** for clarity. The list-presentation setting does not need a sub-view.
+2. When a distinct external display is connected, also show **Present List on External Display**. This action activates the presentation externally without changing the controlling interface.
+3. **Present List** opens the audience layout full-screen on the controlling iPhone or iPad for AirPlay Screen Mirroring or preview.
+4. Swipe up advances to the next list item; swipe down returns to the previous item.
+5. Each swipe changes the actual selected list item, keeping the current, previous, and upcoming items synchronized.
+6. Swiping does not wrap at either end of the list.
+7. A system dismissal flow returns to the normal list at the newly selected item.
 
 This fallback is intentionally user-invoked and does not try to preserve the teacher's normal interface on the device. A distinct external-display scene remains preferred because it lets the teacher continue using the app independently.
 
@@ -249,7 +251,7 @@ This setting controls appearance only; it must not affect the playback session o
 
 ## Testing expectations
 
-1. iPhone/iPad external-display connection automatically presents the active list without changing the device UI.
+1. iPhone/iPad external-display connection offers **Present List on External Display** and leaves the device UI unchanged when it is invoked.
 2. External-display disconnection does not disturb the controlling app, and reconnection resumes the valid prior presentation automatically.
 3. Selecting every supported item type updates the current item and exact previous/upcoming sequence.
 4. At least two upcoming items are visible whenever two remain; three appear when available and readable.
@@ -270,7 +272,7 @@ This setting controls appearance only; it must not affect the playback session o
 
 ## Resolved product decisions
 
-- iPhone/iPad presentation activates automatically when an external display is connected; no unavailable on-device command is needed.
+- iPhone/iPad presentation exposes **Present List on External Display** only while a distinct external display is connected. Activating it never changes the controlling device UI.
 - Any directly selected list item may be current, including non-dance items.
 - The upcoming sequence includes every list item, not only dances.
 - Target three upcoming items when space permits, with a minimum of two when at least two remain.
@@ -285,7 +287,7 @@ This setting controls appearance only; it must not affect the playback session o
 
 ## Acceptance criteria
 
-- Connecting an external iOS/iPadOS display starts the audience presentation automatically without replacing the teacher's normal app UI.
+- Connecting an external iOS/iPadOS display makes an external-presentation action available; activating it starts the audience presentation without replacing the teacher's normal app UI.
 - The active macOS list can open one separate presentation window.
 - The audience screen accurately follows the selected list item and complete list order, including breaks and other non-dance items.
 - The current item is dominant; one previous item may provide context; at least two subsequent items appear when available.

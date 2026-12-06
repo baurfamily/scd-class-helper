@@ -143,11 +143,15 @@ extension DanceListItem {
 
 struct ListDisplayView: View {
     var sequenceProgress: CGFloat = 0
+    var externalDisplayOnly = false
     @State private var state = ListDisplayState.shared
+    @State private var externalDisplay = ExternalDisplayState.shared
 
     var body: some View {
         Group {
-            if let snapshot = state.snapshot {
+            if externalDisplayOnly && !externalDisplay.isActive {
+                Color.black
+            } else if let snapshot = state.snapshot {
                 content(snapshot)
             } else {
                 Color.black
