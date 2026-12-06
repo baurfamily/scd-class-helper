@@ -254,6 +254,8 @@ struct ListDisplayView: View {
             HStack(alignment: .firstTextBaseline, spacing: 9) {
                 if !item.symbolName.isEmpty {
                     Image(systemName: item.symbolName)
+                        .font(.system(size: 114, weight: isCurrent ? .bold : .semibold, design: .rounded))
+                        .imageScale(.large)
                 }
                 Text(item.title)
                     .font(.system(size: 114, weight: isCurrent ? .bold : .semibold, design: .rounded))
