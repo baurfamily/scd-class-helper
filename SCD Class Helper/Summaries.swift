@@ -26,7 +26,6 @@ struct SummariesSection: View {
     private var dances: [DanceSummary] { items.compactMap(\.dance) }
 
     @AppStorage(UserRole.listPresentationKey) private var showsListPresentation = true
-    @State private var externalDisplay = ExternalDisplayState.shared
     @Query(sort: \BookCollection.createdAt) private var collections: [BookCollection]
     @AppStorage(BookTracking.key) private var trackBooks = true
     @State private var needed: BooksNeeded?
@@ -66,16 +65,6 @@ struct SummariesSection: View {
                             onPresent()
                         } label: {
                             Label(LocalizedStringResource("Present List"), systemImage: "tv")
-                        }
-                        if externalDisplay.isConnected {
-                            Button {
-                                ExternalDisplayState.shared.activate()
-                            } label: {
-                                Label(
-                                    LocalizedStringResource("Present List on External Display"),
-                                    systemImage: "tv.badge.checkmark"
-                                )
-                            }
                         }
                     }
                     #endif

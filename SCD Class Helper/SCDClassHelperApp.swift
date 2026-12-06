@@ -1,11 +1,12 @@
 import SwiftUI
 import SwiftData
 
+enum ListDisplayWindow {
+    static let id = "list-display"
+}
+
 @main struct SCDClassHelperApp: App {
     @State private var updater = DatabaseUpdater()
-    #if os(iOS)
-    @UIApplicationDelegateAdaptor(ExternalDisplayAppDelegate.self) private var externalDisplayDelegate
-    #endif
 
     init() {
         #if DEBUG
