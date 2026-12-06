@@ -231,7 +231,15 @@ struct ListDisplayView: View {
         let direction: CGFloat = distance < 0 ? -1 : 1
         let absoluteDistance = abs(distance)
         guard absoluteDistance > 1 else { return distance * stride }
-        return direction * stride * (1 + (absoluteDistance - 1) * 0.58)
+        let secondRowOffset = stride
+        if absoluteDistance <= 2 {
+            return direction * (secondRowOffset + (absoluteDistance - 1) * stride * 0.52)
+        }
+        let thirdRowOffset = secondRowOffset + stride * 0.52
+        if absoluteDistance <= 3 {
+            return direction * (thirdRowOffset + (absoluteDistance - 2) * stride * 0.4)
+        }
+        return direction * (thirdRowOffset + stride * 0.4 + (absoluteDistance - 3) * stride * 0.3)
     }
 
     private func item(
