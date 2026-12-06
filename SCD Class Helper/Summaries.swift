@@ -25,6 +25,7 @@ struct SummariesSection: View {
 
     private var dances: [DanceSummary] { items.compactMap(\.dance) }
 
+    @AppStorage(UserRole.listPresentationKey) private var showsListPresentation = true
     @Query(sort: \BookCollection.createdAt) private var collections: [BookCollection]
     @AppStorage(BookTracking.key) private var trackBooks = true
     @State private var needed: BooksNeeded?
@@ -55,18 +56,20 @@ struct SummariesSection: View {
     }
 
     var body: some View {
-        if !dances.isEmpty || onPresent != nil {
-            Section(.summaries) {
-                #if os(iOS)
-                if let onPresent {
+        Group {
+            #if os(iOS)
+            if showsListPresentation, let onPresent {
+                Section(LocalizedStringResource("List Presentation")) {
                     Button {
                         onPresent()
                     } label: {
                         Label(LocalizedStringResource("Present List"), systemImage: "tv")
                     }
                 }
-                #endif
-                if !dances.isEmpty {
+            }
+            #endif
+            if !dances.isEmpty {
+                Section(LocalizedStringResource("Dance Summaries")) {
                     ForEach(kinds, id: \.self) { kind in
                         NavigationLink {
                             ListSummaryView(kind: kind, listName: listName, items: items)
@@ -95,10 +98,10 @@ struct SummariesSection: View {
                     }
                 }
             }
-            .task(id: BooksNeededDetail.NeededKey(danceIDs: dances.map(\.id), allowed: allowed)) {
-                guard trackBooks, !dances.isEmpty else { return }
-                needed = try? await DanceDatabase.shared.booksNeeded(for: dances, allowedBooks: allowed)
-            }
+        }
+        .task(id: BooksNeededDetail.NeededKey(danceIDs: dances.map(\.id), allowed: allowed)) {
+            guard trackBooks, !dances.isEmpty else { return }
+            needed = try? await DanceDatabase.shared.booksNeeded(for: dances, allowedBooks: allowed)
         }
     }
 }

@@ -16,6 +16,7 @@ struct DatabaseSettingsView: View {
     @AppStorage(BookTracking.key) private var trackBooks = true
     @AppStorage(AnalyticsConsent.key) private var analyticsConsent = AnalyticsConsent.unanswered.rawValue
     @AppStorage(UserRole.itemDetailsKey) private var showsItemDetails = true
+    @AppStorage(UserRole.listPresentationKey) private var showsListPresentation = true
 
     private var orderedSections: [DanceDetailSection] {
         DanceDetailSection.ordered(from: sectionOrder)
@@ -217,6 +218,12 @@ struct DatabaseSettingsView: View {
     private var otherPage: some View {
         List {
             Section {
+                Toggle(LocalizedStringResource("Show List Presentation"), isOn: $showsListPresentation)
+                    .accessibilityIdentifier("showsListPresentation")
+            } footer: {
+                Text(LocalizedStringResource("Shows the presentation action in My Lists."))
+            }
+            Section {
                 Toggle(.detailsForNonDanceItems, isOn: $showsItemDetails)
                     .accessibilityIdentifier("showsItemDetails")
             } footer: {
@@ -347,6 +354,7 @@ struct DatabaseSettingsView: View {
         visibleSectionStorage = DanceDetailSection.defaultVisibleStorage
         trackBooks = true
         showsItemDetails = true
+        showsListPresentation = true
         excludedCribSources = ""
         diagramOrder = ""
         excludedDiagramSources = ""

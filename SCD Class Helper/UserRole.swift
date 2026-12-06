@@ -9,6 +9,8 @@ enum UserRole: String, CaseIterable, Identifiable {
 
     /// Whether non-dance plan items open their own page.
     static let itemDetailsKey = "showsItemDetails"
+    /// Whether the teacher-facing list presentation action appears in list summaries.
+    static let listPresentationKey = "showsListPresentation"
 
     var id: Self { self }
 
@@ -44,6 +46,7 @@ enum UserRole: String, CaseIterable, Identifiable {
     func apply(to defaults: UserDefaults = .standard) {
         defaults.set(self == .teacher, forKey: BookTracking.key)
         defaults.set(self == .teacher, forKey: Self.itemDetailsKey)
+        defaults.set(self == .teacher, forKey: Self.listPresentationKey)
         defaults.set(
             DanceDetailSection.storageValue(for: DanceDetailSection.allCases.filter(enabledSections.contains)),
             forKey: DanceDetailSection.visibilityKey
