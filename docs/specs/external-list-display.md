@@ -219,7 +219,7 @@ This setting controls appearance only; it must not affect the playback session o
 - Avoid dense metadata, decorative controls, navigation chrome, automatic scrolling, and small footnotes.
 - Adapt to landscape TV/projector displays and common external aspect ratios. Portrait layouts retain the same hierarchy with tighter metadata.
 - If the optional background is absent, use a clean system background with strong light/dark contrast.
-- Present previous, current, and upcoming rows in subtle translucent panels with restrained borders. The focused panel is the full-size reference; immediate previous/next panels are 75% in both dimensions, farther panels shrink toward 50%, and every panel is centered horizontally. The viewport contains enough neighboring rows to fill available space, with edge rows clipped naturally.
+- Present previous, current, and upcoming rows in subtle translucent panels with restrained borders. The focused panel is the full-size reference; immediate previous/next panels are 50% in both dimensions, farther panels shrink toward 25%, and every panel is centered horizontally. The viewport contains enough neighboring rows to fill available space, with edge rows clipped naturally.
 - Align previous, current, and upcoming rows to the same leading edge. Dance-type accent bars are only as tall as the row's text block, with no empty extension.
 - The full-size focused panel remains visually dominant; surrounding panels are scaled as complete billboards, including their contents.
 

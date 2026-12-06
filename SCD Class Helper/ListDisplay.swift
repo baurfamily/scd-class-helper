@@ -222,9 +222,9 @@ struct ListDisplayView: View {
     private func scale(for distance: CGFloat) -> CGFloat {
         let absoluteDistance = abs(distance)
         if absoluteDistance <= 1 {
-            return 1 - absoluteDistance * 0.25
+            return 1 - absoluteDistance * 0.5
         }
-        return max(0.5, 0.75 - (absoluteDistance - 1) * 0.125)
+        return max(0.25, 0.5 - (absoluteDistance - 1) * 0.125)
     }
 
     private func item(
