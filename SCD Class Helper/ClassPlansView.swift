@@ -455,7 +455,13 @@ struct ClassPlanView: View {
                 SummariesSection(
                     listName: plan.name,
                     items: plan.sortedItems.enumerated().map { $1.summaryItem(id: $0) },
-                    onPresent: selectedItemID == nil ? nil : { showingListDisplay = true }
+                    onPresent: displayItems.isEmpty ? nil : {
+                        if selectedItemID == nil {
+                            selectedItemID = displayItems.first?.id
+                        }
+                        updateListDisplay()
+                        showingListDisplay = true
+                    }
                 )
             }
         }

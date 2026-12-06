@@ -145,7 +145,13 @@ struct DanceListDetailView: View {
                 SummariesSection(
                     listName: title,
                     items: list.listItems.enumerated().map { $1.summaryItem(id: $0) },
-                    onPresent: { showingListDisplay = true }
+                    onPresent: list.listItems.isEmpty ? nil : {
+                        if selectedItemID == nil {
+                            selectedItemID = list.listItems.first?.listDisplayItemID
+                        }
+                        updateListDisplay(for: list)
+                        showingListDisplay = true
+                    }
                 )
             }
         }

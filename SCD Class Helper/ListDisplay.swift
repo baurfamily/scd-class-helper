@@ -359,6 +359,7 @@ struct ListDisplayPresentationView: View {
                 .accessibilityAction(.escape) { dismiss() }
                 .accessibilityAction(named: LocalizedStringResource("Previous Item")) { move(by: -1) }
                 .accessibilityAction(named: LocalizedStringResource("Next Item")) { move(by: 1) }
+                .onAppear { publishSelection() }
                 .task(id: selectedItemID) { publishSelection() }
         }
     }

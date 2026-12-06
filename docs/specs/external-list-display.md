@@ -65,10 +65,11 @@ Provide an explicit on-device presentation mode from the list's Summaries sectio
 
 1. Add a localized **Present List** action beside Cribs, Diagrams, Intensity, Recordings, and Books Needed in the list's existing **Summaries** section. In the app's Display settings, expose its visibility in a distinct **List Summaries** section and rename the dance-detail page from **Summary** to **Dance Summary** for clarity. The list-presentation setting does not need a sub-view.
 2. **Present List** opens the audience layout full-screen on the controlling iPhone or iPad for AirPlay Screen Mirroring or wired preview.
-3. Swipe up advances to the next list item; swipe down returns to the previous item.
-4. Each swipe changes the actual selected list item, keeping the current, previous, and upcoming items synchronized.
-5. Swiping does not wrap at either end of the list.
-6. A system dismissal flow returns to the normal list at the newly selected item.
+3. The action is available for a non-empty list even when nothing is selected. Opening it selects and presents the first list item.
+4. Swipe up advances to the next list item; swipe down returns to the previous item.
+5. Each swipe changes the actual selected list item, keeping the current, previous, and upcoming items synchronized.
+6. Swiping does not wrap at either end of the list.
+7. A system dismissal flow returns to the normal list at the newly selected item.
 
 This presentation is intentionally user-invoked. While it is active, the teacher controls it through the vertical carousel rather than the normal list interface.
 
