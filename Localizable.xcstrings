@@ -2644,26 +2644,26 @@
         }
       }
     },
-    "Downloads a fresh shared copy the next time the app starts. This does not change your lists or other personal data." : {
-      "comment" : "Explains the one-time database reload setting and that it preserves personal data.",
+    "Debug only: resets first-run onboarding and downloads a fresh dance database. Lists, collections, notes, and other personal data are preserved." : {
+      "comment" : "Explains the debug-only app reset and that it preserves personal data.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Downloads a fresh shared copy the next time the app starts. This does not change your lists or other personal data."
+            "value" : "Debug only: resets first-run onboarding and downloads a fresh dance database. Lists, collections, notes, and other personal data are preserved."
           }
         }
       }
     },
-    "Reload dance database on next launch" : {
-      "comment" : "A one-time setting that forces the shared dance database to reload when the app next starts.",
+    "Reset app on next launch" : {
+      "comment" : "A debug-only one-time setting that resets first-run state and reloads the dance database.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Reload dance database on next launch"
+            "value" : "Reset app on next launch"
           }
         }
       }

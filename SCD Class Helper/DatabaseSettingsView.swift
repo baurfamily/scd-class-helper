@@ -17,7 +17,9 @@ struct DatabaseSettingsView: View {
     @AppStorage(AnalyticsConsent.key) private var analyticsConsent = AnalyticsConsent.unanswered.rawValue
     @AppStorage(UserRole.itemDetailsKey) private var showsItemDetails = true
     @AppStorage(UserRole.listPresentationKey) private var showsListPresentation = true
-    @AppStorage(DatabaseUpdater.reloadOnNextLaunchKey) private var reloadOnNextLaunch = false
+    #if DEBUG
+    @AppStorage(Onboarding.resetOnNextLaunchKey) private var resetOnNextLaunch = false
+    #endif
 
     private var orderedSections: [DanceDetailSection] {
         DanceDetailSection.ordered(from: sectionOrder)
@@ -313,15 +315,17 @@ struct DatabaseSettingsView: View {
                         Text(.updateFailed(error)).foregroundStyle(.red).textSelection(.enabled)
                     }
                 }
+                #if DEBUG
                 Section {
                     Toggle(
-                        LocalizedStringResource("Reload dance database on next launch"),
-                        isOn: $reloadOnNextLaunch
+                        LocalizedStringResource("Reset app on next launch"),
+                        isOn: $resetOnNextLaunch
                     )
-                    .accessibilityIdentifier("database.reloadOnNextLaunch")
+                    .accessibilityIdentifier("database.resetOnNextLaunch")
                 } footer: {
-                    Text(LocalizedStringResource("Downloads a fresh shared copy the next time the app starts. This does not change your lists or other personal data."))
+                    Text(LocalizedStringResource("Debug only: resets first-run onboarding and downloads a fresh dance database. Lists, collections, notes, and other personal data are preserved."))
                 }
+                #endif
             }
             .navigationTitle("Database")
             .trackScreen("Settings Database")

@@ -67,6 +67,29 @@ enum Onboarding {
     static let privacyURL = URL(string: "https://github.com/baurfamily/scd-class-helper/blob/main/PRIVACY.md")!
     static let strathspeyURL = URL(string: "https://my.strathspey.org")!
     static let aboutSCDURL = URL(string: "https://rscds.org/start-dancing/what-is-scottish-country-dancing/")!
+
+    #if DEBUG
+    static let resetOnNextLaunchKey = "resetAppOnNextLaunch"
+
+    static func consumeLaunchReset() {
+        let defaults = UserDefaults.standard
+        guard defaults.bool(forKey: resetOnNextLaunchKey) else { return }
+        defaults.removeObject(forKey: resetOnNextLaunchKey)
+        for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("last.") {
+            defaults.removeObject(forKey: key)
+        }
+        for key in [
+            UserRole.answeredKey,
+            UserRole.selectedRoleKey,
+            AnalyticsConsent.key,
+            completedKey,
+            publicListsTipPendingKey
+        ] {
+            defaults.removeObject(forKey: key)
+        }
+        defaults.set(true, forKey: DatabaseUpdater.reloadOnNextLaunchKey)
+    }
+    #endif
 }
 
 /// Asked on first launch, and again from Settings, where it can be cancelled.

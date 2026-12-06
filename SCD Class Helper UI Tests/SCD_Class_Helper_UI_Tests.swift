@@ -211,24 +211,24 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
     }
 
     @MainActor
-    func testDatabaseReloadOnNextLaunchIsOneShot() {
-        func openReloadToggle() -> XCUIElement {
+    func testDebugAppResetOnNextLaunchIsOneShot() {
+        func openResetToggle() -> XCUIElement {
             tab("My Lists").tap()
             app.buttons["Settings"].tap()
             tab("Database").tap()
-            return app.switches["database.reloadOnNextLaunch"]
+            return app.switches["database.resetOnNextLaunch"]
         }
 
-        let reload = openReloadToggle()
-        XCTAssertTrue(reload.waitForExistence(timeout: 10))
-        reload.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
-        expectation(for: NSPredicate(format: "value == %@", "1"), evaluatedWith: reload)
+        let reset = openResetToggle()
+        XCTAssertTrue(reset.waitForExistence(timeout: 10))
+        reset.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        expectation(for: NSPredicate(format: "value == %@", "1"), evaluatedWith: reset)
         waitForExpectations(timeout: 10)
 
         app.terminate()
         app.launch()
 
-        let consumed = openReloadToggle()
+        let consumed = openResetToggle()
         XCTAssertTrue(consumed.waitForExistence(timeout: 10))
         XCTAssertEqual(consumed.value as? String, "0")
     }

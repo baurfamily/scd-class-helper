@@ -10,6 +10,7 @@ enum ListDisplayWindow {
 
     init() {
         #if DEBUG
+        Onboarding.consumeLaunchReset()
         if TestMode.isUITesting {
             if TestMode.showsFirstRunOnboarding {
                 for key in [
