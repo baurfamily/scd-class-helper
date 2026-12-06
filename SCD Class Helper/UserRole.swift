@@ -66,6 +66,7 @@ enum Onboarding {
 
     static let privacyURL = URL(string: "https://github.com/baurfamily/scd-class-helper/blob/main/PRIVACY.md")!
     static let strathspeyURL = URL(string: "https://my.strathspey.org")!
+    static let aboutSCDURL = URL(string: "https://rscds.org/start-dancing/what-is-scottish-country-dancing/")!
 }
 
 /// Asked on first launch, and again from Settings, where it can be cancelled.
@@ -89,7 +90,7 @@ struct UserRolePrompt: View {
                 .foregroundStyle(.tint)
                 .accessibilityHidden(true)
             if showsAnalyticsConsent {
-                Text(LocalizedStringResource("Welcome to SCD Helper"))
+                Text(LocalizedStringResource("Welcome!"))
                     .font(.largeTitle.bold())
                     .multilineTextAlignment(.center)
             }
@@ -99,6 +100,22 @@ struct UserRolePrompt: View {
             Text(.helpRoleReset)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
+            if showsAnalyticsConsent {
+                DisclosureGroup(LocalizedStringResource("What is SCD?")) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(LocalizedStringResource("SCD stands for Scottish Country Dancing. There are classes all over the world!"))
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                        Link(destination: Onboarding.aboutSCDURL) {
+                            Label(LocalizedStringResource("Learn more from the RSCDS"), systemImage: "arrow.up.right")
+                        }
+                        .font(.subheadline.weight(.medium))
+                    }
+                    .padding(.top, 6)
+                }
+                .font(.subheadline.weight(.medium))
+                .frame(maxWidth: 420)
+            }
             Text(LocalizedStringResource("Choose one to get started"))
                 .font(.subheadline.weight(.medium))
                 .foregroundStyle(.secondary)

@@ -2668,14 +2668,50 @@
         }
       }
     },
-    "Welcome to SCD Helper" : {
+    "Welcome!" : {
       "comment" : "The title of the first-run persona screen.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Welcome to SCD Helper"
+            "value" : "Welcome!"
+          }
+        }
+      }
+    },
+    "What is SCD?" : {
+      "comment" : "A disclosure control explaining Scottish Country Dancing.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "What is SCD?"
+          }
+        }
+      }
+    },
+    "SCD stands for Scottish Country Dancing. There are classes all over the world!" : {
+      "comment" : "A short explanation of Scottish Country Dancing shown on the welcome screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SCD stands for Scottish Country Dancing. There are classes all over the world!"
+          }
+        }
+      }
+    },
+    "Learn more from the RSCDS" : {
+      "comment" : "A link to the RSCDS introduction to Scottish Country Dancing.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Learn more from the RSCDS"
           }
         }
       }
@@ -3921,7 +3957,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "How will you use SCD Class Helper?"
+            "value" : "How will you use SCD Helper?"
           }
         }
       }
