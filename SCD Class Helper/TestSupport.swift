@@ -21,6 +21,22 @@ enum TestMode {
         false
         #endif
     }()
+
+    nonisolated static let showsFirstRunOnboarding: Bool = {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("-ShowOnboarding")
+        #else
+        false
+        #endif
+    }()
+
+    nonisolated static let startsWithEmptyPersonalData: Bool = {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("-EmptyPersonalData")
+        #else
+        false
+        #endif
+    }()
 }
 
 #if DEBUG

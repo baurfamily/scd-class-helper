@@ -11,9 +11,23 @@ enum ListDisplayWindow {
     init() {
         #if DEBUG
         if TestMode.isUITesting {
-            UserRole.teacher.apply()
-            UserDefaults.standard.set(true, forKey: UserRole.answeredKey)
-            UserDefaults.standard.set(AnalyticsConsent.denied.rawValue, forKey: AnalyticsConsent.key)
+            if TestMode.showsFirstRunOnboarding {
+                for key in [
+                    UserRole.answeredKey,
+                    UserRole.selectedRoleKey,
+                    AnalyticsConsent.key,
+                    Onboarding.completedKey,
+                    Onboarding.publicListsTipPendingKey
+                ] {
+                    UserDefaults.standard.removeObject(forKey: key)
+                }
+            } else {
+                UserRole.teacher.apply()
+                UserDefaults.standard.set(true, forKey: UserRole.answeredKey)
+                UserDefaults.standard.set(true, forKey: Onboarding.completedKey)
+                UserDefaults.standard.set(false, forKey: Onboarding.publicListsTipPendingKey)
+                UserDefaults.standard.set(AnalyticsConsent.denied.rawValue, forKey: AnalyticsConsent.key)
+            }
             for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasPrefix("last.") {
                 UserDefaults.standard.removeObject(forKey: key)
             }
@@ -107,7 +121,9 @@ enum PersonalData {
         if TestMode.isUITesting {
             do {
                 let container = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, isStoredInMemoryOnly: true, cloudKitDatabase: .none))
-                TestFixture.seedPersonalData(container.mainContext)
+                if !TestMode.startsWithEmptyPersonalData {
+                    TestFixture.seedPersonalData(container.mainContext)
+                }
                 return container
             } catch {
                 fatalError("Could not create the test data store: \(error)")

@@ -64,6 +64,7 @@ enum MyListEntry: Hashable, Identifiable {
 struct ClassPlansView: View {
     @Environment(DatabaseUpdater.self) private var updater
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.openWindow) private var openWindow
     @Query(sort: \ClassPlan.date, order: .reverse) private var plans: [ClassPlan]
     @State private var showingNew = false
     @State private var newName = ""
@@ -80,6 +81,7 @@ struct ClassPlansView: View {
     @State private var restoredDance: DanceSummary?
     @AppStorage("last.lists.entry") private var lastEntryKey = ""
     @AppStorage("last.lists.dance") private var lastDanceID = 0
+    @AppStorage("last.tab") private var selectedTab = AppTab.lists.rawValue
     @AppStorage(UserRole.itemDetailsKey) private var showsItemDetails = true
     @State private var detailPage: DanceDetailView.Page?
     @State private var showingImporter = false
@@ -354,11 +356,23 @@ struct ClassPlansView: View {
             }
             if entries.isEmpty {
                 if updater.isReady {
-                    ContentUnavailableView("No Lists Yet", systemImage: "list.bullet.clipboard", description: Text(.noListsPrompt))
+                    ContentUnavailableView {
+                        Label(LocalizedStringResource("No Lists Yet"), systemImage: "list.bullet.clipboard")
+                    } description: {
+                        Text(LocalizedStringResource("Create a list for a class or event, or find one published by someone else."))
+                    } actions: {
+                        VStack(spacing: 10) {
+                            Button(LocalizedStringResource("Create a List"), systemImage: "plus", action: beginNewList)
+                                .buttonStyle(.borderedProminent)
+                            Button(LocalizedStringResource("Find a Public List"), systemImage: "magnifyingglass", action: openPublicLists)
+                                .buttonStyle(.bordered)
+                        }
+                    }
                 } else {
                     DatabaseReadinessView()
                 }
             }
+
         }
         .importDataFile(isPresented: $showingImporter)
         .exportDataFile(document: $exportDocument, filename: exportName)
@@ -407,6 +421,21 @@ struct ClassPlansView: View {
             }
             .presentationDetents([.medium])
         }
+    }
+
+    private func beginNewList() {
+        newName = ""
+        newDate = .now
+        newKind = .class
+        showingNew = true
+    }
+
+    private func openPublicLists() {
+        #if os(macOS)
+        openWindow(id: AppTab.publicLists.rawValue)
+        #else
+        selectedTab = AppTab.publicLists.rawValue
+        #endif
     }
 }
 
@@ -745,7 +774,7 @@ private struct ItemView: View {
     /// A non-dance row; selecting it opens its own page, which steps like a dance.
     @ViewBuilder
     private func openable<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
-        if showsItemDetails, let summary = item.selectionSummary {
+        if showsItemDetails, item.selectionSummary != nil {
             HStack {
                 content()
                 Spacer()

@@ -64,6 +64,71 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
             XCTAssertTrue(tab(name).waitForExistence(timeout: 30), "Missing tab \(name)\n\(app.debugDescription)")
         }
         XCTAssertFalse(app.tabBars.buttons["More"].exists, "iPhone tabs should fit without a More tab")
+        tab("Public Lists").tap()
+        XCTAssertTrue(navBar("Public Lists").waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["Welcome to Public Lists"].exists, "Returning users should not see the first-run tip")
+    }
+
+    @MainActor
+    func testFirstRunTeacherChoosesOptInAndLandsOnPublicLists() {
+        app.terminate()
+        app.launchArguments = ["-UITesting", "-ShowOnboarding"]
+        app.launch()
+
+        XCTAssertTrue(app.staticTexts["Welcome to SCD Helper"].waitForExistence(timeout: 20))
+        let analytics = app.switches["Share anonymous usage data"]
+        XCTAssertTrue(analytics.waitForExistence(timeout: 10))
+        XCTAssertEqual(analytics.value as? String, "0")
+        XCTAssertTrue(app.buttons["Privacy Policy"].exists || app.links["Privacy Policy"].exists)
+        analytics.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        expectation(for: NSPredicate(format: "value == %@", "1"), evaluatedWith: analytics)
+        waitForExpectations(timeout: 10)
+
+        app.buttons["userRole.teacher"].tap()
+        expectNavBar("How to Use")
+        app.buttons["Done"].tap()
+
+        expectNavBar("Public Lists")
+        XCTAssertTrue(app.staticTexts["Welcome to Public Lists"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts.containing(
+            NSPredicate(format: "label CONTAINS %@", "Follow yourself here")
+        ).firstMatch.exists)
+        XCTAssertTrue(app.buttons["Visit Strathspey"].exists || app.links["Visit Strathspey"].exists)
+        app.buttons["Follow Someone"].tap()
+        XCTAssertTrue(app.textFields["Username"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor
+    func testFirstRunDancerGetsDanceTip() {
+        app.terminate()
+        app.launchArguments = ["-UITesting", "-ShowOnboarding"]
+        app.launch()
+
+        XCTAssertTrue(app.staticTexts["Welcome to SCD Helper"].waitForExistence(timeout: 20))
+        app.buttons["userRole.dancer"].tap()
+        expectNavBar("How to Use")
+        app.buttons["Done"].tap()
+        expectNavBar("Public Lists")
+
+        XCTAssertTrue(app.staticTexts["Welcome to Public Lists"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Visit Strathspey"].exists)
+        app.buttons["Search Dances"].tap()
+        expectNavBar("Dances")
+    }
+
+    @MainActor
+    func testEmptyMyListsOffersPrimaryActions() {
+        app.terminate()
+        app.launchArguments = ["-UITesting", "-EmptyPersonalData"]
+        app.launch()
+
+        XCTAssertTrue(app.buttons["Create a List"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["Find a Public List"].exists)
+        app.buttons["Create a List"].tap()
+        expectNavBar("New List")
+        app.buttons["Cancel"].tap()
+        app.buttons["Find a Public List"].tap()
+        expectNavBar("Public Lists")
     }
 
     @MainActor
