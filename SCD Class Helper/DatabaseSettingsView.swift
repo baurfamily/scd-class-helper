@@ -74,9 +74,9 @@ struct DatabaseSettingsView: View {
 
     var body: some View {
         TabView {
-            Tab(.about, systemImage: "info.circle") { aboutTab }
             Tab(.display, systemImage: "slider.horizontal.3") { displayTab }
             Tab("Database", systemImage: "externaldrive") { databasePage }
+            Tab(.about, systemImage: "info.circle") { aboutTab }
         }
         .sheet(isPresented: $showingRolePrompt) {
             UserRolePrompt(onCancel: { showingRolePrompt = false }) { role in
@@ -151,14 +151,6 @@ struct DatabaseSettingsView: View {
                     Text(.resetRoleText)
                 }
                 Section {
-                    Toggle(LocalizedStringResource("Show List Presentation"), isOn: $showsListPresentation)
-                        .accessibilityIdentifier("showsListPresentation")
-                } header: {
-                    Text(LocalizedStringResource("List Presentation"))
-                } footer: {
-                    Text(LocalizedStringResource("Shows the presentation action in My Lists."))
-                }
-                Section {
                     NavigationLink("Info", destination: infoPage)
                     NavigationLink {
                         summaryPage
@@ -168,6 +160,14 @@ struct DatabaseSettingsView: View {
                     NavigationLink("Other", destination: otherPage)
                     NavigationLink("Cribs", destination: cribsPage)
                     NavigationLink("Diagrams", destination: diagramsPage)
+                }
+                Section {
+                    Toggle(LocalizedStringResource("Show List Presentation"), isOn: $showsListPresentation)
+                        .accessibilityIdentifier("showsListPresentation")
+                } header: {
+                    Text(LocalizedStringResource("List Summaries"))
+                } footer: {
+                    Text(LocalizedStringResource("Shows the presentation action in My Lists."))
                 }
             }
             .navigationTitle(.display)
