@@ -19,10 +19,10 @@ final class ExternalDisplayAppDelegate: NSObject, UIApplicationDelegate {
         options: UIScene.ConnectionOptions
     ) -> UISceneConfiguration {
         let configuration = UISceneConfiguration(
-            name: connectingSceneSession.role == .windowExternalDisplay ? "External List Display" : nil,
+            name: connectingSceneSession.role == .windowExternalDisplayNonInteractive ? "External List Display" : nil,
             sessionRole: connectingSceneSession.role
         )
-        if connectingSceneSession.role == .windowExternalDisplay {
+        if connectingSceneSession.role == .windowExternalDisplayNonInteractive {
             configuration.delegateClass = ExternalDisplaySceneDelegate.self
         }
         return configuration
@@ -107,7 +107,7 @@ final class ExternalDisplayState {
     private func refreshConnectionState() {
         #if os(iOS)
         let hasExternalScene = UIApplication.shared.connectedScenes.contains {
-            $0 is UIWindowScene && $0.session.role == .windowExternalDisplay
+            $0 is UIWindowScene && $0.session.role == .windowExternalDisplayNonInteractive
         }
         let hasExternalScreen = UIScreen.screens.count > 1
         isConnected = hasExternalScene || hasExternalScreen
@@ -124,7 +124,7 @@ final class ExternalDisplayState {
         #if os(iOS)
         guard fallbackWindow == nil,
               UIApplication.shared.connectedScenes.contains(where: {
-                  $0 is UIWindowScene && $0.session.role == .windowExternalDisplay
+                  $0 is UIWindowScene && $0.session.role == .windowExternalDisplayNonInteractive
               }) == false,
               let screen = UIScreen.screens.dropFirst().first else { return }
         let window = UIWindow(frame: screen.bounds)
