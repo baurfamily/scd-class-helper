@@ -65,7 +65,7 @@ There is no redundant action or full-screen audience mode on the controlling dev
 
 Some AirPlay configurations expose only screen mirroring rather than a distinct external-display scene. Provide an explicit on-device presentation mode from the list's Summaries section:
 
-1. Add a localized **Present List** action beside Cribs, Diagrams, Intensity, Recordings, and Books Needed in the list's existing **Summaries** section. In the app's Display settings, expose its visibility under a distinct **List Presentation** page and rename the dance-detail page from **Summary** to **Dance Summary** for clarity.
+1. Add a localized **Present List** action beside Cribs, Diagrams, Intensity, Recordings, and Books Needed in the list's existing **Summaries** section. In the app's Display settings, expose its visibility in a distinct **List Presentation** section and rename the dance-detail page from **Summary** to **Dance Summary** for clarity. The list-presentation setting does not need a sub-view.
 2. It opens the audience layout full-screen on the controlling iPhone or iPad.
 3. Swipe up advances to the next list item; swipe down returns to the previous item.
 4. Each swipe changes the actual selected list item, keeping the current, previous, and upcoming items synchronized.
@@ -281,7 +281,7 @@ This setting controls appearance only; it must not affect the playback session o
 - One preceding item is desired as a nice-to-have carousel element, subordinate to the current and upcoming items.
 - A per-list presentation background image is desired and belongs in list editing as an optional audience-display enhancement.
 - AirPlay Screen Mirroring uses an explicit **Present List** action in the list Summaries section; swiping up selects the next item and swiping down selects the previous item.
-- The teacher role enables list presentation by default; the dancer role disables it. A setting under the Display settings' **List Presentation** page overrides the default in either direction.
+- The teacher role enables list presentation by default; the dancer role disables it. A toggle in the Display settings' **List Presentation** section overrides the default in either direction.
 
 ## Acceptance criteria
 

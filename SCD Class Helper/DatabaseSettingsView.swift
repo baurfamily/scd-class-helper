@@ -151,16 +151,19 @@ struct DatabaseSettingsView: View {
                     Text(.resetRoleText)
                 }
                 Section {
+                    Toggle(LocalizedStringResource("Show List Presentation"), isOn: $showsListPresentation)
+                        .accessibilityIdentifier("showsListPresentation")
+                } header: {
+                    Text(LocalizedStringResource("List Presentation"))
+                } footer: {
+                    Text(LocalizedStringResource("Shows the presentation action in My Lists."))
+                }
+                Section {
                     NavigationLink("Info", destination: infoPage)
                     NavigationLink {
                         summaryPage
                     } label: {
                         Text(LocalizedStringResource("Dance Summary"))
-                    }
-                    NavigationLink {
-                        listPresentationPage
-                    } label: {
-                        Text(LocalizedStringResource("List Presentation"))
                     }
                     NavigationLink("Other", destination: otherPage)
                     NavigationLink("Cribs", destination: cribsPage)
@@ -210,18 +213,6 @@ struct DatabaseSettingsView: View {
         }
         .navigationTitle(LocalizedStringResource("Dance Summary"))
         .reorderable()
-    }
-
-    private var listPresentationPage: some View {
-        List {
-            Section {
-                Toggle(LocalizedStringResource("Show List Presentation"), isOn: $showsListPresentation)
-                    .accessibilityIdentifier("showsListPresentation")
-            } footer: {
-                Text(LocalizedStringResource("Shows the presentation action in My Lists."))
-            }
-        }
-        .navigationTitle(LocalizedStringResource("List Presentation"))
     }
 
     private var infoPage: some View {
