@@ -3,13 +3,14 @@ import SwiftData
 
 /// Browse publications, mark the ones you own, and see the dances in each.
 struct PublicationsView: View {
+    @Environment(DatabaseUpdater.self) private var updater
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \BookCollection.createdAt) private var collections: [BookCollection]
 
     private enum NameEntry { case new, rename }
 
     /// True while browsing the virtual "All Books" collection; the active collection still receives adds and removes.
-    /// Remembered with the active collection so the tab reopens on whatever was used last, defaulting to a (faster) collection.
+    /// Remembered across launches, unless the active collection is still empty.
     @AppStorage("booksBrowsingAll") private var browsingAll = false
     @State private var text = ""
     @State private var publications: [PublicationSummary] = []
@@ -80,8 +81,14 @@ struct PublicationsView: View {
             if selectedDance == nil { detailPage = nil }
             lastDanceID = selectedDance?.id ?? 0
         }
-        .task {
-            guard selectedBook == nil, lastBookID != 0 else { return }
+        .onChange(of: ownedIDs.count, initial: true) {
+            if ownedIDs.isEmpty { browsingAll = true }
+        }
+        .onChange(of: active?.persistentModelID) {
+            if ownedIDs.isEmpty { browsingAll = true }
+        }
+        .task(id: updater.isReady) {
+            guard updater.isReady, selectedBook == nil, lastBookID != 0 else { return }
             guard let book = try? await DanceDatabase.shared.searchPublications(text: "", ids: [lastBookID]).first else { return }
             if lastDanceID != 0 {
                 restoredDance = try? await DanceDatabase.shared.danceSummary(id: lastDanceID)
@@ -114,6 +121,7 @@ struct PublicationsView: View {
                 .contextMenu { ownershipButton(for: book) }
             }
         }
+        .overlay { if !updater.isReady { DatabaseReadinessView() } }
         .confirmationDialog(
             .removeBookQuestion(bookToRemove?.name ?? "book", active?.name ?? "this collection"),
             isPresented: Binding(get: { bookToRemove != nil }, set: { if !$0 { bookToRemove = nil } }),
@@ -142,7 +150,8 @@ struct PublicationsView: View {
         }
         .importDataFile(isPresented: $showingImporter)
         .exportDataFile(document: $exportDocument, filename: active?.name ?? "Collection")
-        .task(id: SearchKey(text: text, browsingAll: browsingAll, ownedIDs: ownedIDs)) {
+        .task(id: SearchKey(text: text, browsingAll: browsingAll, ownedIDs: ownedIDs, isDatabaseReady: updater.isReady)) {
+            guard updater.isReady else { return }
             try? await Task.sleep(for: .milliseconds(250))
             guard !Task.isCancelled else { return }
             let ids: [Int]? = browsingAll ? nil : Array(ownedIDs)
@@ -224,6 +233,7 @@ struct PublicationsView: View {
         let text: String
         let browsingAll: Bool
         let ownedIDs: Set<Int>
+        let isDatabaseReady: Bool
     }
 
     private var subtitle: String {

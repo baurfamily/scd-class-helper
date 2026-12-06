@@ -134,6 +134,15 @@ struct DanceListDetailView: View {
                         ItemRow(item: item, showsChevron: item.danceSummary != nil)
                             .tag(item.listDisplayItemID)
                             .selectionHighlight(selectedItemID == item.listDisplayItemID)
+                    } else if let summary = item.danceSummary {
+                        NavigationLink {
+                            PublicDanceDetailView(
+                                summary: summary,
+                                siblings: list.listItems.compactMap(\.danceSummary)
+                            )
+                        } label: {
+                            ItemRow(item: item)
+                        }
                     } else {
                         ItemRow(item: item)
                     }
@@ -247,6 +256,17 @@ struct DanceListDetailView: View {
         } else if let list, let rawData {
             modelContext.insert(SavedList(list: list, detailData: rawData, ownerName: ownerDisplayName(for: list)))
         }
+    }
+}
+
+/// Keeps dance-navigation state out of the parent list view's copy initializer.
+private struct PublicDanceDetailView: View {
+    let summary: DanceSummary
+    let siblings: [DanceSummary]
+    @State private var page: DanceDetailView.Page?
+
+    var body: some View {
+        DanceDetailView(summary: summary, page: $page, siblings: siblings)
     }
 }
 

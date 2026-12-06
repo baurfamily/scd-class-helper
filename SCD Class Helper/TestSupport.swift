@@ -12,6 +12,31 @@ enum TestMode {
         false
         #endif
     }()
+
+    /// Keeps the fixture app in the first-launch database download state for UI testing.
+    nonisolated static let isSimulatingDatabaseDownload: Bool = {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("-SimulateDatabaseDownload")
+        #else
+        false
+        #endif
+    }()
+
+    nonisolated static let showsFirstRunOnboarding: Bool = {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("-ShowOnboarding")
+        #else
+        false
+        #endif
+    }()
+
+    nonisolated static let startsWithEmptyPersonalData: Bool = {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("-EmptyPersonalData")
+        #else
+        false
+        #endif
+    }()
 }
 
 #if DEBUG
@@ -130,6 +155,51 @@ nonisolated enum TestFixture {
         defer { try? FileManager.default.removeItem(at: file) }
         try await database.importDump(at: file)
     }
+
+    static let publicListSummary = DanceListSummary(
+        id: 9100,
+        name: "Fixture Public Class",
+        owner: "fixtureteacher",
+        ownerFullname: "Fixture Teacher",
+        type: "Class",
+        date: "2026-12-05",
+        itemCount: 2
+    )
+
+    static let publicList = DanceList(
+        id: 9100,
+        name: "Fixture Public Class",
+        owner: "fixtureteacher",
+        ownerFullname: "Fixture Teacher",
+        type: "Class",
+        date: "2026-12-05",
+        notes: "A locally served UI-test list.",
+        timeBase: nil,
+        items: [
+            DanceListItem(
+                id: 1,
+                number: 1,
+                type: "D",
+                description: nil,
+                dance: Dance(id: 1, name: "Alpha Reel", displayname: "Alpha Reel", type: "R32", set: "3L", source: nil),
+                notes: nil,
+                scratch: false,
+                time: 0,
+                recordings: []
+            ),
+            DanceListItem(
+                id: 2,
+                number: 2,
+                type: "D",
+                description: nil,
+                dance: Dance(id: 2, name: "Beta Strathspey, The", displayname: "The Beta Strathspey", type: "S32", set: "3L", source: nil),
+                notes: nil,
+                scratch: false,
+                time: 0,
+                recordings: []
+            )
+        ]
+    )
 
     /// A class with dances of each type, a heading, a break, a note and a step practice, in this order.
     @MainActor

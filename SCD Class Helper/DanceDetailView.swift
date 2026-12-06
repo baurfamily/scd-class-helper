@@ -3,6 +3,7 @@ import WebKit
 import SwiftData
 
 struct DanceDetailView: View {
+    @Environment(DatabaseUpdater.self) private var updater
     /// The dance this view was opened for; stepping between dances is tracked by `model`.
     private let start: DanceSummary
     @State private var model: DanceDetailModel
@@ -85,6 +86,8 @@ struct DanceDetailView: View {
                 onEditNotes: { page = .teachingNotes },
                 onFullScreenNotes: { page = .fullScreenTeachingNotes }
             )
+        } else if !updater.isReady {
+            DatabaseReadinessView()
         } else {
             danceList
         }
@@ -219,7 +222,7 @@ struct DanceDetailView: View {
                 showingTeachingNotesInCrib = false
             }
         }
-        .task(id: start.id) {
+        .task(id: DetailLoadKey(id: start.id, isDatabaseReady: updater.isReady)) {
             // The host's selection isn't touched while a page is pushed (or on iPhone), since changing it rebuilds the pushed detail.
             model.onStep = { dance in
                 // An open player follows to the new dance's recordings.
@@ -227,9 +230,15 @@ struct DanceDetailView: View {
                 if sizeClass != .compact, page == nil { onSelect?(dance) }
             }
             // Runs again when returning from a pushed page, so only load on first appearance.
+            guard updater.isReady else { return }
             if model.startedID != start.id { model.startedID = start.id; model.show(start) }
         }
         }
+    }
+
+    private struct DetailLoadKey: Hashable {
+        let id: Int
+        let isDatabaseReady: Bool
     }
 
     /// The summary parts that are switched on (`inSummary`, on the main page) or off (the drill-down), in order.

@@ -2,6 +2,7 @@ import SwiftUI
 import SwiftData
 
 struct DanceSearchView: View {
+    @Environment(DatabaseUpdater.self) private var updater
     @State private var text = ""
     @State private var filter = DanceFilter()
     @State private var options = DanceFilterOptions()
@@ -16,21 +17,27 @@ struct DanceSearchView: View {
     @AppStorage("last.dances.dance") private var lastDanceID = 0
 
     var body: some View {
-        NavigationSplitView {
-            sidebar
-                .wideListColumn()
-        } detail: {
-            if let selection {
-                NavigationStack {
-                    DanceDetailView(summary: selection, page: $detailPage, siblings: results, onSelect: { self.selection = $0 })
+        Group {
+            if updater.isReady {
+                NavigationSplitView {
+                    sidebar
+                        .wideListColumn()
+                } detail: {
+                    if let selection {
+                        NavigationStack {
+                            DanceDetailView(summary: selection, page: $detailPage, siblings: results, onSelect: { self.selection = $0 })
+                        }
+                    } else {
+                        ContentUnavailableView(.selectADance, systemImage: "figure.dance")
+                    }
                 }
             } else {
-                ContentUnavailableView(.selectADance, systemImage: "figure.dance")
+                DatabaseReadinessView()
             }
         }
         .onChange(of: selection) { lastDanceID = selection?.id ?? 0 }
-        .task {
-            guard selection == nil, lastDanceID != 0 else { return }
+        .task(id: updater.isReady) {
+            guard updater.isReady, selection == nil, lastDanceID != 0 else { return }
             selection = try? await DanceDatabase.shared.danceSummary(id: lastDanceID)
         }
     }
@@ -86,12 +93,14 @@ struct DanceSearchView: View {
                 }
             }
         }
-        .task {
+        .task(id: updater.isReady) {
+            guard updater.isReady else { return }
             options = (try? await DanceDatabase.shared.filterOptions()) ?? DanceFilterOptions()
             totalDanceCount = (try? await DanceDatabase.shared.danceCount()) ?? 0
         }
-        .task(id: SearchKey(text: text, filter: filter, publicationIDs: publicationFilter)) {
+        .task(id: SearchKey(text: text, filter: filter, publicationIDs: publicationFilter, isDatabaseReady: updater.isReady)) {
             // Debounce typing; the task is cancelled when the key changes.
+            guard updater.isReady else { return }
             try? await Task.sleep(for: .milliseconds(250))
             guard !Task.isCancelled else { return }
             do {
@@ -121,6 +130,7 @@ struct DanceSearchView: View {
         let text: String
         let filter: DanceFilter
         let publicationIDs: [Int]?
+        let isDatabaseReady: Bool
     }
 
     nonisolated enum DanceSearchCount {
