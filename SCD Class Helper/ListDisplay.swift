@@ -144,6 +144,7 @@ extension DanceListItem {
 struct ListDisplayView: View {
     var sequenceProgress: CGFloat = 0
     @State private var state = ListDisplayState.shared
+    @State private var focusedHeight: CGFloat = 0
 
     var body: some View {
         Group {
@@ -182,10 +183,13 @@ struct ListDisplayView: View {
                         item(row.item, isCurrent: abs(distance) < 0.5, width: rowWidth, height: rowHeight, scale: scale)
                             .position(
                                 x: geometry.size.width / 2,
-                                y: centerY + verticalOffset(distance: distance, stride: stride)
+                                y: centerY
+                                    + verticalOffset(distance: distance, stride: stride)
+                                    + focusedHeightAdjustment(distance: distance, rowHeight: rowHeight)
                             )
                             .zIndex(1 - Double(min(3, abs(distance))))
                     }
+                    .onPreferenceChange(FocusedBillboardHeightKey.self) { focusedHeight = $0 }
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -242,6 +246,11 @@ struct ListDisplayView: View {
         return direction * (thirdRowOffset + stride * 0.4 + (absoluteDistance - 3) * stride * 0.3)
     }
 
+    private func focusedHeightAdjustment(distance: CGFloat, rowHeight: CGFloat) -> CGFloat {
+        guard abs(distance) >= 0.5, focusedHeight > rowHeight else { return 0 }
+        return (distance < 0 ? -1 : 1) * (focusedHeight - rowHeight) / 2
+    }
+
     private func item(
         _ item: ListDisplayItem,
         isCurrent: Bool,
@@ -288,13 +297,26 @@ struct ListDisplayView: View {
         .padding(.vertical, 18)
         .modifier(BillboardSize(width: width, height: height, flexibleHeight: isCurrent))
         .background {
+            if isCurrent {
+                GeometryReader { geometry in
+                    Color.clear.preference(
+                        key: FocusedBillboardHeightKey.self,
+                        value: geometry.size.height
+                    )
+                }
+            }
+        }
+        .background {
             RoundedRectangle(cornerRadius: 26, style: .continuous)
-                .fill(.regularMaterial.opacity(isCurrent ? 0.24 : 0.16))
+                .fill(isCurrent
+                      ? AnyShapeStyle(Color(white: 0.13))
+                      : AnyShapeStyle(.regularMaterial.opacity(0.16)))
                 .overlay {
                     RoundedRectangle(cornerRadius: 26, style: .continuous)
                         .stroke(.white.opacity(isCurrent ? 0.17 : 0.1), lineWidth: 1)
                 }
         }
+
         .foregroundStyle(.white.opacity(0.45 + prominence * 0.55))
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilityText(for: item))
@@ -313,6 +335,14 @@ struct ListDisplayView: View {
 
     private func accessibilityText(for item: ListDisplayItem) -> String {
         [item.kindLabel, item.title, item.details].filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+}
+
+private struct FocusedBillboardHeightKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
     }
 }
 
