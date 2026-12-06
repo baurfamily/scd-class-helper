@@ -97,9 +97,6 @@ struct UserRolePrompt: View {
             Text(.userPersonaQuestion)
                 .font(.title2.bold())
                 .multilineTextAlignment(.center)
-            Text(.helpRoleReset)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
             if showsAnalyticsConsent {
                 DisclosureGroup(LocalizedStringResource("What is SCD?")) {
                     VStack(alignment: .leading, spacing: 8) {
@@ -145,6 +142,9 @@ struct UserRolePrompt: View {
                     .accessibilityIdentifier("userRole.\(role.rawValue)")
                 }
             }
+            Text(.helpRoleReset)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
             if showsAnalyticsConsent {
                 VStack(alignment: .leading, spacing: 10) {
                     Toggle(
