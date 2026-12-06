@@ -16,11 +16,13 @@ struct DanceListDetailView: View {
     @State private var subscribeOwner: String?
     @State private var exportDocument: ExportDocument?
     @State private var showingShare = false
+    @State private var showingListDisplay = false
 
     @State private var list: DanceList?
     @State private var rawData: Data?
     @State private var errorMessage: String?
     @State private var refreshError: String?
+    @State private var selectedItemID: String?
 
     init(listID: Int, title: String, ownerName: String? = nil, saved: SavedList? = nil, selectedDance: Binding<DanceSummary?>? = nil, onDuplicate: ((ClassPlan) -> Void)? = nil) {
         self.listID = listID
@@ -105,8 +107,7 @@ struct DanceListDetailView: View {
     }
 
     private func content(for list: DanceList) -> some View {
-        let selection = selectedDance ?? .constant(nil)
-        return List(selection: selection) {
+        List(selection: $selectedItemID) {
             if let refreshError {
                 Text(refreshError).foregroundStyle(.red)
             }
@@ -129,9 +130,10 @@ struct DanceListDetailView: View {
             }
             Section {
                 ForEach(list.listItems) { item in
-                    if selectedDance != nil, let summary = item.danceSummary {
-                        ItemRow(item: item, showsChevron: true).tag(summary)
-                            .selectionHighlight(selectedDance?.wrappedValue == summary)
+                    if selectedDance != nil {
+                        ItemRow(item: item, showsChevron: item.danceSummary != nil)
+                            .tag(item.listDisplayItemID)
+                            .selectionHighlight(selectedItemID == item.listDisplayItemID)
                     } else {
                         ItemRow(item: item)
                     }
@@ -140,8 +142,69 @@ struct DanceListDetailView: View {
                 Text(.dances)
             }
             if selectedDance != nil {
-                SummariesSection(listName: title, items: list.listItems.enumerated().map { $1.summaryItem(id: $0) })
+                SummariesSection(
+                    listName: title,
+                    items: list.listItems.enumerated().map { $1.summaryItem(id: $0) },
+                    onPresent: list.listItems.isEmpty ? nil : {
+                        if selectedItemID == nil {
+                            selectedItemID = list.listItems.first?.listDisplayItemID
+                        }
+                        updateListDisplay(for: list)
+                        showingListDisplay = true
+                    }
+                )
             }
+        }
+        .onChange(of: selectedItemID) { updateSelectedItem(in: list) }
+        .onChange(of: selectedDance?.wrappedValue) { syncSelectedItem(in: list) }
+        .onChange(of: list.listItems.map(\.listDisplayItem)) { updateListDisplay(for: list) }
+        .task {
+            syncSelectedItem(in: list)
+            updateListDisplay(for: list)
+        }
+        #if os(iOS)
+        .fullScreenCover(isPresented: $showingListDisplay) {
+            ListDisplayPresentationView(
+                listName: list.name.decodingHTMLEntities,
+                items: list.listItems.map(\.listDisplayItem),
+                selectedItemID: $selectedItemID
+            )
+        }
+        #endif
+    }
+
+    private func updateSelectedItem(in list: DanceList) {
+        guard let selectedDance, let selectedItemID else {
+            updateListDisplay(for: list)
+            return
+        }
+        selectedDance.wrappedValue = list.listItems
+            .first { $0.listDisplayItemID == selectedItemID }?
+            .danceSummary
+        updateListDisplay(for: list)
+    }
+
+    private func updateListDisplay(for list: DanceList) {
+        guard selectedDance != nil else { return }
+        ListDisplayState.shared.show(
+            listName: list.name.decodingHTMLEntities,
+            items: list.listItems.map(\.listDisplayItem),
+            selectedItemID: selectedItemID
+        )
+    }
+
+    private func syncSelectedItem(in list: DanceList) {
+        guard let summary = selectedDance?.wrappedValue else { return }
+        if list.listItems.first(where: { $0.listDisplayItemID == selectedItemID })?.danceSummary?.id == summary.id {
+            updateListDisplay(for: list)
+            return
+        }
+        let item = list.listItems.first { $0.danceSummary?.id == summary.id }
+        let newID = item?.listDisplayItemID
+        if selectedItemID != newID {
+            selectedItemID = newID
+        } else {
+            updateListDisplay(for: list)
         }
     }
 
