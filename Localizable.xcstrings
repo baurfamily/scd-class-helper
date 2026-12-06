@@ -2836,6 +2836,18 @@
         }
       }
     },
+    "Choose one to get started" : {
+      "comment" : "An instruction telling a new user to select either Teacher or Dancer.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose one to get started"
+          }
+        }
+      }
+    },
     "Remove" : {
       "comment" : "A button that deletes a song from a dance.",
       "extractionState" : "manual",

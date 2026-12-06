@@ -99,6 +99,10 @@ struct UserRolePrompt: View {
             Text(.helpRoleReset)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
+            Text(LocalizedStringResource("Choose one to get started"))
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
             VStack(spacing: 12) {
                 ForEach(UserRole.allCases) { role in
                     Button { choose(role) } label: {
@@ -139,8 +143,7 @@ struct UserRolePrompt: View {
                     Link(LocalizedStringResource("Privacy Policy"), destination: Onboarding.privacyURL)
                         .font(.footnote.weight(.medium))
                 }
-                .padding()
-                .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
+                .padding(.top, 8)
             }
             if let onCancel {
                 Button(.cancel, role: .cancel, action: onCancel)

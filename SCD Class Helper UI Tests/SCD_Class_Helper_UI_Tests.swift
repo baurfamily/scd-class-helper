@@ -76,6 +76,7 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
         app.launch()
 
         XCTAssertTrue(app.staticTexts["Welcome to SCD Helper"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["Choose one to get started"].exists)
         let analytics = app.switches["Share anonymous usage data"]
         XCTAssertTrue(analytics.waitForExistence(timeout: 10))
         XCTAssertEqual(analytics.value as? String, "0")
