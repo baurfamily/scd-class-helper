@@ -260,7 +260,8 @@ struct ListDisplayView: View {
                 Text(item.title)
                     .font(.system(size: 114, weight: isCurrent ? .bold : .semibold, design: .rounded))
                     .lineLimit(3)
-                    .minimumScaleFactor(0.68)
+                    .minimumScaleFactor(isCurrent ? 0.45 : 0.68)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if !item.details.isEmpty {
                 Text(item.details)
@@ -285,7 +286,7 @@ struct ListDisplayView: View {
         }
         .padding(.horizontal, 30)
         .padding(.vertical, 18)
-        .frame(width: width, height: height, alignment: .leading)
+        .modifier(BillboardSize(width: width, height: height, flexibleHeight: isCurrent))
         .background {
             RoundedRectangle(cornerRadius: 26, style: .continuous)
                 .fill(.regularMaterial.opacity(isCurrent ? 0.24 : 0.16))
@@ -312,6 +313,27 @@ struct ListDisplayView: View {
 
     private func accessibilityText(for item: ListDisplayItem) -> String {
         [item.kindLabel, item.title, item.details].filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+}
+
+private struct BillboardSize: ViewModifier {
+    let width: CGFloat
+    let height: CGFloat
+    let flexibleHeight: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if flexibleHeight {
+            content.frame(
+                minWidth: width,
+                idealWidth: width,
+                maxWidth: width,
+                minHeight: height,
+                alignment: .leading
+            )
+        } else {
+            content.frame(width: width, height: height, alignment: .leading)
+        }
     }
 }
 

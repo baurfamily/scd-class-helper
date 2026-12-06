@@ -221,6 +221,7 @@ This setting controls appearance only; it must not affect the playback session o
 - Present previous, current, and upcoming rows in subtle translucent panels with restrained borders. The focused panel is the full-size reference; immediate previous/next panels are 50% in both dimensions, farther panels shrink toward 25%, and every panel is centered horizontally. Keep the focused-to-neighbor spacing generous, then compact each successive interval based on the neighboring panels' visual heights. The viewport contains enough neighboring rows to fill available space, with edge rows clipped naturally.
 - Align previous, current, and upcoming rows to the same leading edge. Dance-type accent bars are only as tall as the row's text block, with no empty extension.
 - The full-size focused panel remains visually dominant; surrounding panels are scaled as complete billboards, including their contents.
+- A focused item title must never be truncated. It may wrap to as many as three lines, shrink proportionally, or expand its billboard vertically while surrounding billboards retain their dimensions.
 
 ## Accessibility and localization
 
