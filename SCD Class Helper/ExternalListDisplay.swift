@@ -7,6 +7,14 @@ import UIKit
 final class ExternalDisplayAppDelegate: NSObject, UIApplicationDelegate {
     func application(
         _ application: UIApplication,
+        didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+    ) -> Bool {
+        ExternalDisplayState.shared.startMonitoring()
+        return true
+    }
+
+    func application(
+        _ application: UIApplication,
         configurationForConnecting connectingSceneSession: UISceneSession,
         options: UIScene.ConnectionOptions
     ) -> UISceneConfiguration {
@@ -51,20 +59,80 @@ final class ExternalDisplayState {
 
     private(set) var isConnected = false
     private(set) var isActive = false
+    #if os(iOS)
+    private var observers: [NSObjectProtocol] = []
+    private var fallbackWindow: UIWindow?
+    #endif
 
-    private init() {}
+    private init() {
+        refreshConnectionState()
+    }
 
     func connect() {
-        isConnected = true
+        refreshConnectionState()
     }
 
     func disconnect() {
-        isConnected = false
+        refreshConnectionState()
     }
 
     func activate() {
         guard isConnected else { return }
         isActive = true
+        installFallbackWindowIfNeeded()
+    }
+
+    func startMonitoring() {
+        #if os(iOS)
+        guard observers.isEmpty else { return }
+        let names = [
+            UIScreen.didConnectNotification,
+            UIScreen.didDisconnectNotification,
+            UIScene.didActivateNotification,
+            UIScene.willDeactivateNotification
+        ]
+        observers = names.map { name in
+            NotificationCenter.default.addObserver(
+                forName: name,
+                object: nil,
+                queue: .main
+            ) { [weak self] _ in
+                Task { @MainActor in self?.refreshConnectionState() }
+            }
+        }
+        refreshConnectionState()
+        #endif
+    }
+
+    private func refreshConnectionState() {
+        #if os(iOS)
+        let hasExternalScene = UIApplication.shared.connectedScenes.contains {
+            $0 is UIWindowScene && $0.session.role == .windowExternalDisplay
+        }
+        let hasExternalScreen = UIScreen.screens.count > 1
+        isConnected = hasExternalScene || hasExternalScreen
+        if !isConnected {
+            isActive = false
+            fallbackWindow = nil
+        } else if isActive {
+            installFallbackWindowIfNeeded()
+        }
+        #endif
+    }
+
+    private func installFallbackWindowIfNeeded() {
+        #if os(iOS)
+        guard fallbackWindow == nil,
+              UIApplication.shared.connectedScenes.contains(where: {
+                  $0 is UIWindowScene && $0.session.role == .windowExternalDisplay
+              }) == false,
+              let screen = UIScreen.screens.dropFirst().first else { return }
+        let window = UIWindow(frame: screen.bounds)
+        window.screen = screen
+        window.rootViewController = UIHostingController(rootView: ListDisplayView(externalDisplayOnly: true))
+        window.isHidden = false
+        fallbackWindow = window
+        #endif
     }
 }
 
