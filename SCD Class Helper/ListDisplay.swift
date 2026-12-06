@@ -159,10 +159,13 @@ struct ListDisplayView: View {
     private func content(_ snapshot: ListDisplaySnapshot) -> some View {
         GeometryReader { geometry in
             let rowHeight = Self.rowHeight(for: geometry.size.height)
-            let rowStride = rowHeight + 16
+            let rowWidth = geometry.size.width * 0.88
             let rows = visibleRows(in: snapshot)
             let currentIndex = rows.firstIndex { row in row.prominence == .current } ?? 0
-            let startY = geometry.size.height / 2 - rowHeight / 2 - CGFloat(currentIndex) * rowStride
+            let precedingHeight = rows[..<currentIndex].reduce(CGFloat.zero) {
+                $0 + displayHeight(for: $1.prominence, rowHeight: rowHeight) + 16
+            }
+            let startY = geometry.size.height / 2 - rowHeight / 2 - precedingHeight
 
             ZStack(alignment: .topLeading) {
                 Text(snapshot.listName)
@@ -176,10 +179,10 @@ struct ListDisplayView: View {
 
                 VStack(alignment: .leading, spacing: 16) {
                     ForEach(rows, id: \.item.id) { row in
-                        item(row.item, prominence: row.prominence, height: rowHeight)
+                        item(row.item, prominence: row.prominence, width: rowWidth, height: rowHeight)
+                            .frame(maxWidth: .infinity, alignment: .center)
                     }
                 }
-                .padding(.horizontal, geometry.size.width * 0.06)
                 .offset(y: startY + sequenceOffset)
                 .animation(.spring(response: 0.3, dampingFraction: 0.82), value: sequenceOffset)
             }
@@ -210,11 +213,16 @@ struct ListDisplayView: View {
     }
 
     static func rowStride(for screenHeight: CGFloat) -> CGFloat {
-        rowHeight(for: screenHeight) + 16
+        rowHeight(for: screenHeight) * 0.75 + 16
     }
 
-    private func item(_ item: ListDisplayItem, prominence: Prominence, height: CGFloat) -> some View {
+    private func displayHeight(for prominence: Prominence, rowHeight: CGFloat) -> CGFloat {
+        prominence == .current ? rowHeight : rowHeight * 0.5
+    }
+
+    private func item(_ item: ListDisplayItem, prominence: Prominence, width: CGFloat, height: CGFloat) -> some View {
         let isCurrent = prominence == .current
+        let scale = isCurrent ? 1.0 : 0.5
         return VStack(alignment: .leading, spacing: isCurrent ? 9 : 5) {
             HStack(alignment: .firstTextBaseline, spacing: 9) {
                 if !item.symbolName.isEmpty {
@@ -248,7 +256,7 @@ struct ListDisplayView: View {
         }
         .padding(.horizontal, 30)
         .padding(.vertical, verticalPadding(for: prominence))
-        .frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .leading)
+        .frame(width: width, height: height, alignment: .leading)
         .background {
             RoundedRectangle(cornerRadius: cornerRadius(for: prominence), style: .continuous)
                 .fill(.regularMaterial.opacity(materialOpacity(for: prominence)))
@@ -260,6 +268,8 @@ struct ListDisplayView: View {
         .foregroundStyle(.white.opacity(opacity(for: prominence)))
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilityText(for: item))
+        .scaleEffect(scale)
+        .frame(width: width, height: height * scale, alignment: .center)
     }
 
     private func titleSize(for prominence: Prominence) -> CGFloat {
