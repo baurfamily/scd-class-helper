@@ -170,13 +170,13 @@ struct ListDisplayView: View {
 
                 if let previous = snapshot.previous {
                     item(previous, prominence: .previous)
-                        .frame(maxWidth: .infinity)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, geometry.size.width * 0.08)
                 }
 
                 if let current = snapshot.current {
                     item(current, prominence: .current)
-                        .frame(maxWidth: .infinity)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .frame(minHeight: geometry.size.height * 0.22)
                         .padding(.horizontal, geometry.size.width * 0.06)
                 }
@@ -204,35 +204,46 @@ struct ListDisplayView: View {
 
     private func item(_ item: ListDisplayItem, prominence: Prominence) -> some View {
         let isCurrent = prominence == .current
-        return HStack(alignment: .top, spacing: 14) {
+        return VStack(alignment: .leading, spacing: isCurrent ? 9 : 5) {
+            HStack(alignment: .firstTextBaseline, spacing: 9) {
+                if !item.symbolName.isEmpty {
+                    Image(systemName: item.symbolName)
+                }
+                Text(item.title)
+                    .font(.system(size: titleSize(for: prominence), weight: isCurrent ? .bold : .semibold, design: .rounded))
+                    .lineLimit(isCurrent ? 3 : 2)
+                    .minimumScaleFactor(0.68)
+            }
+            if !item.details.isEmpty {
+                Text(item.details)
+                    .font(.system(size: isCurrent ? 32 : 20, weight: .regular, design: .rounded))
+                    .foregroundStyle(.white.opacity(isCurrent ? 0.78 : 0.63))
+                    .lineLimit(isCurrent ? 3 : 2)
+                    .minimumScaleFactor(0.7)
+            } else if !item.kindLabel.isEmpty {
+                Text(item.kindLabel)
+                    .font(.system(size: isCurrent ? 27 : 18, weight: .regular, design: .rounded))
+                    .foregroundStyle(.white.opacity(0.6))
+            }
+        }
+        .padding(.leading, item.typeColor == nil ? 0 : (isCurrent ? 23 : 20))
+        .background(alignment: .leading) {
             if let typeColor = item.typeColor {
                 color(for: typeColor)
                     .frame(width: isCurrent ? 9 : 6)
                     .frame(maxHeight: .infinity)
                     .clipShape(Capsule())
             }
-            VStack(alignment: .leading, spacing: isCurrent ? 9 : 5) {
-                HStack(alignment: .firstTextBaseline, spacing: 9) {
-                    if !item.symbolName.isEmpty {
-                        Image(systemName: item.symbolName)
-                    }
-                    Text(item.title)
-                        .font(.system(size: titleSize(for: prominence), weight: isCurrent ? .bold : .semibold, design: .rounded))
-                        .lineLimit(isCurrent ? 3 : 2)
-                        .minimumScaleFactor(0.68)
+        }
+        .padding(.horizontal, isCurrent ? 30 : 24)
+        .padding(.vertical, verticalPadding(for: prominence))
+        .background {
+            RoundedRectangle(cornerRadius: cornerRadius(for: prominence), style: .continuous)
+                .fill(.regularMaterial.opacity(materialOpacity(for: prominence)))
+                .overlay {
+                    RoundedRectangle(cornerRadius: cornerRadius(for: prominence), style: .continuous)
+                        .stroke(.white.opacity(isCurrent ? 0.17 : 0.1), lineWidth: 1)
                 }
-                if !item.details.isEmpty {
-                    Text(item.details)
-                        .font(.system(size: isCurrent ? 30 : 20, weight: .regular, design: .rounded))
-                        .foregroundStyle(.white.opacity(isCurrent ? 0.78 : 0.63))
-                        .lineLimit(isCurrent ? 3 : 2)
-                        .minimumScaleFactor(0.7)
-                } else if !item.kindLabel.isEmpty {
-                    Text(item.kindLabel)
-                        .font(.system(size: isCurrent ? 25 : 18, weight: .regular, design: .rounded))
-                        .foregroundStyle(.white.opacity(0.6))
-                }
-            }
         }
         .foregroundStyle(.white.opacity(opacity(for: prominence)))
         .accessibilityElement(children: .combine)
@@ -242,9 +253,25 @@ struct ListDisplayView: View {
     private func titleSize(for prominence: Prominence) -> CGFloat {
         switch prominence {
         case .previous: 30
-        case .current: 66
+        case .current: 76
         case .upcoming: 34
         }
+    }
+
+    private func verticalPadding(for prominence: Prominence) -> CGFloat {
+        switch prominence {
+        case .previous: 13
+        case .current: 25
+        case .upcoming: 18
+        }
+    }
+
+    private func cornerRadius(for prominence: Prominence) -> CGFloat {
+        prominence == .current ? 30 : 23
+    }
+
+    private func materialOpacity(for prominence: Prominence) -> Double {
+        prominence == .current ? 0.24 : 0.16
     }
 
     private func opacity(for prominence: Prominence) -> Double {
@@ -276,9 +303,17 @@ struct ListDisplayPresentationView: View {
     let items: [ListDisplayItem]
     @Binding var selectedItemID: String?
     @Environment(\.dismiss) private var dismiss
+    @State private var dragOffset: CGFloat = 0
+    @State private var movingForward = true
 
     var body: some View {
         ListDisplayView()
+            .id(selectedItemID)
+            .offset(y: dragOffset)
+            .transition(.asymmetric(
+                insertion: .move(edge: movingForward ? .bottom : .top),
+                removal: .move(edge: movingForward ? .top : .bottom)
+            ))
             .overlay(alignment: .topTrailing) {
                 Button(LocalizedStringResource("Done")) { dismiss() }
                     .buttonStyle(.borderedProminent)
@@ -288,10 +323,23 @@ struct ListDisplayPresentationView: View {
             }
             .contentShape(Rectangle())
             .highPriorityGesture(
-                DragGesture(minimumDistance: 60)
+                DragGesture(minimumDistance: 12)
+                    .onChanged { value in
+                        dragOffset = value.translation.height * 0.32
+                    }
                     .onEnded { value in
-                        guard abs(value.translation.height) > abs(value.translation.width) else { return }
-                        move(by: value.translation.height < 0 ? 1 : -1)
+                        guard abs(value.translation.height) > abs(value.translation.width),
+                              abs(value.translation.height) >= 60 else {
+                            withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
+                                dragOffset = 0
+                            }
+                            return
+                        }
+                        movingForward = value.translation.height < 0
+                        withAnimation(.spring(response: 0.32, dampingFraction: 0.78)) {
+                            move(by: movingForward ? 1 : -1)
+                            dragOffset = 0
+                        }
                     }
             )
             .accessibilityAction(.escape) { dismiss() }

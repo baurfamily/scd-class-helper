@@ -219,6 +219,8 @@ This setting controls appearance only; it must not affect the playback session o
 - Avoid dense metadata, decorative controls, navigation chrome, automatic scrolling, and small footnotes.
 - Adapt to landscape TV/projector displays and common external aspect ratios. Portrait layouts retain the same hierarchy with tighter metadata.
 - If the optional background is absent, use a clean system background with strong light/dark contrast.
+- Present previous, current, and upcoming rows in subtle translucent panels with restrained borders. The panels distinguish rows and accommodate future background images without becoming visually dominant.
+- Align previous, current, and upcoming rows to the same leading edge. Dance-type accent bars are only as tall as the row's text block, with no empty extension.
 
 ## Accessibility and localization
 
@@ -263,6 +265,7 @@ This setting controls appearance only; it must not affect the playback session o
 15. VoiceOver, Dynamic Type, localization, contrast, long titles, and varied display geometry remain usable.
 16. The AirPlay mirroring fallback advances and reverses by one complete list item, including non-dance rows, without wrapping.
 17. Leaving mirrored presentation returns to the normal list at the newly selected item.
+18. A full-screen presentation swipe tracks the gesture visually before settling into the new selection with a short directional transition.
 
 ## Resolved product decisions
 
