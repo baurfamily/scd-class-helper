@@ -92,6 +92,18 @@
         }
       }
     },
+    "Approximately 40 MB. My Lists and Public Lists remain available while the database downloads." : {
+      "comment" : "Supporting text for first-launch database download progress.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Approximately 40 MB. My Lists and Public Lists remain available while the database downloads."
+          }
+        }
+      }
+    },
     "Add" : {
       "comment" : "A button that presents a menu for adding a new item to the list.",
       "extractionState" : "manual",
@@ -974,6 +986,18 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Downloaded from"
+          }
+        }
+      }
+    },
+    "Downloading Dance Database" : {
+      "comment" : "The title for the first-launch dance database download progress.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Downloading Dance Database"
           }
         }
       }
@@ -2431,6 +2455,18 @@
         }
       }
     },
+    "Preparing Dance Database" : {
+      "comment" : "The title shown while the downloaded dance database is prepared for use.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preparing Dance Database"
+          }
+        }
+      }
+    },
     "Preparing the dance database…" : {
       "comment" : "A description of the progress bar when the dance database is being prepared.",
       "extractionState" : "manual",
@@ -2604,6 +2640,198 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Redo"
+          }
+        }
+      }
+    },
+    "Downloads a fresh shared copy the next time the app starts. This does not change your lists or other personal data." : {
+      "comment" : "Explains the one-time database reload setting and that it preserves personal data.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Downloads a fresh shared copy the next time the app starts. This does not change your lists or other personal data."
+          }
+        }
+      }
+    },
+    "Reload dance database on next launch" : {
+      "comment" : "A one-time setting that forces the shared dance database to reload when the app next starts.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reload dance database on next launch"
+          }
+        }
+      }
+    },
+    "Welcome to SCD Helper" : {
+      "comment" : "The title of the first-run persona screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Welcome to SCD Helper"
+          }
+        }
+      }
+    },
+    "Share anonymous usage data" : {
+      "comment" : "An optional analytics choice on the first-run persona screen.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share anonymous usage data"
+          }
+        }
+      }
+    },
+    "Optional analytics are used only to improve app performance, diagnose crashes and errors, and understand app usage. No personal user data is tracked. You can change this later in Settings > About." : {
+      "comment" : "Explains optional first-run analytics and where it can be changed.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Optional analytics are used only to improve app performance, diagnose crashes and errors, and understand app usage. No personal user data is tracked. You can change this later in Settings > About."
+          }
+        }
+      }
+    },
+    "Privacy Policy" : {
+      "comment" : "An external link to the app privacy policy.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Privacy Policy"
+          }
+        }
+      }
+    },
+    "Welcome to Public Lists" : {
+      "comment" : "A heading for the one-time public-list onboarding tip.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Welcome to Public Lists"
+          }
+        }
+      }
+    },
+    "Dismiss tip" : {
+      "comment" : "Accessibility label for dismissing an onboarding tip.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dismiss tip"
+          }
+        }
+      }
+    },
+    "Publish class lists on the Strathspey server? Follow yourself here to have your published lists added to My Lists automatically." : {
+      "comment" : "A teacher-specific onboarding tip for following lists published by their own Strathspey account.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Publish class lists on the Strathspey server? Follow yourself here to have your published lists added to My Lists automatically."
+          }
+        }
+      }
+    },
+    "Visit Strathspey" : {
+      "comment" : "A link to the Strathspey website.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visit Strathspey"
+          }
+        }
+      }
+    },
+    "Follow Someone" : {
+      "comment" : "An action that opens the flow for following a Strathspey user.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Follow Someone"
+          }
+        }
+      }
+    },
+    "Search for public lists from teachers and events, or use the Dances tab to find individual dances." : {
+      "comment" : "A dancer-specific onboarding tip for finding public lists or individual dances.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search for public lists from teachers and events, or use the Dances tab to find individual dances."
+          }
+        }
+      }
+    },
+    "Search Dances" : {
+      "comment" : "An action that opens the Dances area.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search Dances"
+          }
+        }
+      }
+    },
+    "Create a List" : {
+      "comment" : "An action in the empty My Lists state.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create a List"
+          }
+        }
+      }
+    },
+    "Find a Public List" : {
+      "comment" : "An action in the empty My Lists state that opens Public Lists.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Find a Public List"
+          }
+        }
+      }
+    },
+    "Create a list for a class or event, or find one published by someone else." : {
+      "comment" : "Supporting text for the actionable My Lists empty state.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Create a list for a class or event, or find one published by someone else."
           }
         }
       }
@@ -3436,6 +3664,18 @@
           "stringUnit" : {
             "state" : "needs_review",
             "value" : "Teaching notes"
+          }
+        }
+      }
+    },
+    "The download is complete. Preparing the database for its first use." : {
+      "comment" : "Supporting text shown while the downloaded dance database is being prepared.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The download is complete. Preparing the database for its first use."
           }
         }
       }

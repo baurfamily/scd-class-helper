@@ -64,6 +64,121 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
             XCTAssertTrue(tab(name).waitForExistence(timeout: 30), "Missing tab \(name)\n\(app.debugDescription)")
         }
         XCTAssertFalse(app.tabBars.buttons["More"].exists, "iPhone tabs should fit without a More tab")
+        tab("Public Lists").tap()
+        XCTAssertTrue(navBar("Public Lists").waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["Welcome to Public Lists"].exists, "Returning users should not see the first-run tip")
+    }
+
+    @MainActor
+    func testFirstRunTeacherChoosesOptInAndLandsOnPublicLists() {
+        app.terminate()
+        app.launchArguments = ["-UITesting", "-ShowOnboarding"]
+        app.launch()
+
+        XCTAssertTrue(app.staticTexts["Welcome to SCD Helper"].waitForExistence(timeout: 20))
+        let analytics = app.switches["Share anonymous usage data"]
+        XCTAssertTrue(analytics.waitForExistence(timeout: 10))
+        XCTAssertEqual(analytics.value as? String, "0")
+        XCTAssertTrue(app.buttons["Privacy Policy"].exists || app.links["Privacy Policy"].exists)
+        analytics.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        expectation(for: NSPredicate(format: "value == %@", "1"), evaluatedWith: analytics)
+        waitForExpectations(timeout: 10)
+
+        app.buttons["userRole.teacher"].tap()
+        expectNavBar("How to Use")
+        app.buttons["Done"].tap()
+
+        expectNavBar("Public Lists")
+        XCTAssertTrue(app.staticTexts["Welcome to Public Lists"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts.containing(
+            NSPredicate(format: "label CONTAINS %@", "Follow yourself here")
+        ).firstMatch.exists)
+        XCTAssertTrue(app.buttons["Visit Strathspey"].exists || app.links["Visit Strathspey"].exists)
+        app.buttons["Follow Someone"].tap()
+        XCTAssertTrue(app.textFields["Username"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor
+    func testFirstRunDancerGetsDanceTip() {
+        app.terminate()
+        app.launchArguments = ["-UITesting", "-ShowOnboarding"]
+        app.launch()
+
+        XCTAssertTrue(app.staticTexts["Welcome to SCD Helper"].waitForExistence(timeout: 20))
+        app.buttons["userRole.dancer"].tap()
+        expectNavBar("How to Use")
+        app.buttons["Done"].tap()
+        expectNavBar("Public Lists")
+
+        XCTAssertTrue(app.staticTexts["Welcome to Public Lists"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Visit Strathspey"].exists)
+        app.buttons["Search Dances"].tap()
+        expectNavBar("Dances")
+    }
+
+    @MainActor
+    func testEmptyMyListsOffersPrimaryActions() {
+        app.terminate()
+        app.launchArguments = ["-UITesting", "-EmptyPersonalData"]
+        app.launch()
+
+        XCTAssertTrue(app.buttons["Create a List"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["Find a Public List"].exists)
+        app.buttons["Create a List"].tap()
+        expectNavBar("New List")
+        app.buttons["Cancel"].tap()
+        app.buttons["Find a Public List"].tap()
+        expectNavBar("Public Lists")
+    }
+
+    @MainActor
+    func testBooksDefaultsToAllWhenActiveCollectionIsEmpty() {
+        tab("Books").tap()
+        expectNavBar("All Books")
+        XCTAssertTrue(app.staticTexts["Test Book One"].waitForExistence(timeout: 20))
+    }
+
+    @MainActor
+    func testAppRemainsUsableDuringInitialDatabaseDownload() {
+        app.terminate()
+        app.launchArguments = ["-UITesting", "-SimulateDatabaseDownload", "-onlyMyBooks", "NO"]
+        app.launch()
+
+        for name in ["My Lists", "Dances", "Books", "Public Lists"] {
+            XCTAssertTrue(tab(name).waitForExistence(timeout: 30), "Missing tab \(name) during download\n\(app.debugDescription)")
+        }
+        tab("My Lists").tap()
+        let localList = listRow("Test Class")
+        if localList.waitForExistence(timeout: 3) {
+            localList.tap()
+        }
+        expectNavBar("Test Class")
+
+        tab("Dances").tap()
+        XCTAssertTrue(app.staticTexts["Downloading Dance Database"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Approximately 40 MB")).firstMatch.exists)
+
+        tab("My Lists").tap()
+        if !navBar("Test Class").exists {
+            XCTAssertTrue(listRow("Test Class").waitForExistence(timeout: 10), "Local list should still be available")
+            listRow("Test Class").tap()
+        }
+        let dance = app.staticTexts["Alpha Reel"]
+        XCTAssertTrue(dance.waitForExistence(timeout: 10))
+        dance.tap()
+        XCTAssertTrue(app.staticTexts["Downloading Dance Database"].waitForExistence(timeout: 10))
+
+        tab("Public Lists").tap()
+        let listName = app.textFields["List name"]
+        XCTAssertTrue(listName.waitForExistence(timeout: 10), "Public-list search should remain available")
+        listName.tap()
+        listName.typeText("Fixture\n")
+        let publicList = listRow("Fixture Public Class")
+        XCTAssertTrue(publicList.waitForExistence(timeout: 10), "Public-list search should remain usable during download")
+        publicList.tap()
+        XCTAssertTrue(app.staticTexts["Alpha Reel"].waitForExistence(timeout: 10), "The selected public list should load")
+        app.staticTexts["Alpha Reel"].tap()
+        XCTAssertTrue(app.staticTexts["Downloading Dance Database"].waitForExistence(timeout: 10))
     }
 
     @MainActor
@@ -91,6 +206,29 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
         app.buttons["userRole.teacher"].tap()
         app.buttons["Done"].tap()
         expectNavBar("My Lists")
+    }
+
+    @MainActor
+    func testDatabaseReloadOnNextLaunchIsOneShot() {
+        func openReloadToggle() -> XCUIElement {
+            tab("My Lists").tap()
+            app.buttons["Settings"].tap()
+            tab("Database").tap()
+            return app.switches["database.reloadOnNextLaunch"]
+        }
+
+        let reload = openReloadToggle()
+        XCTAssertTrue(reload.waitForExistence(timeout: 10))
+        reload.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+        expectation(for: NSPredicate(format: "value == %@", "1"), evaluatedWith: reload)
+        waitForExpectations(timeout: 10)
+
+        app.terminate()
+        app.launch()
+
+        let consumed = openReloadToggle()
+        XCTAssertTrue(consumed.waitForExistence(timeout: 10))
+        XCTAssertEqual(consumed.value as? String, "0")
     }
 
     @MainActor

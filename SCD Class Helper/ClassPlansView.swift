@@ -62,7 +62,9 @@ enum MyListEntry: Hashable, Identifiable {
 }
 
 struct ClassPlansView: View {
+    @Environment(DatabaseUpdater.self) private var updater
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.openWindow) private var openWindow
     @Query(sort: \ClassPlan.date, order: .reverse) private var plans: [ClassPlan]
     @State private var showingNew = false
     @State private var newName = ""
@@ -79,6 +81,7 @@ struct ClassPlansView: View {
     @State private var restoredDance: DanceSummary?
     @AppStorage("last.lists.entry") private var lastEntryKey = ""
     @AppStorage("last.lists.dance") private var lastDanceID = 0
+    @AppStorage("last.tab") private var selectedTab = AppTab.lists.rawValue
     @AppStorage(UserRole.itemDetailsKey) private var showsItemDetails = true
     @State private var detailPage: DanceDetailView.Page?
     @State private var showingImporter = false
@@ -184,6 +187,8 @@ struct ClassPlansView: View {
                 NavigationStack {
                     DanceDetailView(summary: selectedDance, page: $detailPage, siblings: orderedDances, onSelect: { self.selectedDance = $0 })
                 }
+            } else if !updater.isReady && !entries.isEmpty {
+                DatabaseReadinessView()
             } else {
                 ContentUnavailableView(.selectADance, systemImage: "figure.dance")
             }
@@ -199,6 +204,10 @@ struct ClassPlansView: View {
             lastDanceID = selectedDance?.id ?? 0
         }
         .task { await restoreSelection() }
+        .task(id: updater.isReady) {
+            guard updater.isReady, selectedDance == nil, lastDanceID > 0 else { return }
+            selectedDance = try? await DanceDatabase.shared.danceSummary(id: lastDanceID)
+        }
         // Subscribed lists can arrive after the first pass; try again for the saved entry.
         .onChange(of: entries.count) {
             guard selection == nil, !lastEntryKey.isEmpty else { return }
@@ -346,8 +355,24 @@ struct ClassPlansView: View {
                 }
             }
             if entries.isEmpty {
-                ContentUnavailableView("No Lists Yet", systemImage: "list.bullet.clipboard", description: Text(.noListsPrompt))
+                if updater.isReady {
+                    ContentUnavailableView {
+                        Label(LocalizedStringResource("No Lists Yet"), systemImage: "list.bullet.clipboard")
+                    } description: {
+                        Text(LocalizedStringResource("Create a list for a class or event, or find one published by someone else."))
+                    } actions: {
+                        VStack(spacing: 10) {
+                            Button(LocalizedStringResource("Create a List"), systemImage: "plus", action: beginNewList)
+                                .buttonStyle(.borderedProminent)
+                            Button(LocalizedStringResource("Find a Public List"), systemImage: "magnifyingglass", action: openPublicLists)
+                                .buttonStyle(.bordered)
+                        }
+                    }
+                } else {
+                    DatabaseReadinessView()
+                }
             }
+
         }
         .importDataFile(isPresented: $showingImporter)
         .exportDataFile(document: $exportDocument, filename: exportName)
@@ -396,6 +421,21 @@ struct ClassPlansView: View {
             }
             .presentationDetents([.medium])
         }
+    }
+
+    private func beginNewList() {
+        newName = ""
+        newDate = .now
+        newKind = .class
+        showingNew = true
+    }
+
+    private func openPublicLists() {
+        #if os(macOS)
+        openWindow(id: AppTab.publicLists.rawValue)
+        #else
+        selectedTab = AppTab.publicLists.rawValue
+        #endif
     }
 }
 
@@ -592,6 +632,7 @@ struct ClassPlanView: View {
 /// Which books cover a set of dances, for either a personal or a saved list.
 struct BooksNeededDetail: View {
     let dances: [DanceSummary]
+    @Environment(DatabaseUpdater.self) private var updater
 
     @Query(sort: \BookCollection.createdAt) private var collections: [BookCollection]
     @State private var useAllBooks = false
@@ -600,10 +641,17 @@ struct BooksNeededDetail: View {
     private var active: BookCollection? { collections.first(where: \.isActive) }
 
     var body: some View {
-        List { content }
+        Group {
+            if updater.isReady {
+                List { content }
+            } else {
+                DatabaseReadinessView()
+            }
+        }
             .navigationTitle("Books Needed")
             .trackScreen("Books Needed")
-            .task(id: NeededKey(danceIDs: dances.map(\.id), allowed: useAllBooks ? nil : active?.publicationIDs)) {
+            .task(id: NeededKey(danceIDs: dances.map(\.id), allowed: useAllBooks ? nil : active?.publicationIDs, isDatabaseReady: updater.isReady)) {
+                guard updater.isReady else { return }
                 let allowed = useAllBooks ? nil : active?.publicationIDs
                 needed = try? await DanceDatabase.shared.booksNeeded(for: dances, allowedBooks: allowed)
             }
@@ -612,6 +660,7 @@ struct BooksNeededDetail: View {
     struct NeededKey: Hashable {
         let danceIDs: [Int]
         let allowed: Set<Int>?
+        let isDatabaseReady: Bool
     }
 
     @ViewBuilder
@@ -679,6 +728,7 @@ struct ListHeader: View {
 
 private struct ItemView: View {
     let item: ClassPlanItem
+    @Environment(DatabaseUpdater.self) private var updater
     @AppStorage(UserRole.itemDetailsKey) private var showsItemDetails = true
 
     var body: some View {
@@ -708,15 +758,23 @@ private struct ItemView: View {
                     Spacer()
                     Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
                 }
-                .task(id: summary.id) { await fillMissingDetails(of: summary) }
+                .task(id: ItemLoadKey(id: summary.id, isDatabaseReady: updater.isReady)) {
+                    guard updater.isReady else { return }
+                    await fillMissingDetails(of: summary)
+                }
             }
         }
+    }
+
+    private struct ItemLoadKey: Hashable {
+        let id: Int
+        let isDatabaseReady: Bool
     }
 
     /// A non-dance row; selecting it opens its own page, which steps like a dance.
     @ViewBuilder
     private func openable<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
-        if showsItemDetails, let summary = item.selectionSummary {
+        if showsItemDetails, item.selectionSummary != nil {
             HStack {
                 content()
                 Spacer()
@@ -749,6 +807,7 @@ private extension ClassPlanItem {
 struct DancePickerView: View {
     let onPick: (DanceSummary) -> Void
 
+    @Environment(DatabaseUpdater.self) private var updater
     @Environment(\.dismiss) private var dismiss
     @State private var text = ""
     @State private var results: [DanceSummary] = []
@@ -756,33 +815,45 @@ struct DancePickerView: View {
 
     var body: some View {
         NavigationStack {
-            List(results) { dance in
-                Button {
-                    onPick(dance)
-                    added.insert(dance.id)
-                } label: {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(dance.displayName).foregroundStyle(.primary)
-                            Text([dance.type, dance.bars > 0 ? "\(dance.bars) bars" : "", dance.devisor].filter { !$0.isEmpty }.joined(separator: " · "))
-                                .font(.subheadline).foregroundStyle(.secondary)
+            Group {
+                if updater.isReady {
+                    List(results) { dance in
+                        Button {
+                            onPick(dance)
+                            added.insert(dance.id)
+                        } label: {
+                            HStack {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(dance.displayName).foregroundStyle(.primary)
+                                    Text([dance.type, dance.bars > 0 ? "\(dance.bars) bars" : "", dance.devisor].filter { !$0.isEmpty }.joined(separator: " · "))
+                                        .font(.subheadline).foregroundStyle(.secondary)
+                                }
+                                .danceTypeStripe(dance)
+                                Spacer()
+                                if added.contains(dance.id) { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green) }
+                            }
                         }
-                        .danceTypeStripe(dance)
-                        Spacer()
-                        if added.contains(dance.id) { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green) }
                     }
+                    .searchable(text: $text, prompt: "Dance name")
+                } else {
+                    DatabaseReadinessView()
                 }
             }
             .navigationTitle("Add Dance")
-            .searchable(text: $text, prompt: "Dance name")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
-            .task(id: text) {
+            .task(id: PickerLoadKey(text: text, isDatabaseReady: updater.isReady)) {
+                guard updater.isReady else { return }
                 try? await Task.sleep(for: .milliseconds(250))
                 guard !Task.isCancelled else { return }
                 results = (try? await DanceDatabase.shared.search(text: text)) ?? []
             }
         }
+    }
+
+    private struct PickerLoadKey: Hashable {
+        let text: String
+        let isDatabaseReady: Bool
     }
 }

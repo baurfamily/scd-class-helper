@@ -4,8 +4,9 @@ import SwiftUI
 enum UserRole: String, CaseIterable, Identifiable {
     case teacher, dancer
 
-    /// Set once the first-launch question has been answered; the answer itself isn't kept.
+    /// Set once the first-launch question has been answered.
     static let answeredKey = "hasChosenUserRole"
+    static let selectedRoleKey = "selectedUserRole"
 
     /// Whether non-dance plan items open their own page.
     static let itemDetailsKey = "showsItemDetails"
@@ -44,6 +45,7 @@ enum UserRole: String, CaseIterable, Identifiable {
 
     /// Chooses the dance detail layout to suit the role. Settings can still change it afterwards.
     func apply(to defaults: UserDefaults = .standard) {
+        defaults.set(rawValue, forKey: Self.selectedRoleKey)
         defaults.set(self == .teacher, forKey: BookTracking.key)
         defaults.set(self == .teacher, forKey: Self.itemDetailsKey)
         defaults.set(self == .teacher, forKey: Self.listPresentationKey)
@@ -52,12 +54,26 @@ enum UserRole: String, CaseIterable, Identifiable {
             forKey: DanceDetailSection.visibilityKey
         )
     }
+
+    static var current: UserRole? {
+        UserDefaults.standard.string(forKey: selectedRoleKey).flatMap(UserRole.init(rawValue:))
+    }
+}
+
+enum Onboarding {
+    static let completedKey = "hasCompletedOnboarding"
+    static let publicListsTipPendingKey = "publicListsWelcomeTipPending"
+
+    static let privacyURL = URL(string: "https://github.com/baurfamily/scd-class-helper/blob/main/PRIVACY.md")!
+    static let strathspeyURL = URL(string: "https://my.strathspey.org")!
 }
 
 /// Asked on first launch, and again from Settings, where it can be cancelled.
 struct UserRolePrompt: View {
     var onCancel: (() -> Void)?
+    var showsAnalyticsConsent = false
     let onChoose: (UserRole) -> Void
+    @AppStorage(AnalyticsConsent.key) private var analyticsConsent = AnalyticsConsent.unanswered.rawValue
 
     var body: some View {
         ScrollView {
@@ -72,6 +88,11 @@ struct UserRolePrompt: View {
                 .font(.system(size: 48))
                 .foregroundStyle(.tint)
                 .accessibilityHidden(true)
+            if showsAnalyticsConsent {
+                Text(LocalizedStringResource("Welcome to SCD Helper"))
+                    .font(.largeTitle.bold())
+                    .multilineTextAlignment(.center)
+            }
             Text(.userPersonaQuestion)
                 .font(.title2.bold())
                 .multilineTextAlignment(.center)
@@ -80,7 +101,7 @@ struct UserRolePrompt: View {
                 .multilineTextAlignment(.center)
             VStack(spacing: 12) {
                 ForEach(UserRole.allCases) { role in
-                    Button { onChoose(role) } label: {
+                    Button { choose(role) } label: {
                         HStack(spacing: 12) {
                             Image(systemName: role.systemImage)
                                 .font(.title2)
@@ -103,6 +124,24 @@ struct UserRolePrompt: View {
                     .accessibilityIdentifier("userRole.\(role.rawValue)")
                 }
             }
+            if showsAnalyticsConsent {
+                VStack(alignment: .leading, spacing: 10) {
+                    Toggle(
+                        LocalizedStringResource("Share anonymous usage data"),
+                        isOn: Binding(
+                            get: { analyticsConsent == AnalyticsConsent.granted.rawValue },
+                            set: { analyticsConsent = ($0 ? AnalyticsConsent.granted : .denied).rawValue }
+                        )
+                    )
+                    Text(LocalizedStringResource("Optional analytics are used only to improve app performance, diagnose crashes and errors, and understand app usage. No personal user data is tracked. You can change this later in Settings > About."))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    Link(LocalizedStringResource("Privacy Policy"), destination: Onboarding.privacyURL)
+                        .font(.footnote.weight(.medium))
+                }
+                .padding()
+                .background(.quaternary, in: RoundedRectangle(cornerRadius: 12))
+            }
             if let onCancel {
                 Button(.cancel, role: .cancel, action: onCancel)
                     .accessibilityIdentifier("userRole.cancel")
@@ -111,5 +150,15 @@ struct UserRolePrompt: View {
         .padding(24)
         .frame(maxWidth: 480)
         .frame(maxWidth: .infinity)
+    }
+
+    private func choose(_ role: UserRole) {
+        if showsAnalyticsConsent && analyticsConsent == AnalyticsConsent.unanswered.rawValue {
+            analyticsConsent = AnalyticsConsent.denied.rawValue
+        }
+        onChoose(role)
+        if showsAnalyticsConsent {
+            AnalyticsConsent.startIfGranted()
+        }
     }
 }

@@ -22,6 +22,7 @@ struct SummariesSection: View {
     let listName: String
     let items: [SummaryItem]
     var onPresent: (() -> Void)?
+    @Environment(DatabaseUpdater.self) private var updater
 
     private var dances: [DanceSummary] { items.compactMap(\.dance) }
 
@@ -99,8 +100,8 @@ struct SummariesSection: View {
                 }
             }
         }
-        .task(id: BooksNeededDetail.NeededKey(danceIDs: dances.map(\.id), allowed: allowed)) {
-            guard trackBooks, !dances.isEmpty else { return }
+        .task(id: BooksNeededDetail.NeededKey(danceIDs: dances.map(\.id), allowed: allowed, isDatabaseReady: updater.isReady)) {
+            guard updater.isReady, trackBooks, !dances.isEmpty else { return }
             needed = try? await DanceDatabase.shared.booksNeeded(for: dances, allowedBooks: allowed)
         }
     }
@@ -227,6 +228,7 @@ struct ListSummaryView: View {
     @State private var model = SummaryModel()
     @State private var openEntry: Int?
     @State private var landscape = false
+    @Environment(DatabaseUpdater.self) private var updater
     @Query private var allNotes: [DanceTeachingNote]
 
     /// Teaching notes with content for the dances in this list.
@@ -243,21 +245,28 @@ struct ListSummaryView: View {
     private struct LoadKey: Equatable {
         let items: [SummaryItem]
         let notes: [Int: TeachingNotesContent]
+        let isDatabaseReady: Bool
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                ForEach(model.entries) { entry in
-                    SummaryBlock(kind: kind, entry: entry, image: model.images[entry.diagram?.danceID ?? -1], sideBySide: landscape)
-                        .contentShape(Rectangle())
-                        .onTapGesture { if kind == .diagrams, entry.diagram != nil { openEntry = entry.id } }
+        Group {
+            if updater.isReady {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 16) {
+                        ForEach(model.entries) { entry in
+                            SummaryBlock(kind: kind, entry: entry, image: model.images[entry.diagram?.danceID ?? -1], sideBySide: landscape)
+                                .contentShape(Rectangle())
+                                .onTapGesture { if kind == .diagrams, entry.diagram != nil { openEntry = entry.id } }
+                        }
+                        if model.isLoading {
+                            ProgressView().frame(maxWidth: .infinity)
+                        }
+                    }
+                    .padding()
                 }
-                if model.isLoading {
-                    ProgressView().frame(maxWidth: .infinity)
-                }
+            } else {
+                DatabaseReadinessView()
             }
-            .padding()
         }
         .onGeometryChange(for: Bool.self) { $0.size.width > $0.size.height } action: { landscape = $0 }
         .navigationTitle(kind.rawValue)
@@ -274,7 +283,8 @@ struct ListSummaryView: View {
         .navigationDestination(item: $openEntry) { start in
             DiagramPagerView(entries: model.entries, start: start)
         }
-        .task(id: LoadKey(items: items, notes: teachingNotes)) {
+        .task(id: LoadKey(items: items, notes: teachingNotes, isDatabaseReady: updater.isReady)) {
+            guard updater.isReady else { return }
             await model.load(kind: kind, listName: listName, items: items, teachingNotes: teachingNotes)
         }
     }

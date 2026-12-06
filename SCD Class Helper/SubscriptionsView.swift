@@ -119,18 +119,36 @@ enum PublicListsMode: String, CaseIterable, Identifiable {
 
 struct PublicListsView: View {
     @AppStorage("last.publicLists.mode") private var mode: PublicListsMode = .search
+    @AppStorage("last.tab") private var selectedTab = AppTab.lists.rawValue
+    @Environment(\.openWindow) private var openWindow
+    @State private var showingAddSubscription = false
 
     var body: some View {
         ZStack {
-            ListSearchView(mode: $mode)
+            ListSearchView(
+                mode: $mode,
+                onSearchDances: openDances,
+                onFollowSomeone: {
+                    mode = .following
+                    showingAddSubscription = true
+                }
+            )
                 .opacity(mode == .search ? 1 : 0)
                 .allowsHitTesting(mode == .search)
                 .accessibilityHidden(mode != .search)
-            SubscriptionsView(mode: $mode)
+            SubscriptionsView(mode: $mode, showingAdd: $showingAddSubscription)
                 .opacity(mode == .following ? 1 : 0)
                 .allowsHitTesting(mode == .following)
                 .accessibilityHidden(mode != .following)
         }
+    }
+
+    private func openDances() {
+        #if os(macOS)
+        openWindow(id: AppTab.dances.rawValue)
+        #else
+        selectedTab = AppTab.dances.rawValue
+        #endif
     }
 }
 
@@ -150,11 +168,11 @@ struct PublicListsModePicker: View {
 /// The people you follow. Opening one shows the lists that came from them.
 struct SubscriptionsView: View {
     @Binding var mode: PublicListsMode
+    @Binding var showingAdd: Bool
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \ListSubscription.owner) private var subscriptions: [ListSubscription]
     @Query private var allLists: [SubscribedList]
 
-    @State private var showingAdd = false
     @State private var newOwner = ""
     @State private var ownerToSubscribe: String?
     @State private var errorMessage: String?

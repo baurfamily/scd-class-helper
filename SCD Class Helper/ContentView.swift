@@ -49,25 +49,19 @@ enum AppTab: String, CaseIterable, Identifiable {
 struct ContentView: View {
     @Environment(DatabaseUpdater.self) private var updater
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.openWindow) private var openWindow
 
     /// When set (macOS), the view shows just this area instead of a tab bar.
     var window: AppTab?
 
-    /// The tab the user last had open; the first launch opens My Lists.
+    /// The tab the user last had open; onboarding selects Public Lists for a new user.
     @AppStorage("last.tab") private var selectedTab = AppTab.lists.rawValue
     /// Empty until the user answers the first-launch question.
     @AppStorage(BookTracking.key) private var trackBooks = true
     @AppStorage(UserRole.answeredKey) private var hasChosenRole = false
-    @AppStorage(AnalyticsConsent.key) private var analyticsConsent = AnalyticsConsent.unanswered.rawValue
+    @AppStorage(Onboarding.completedKey) private var hasCompletedOnboarding = false
+    @AppStorage(Onboarding.publicListsTipPendingKey) private var publicListsTipPending = false
     @State private var introductionRole: UserRole?
-
-    /// Asked once, after the role prompt and introduction are out of the way.
-    private var isAskingAboutAnalytics: Binding<Bool> {
-        Binding(
-            get: { hasChosenRole && introductionRole == nil && analyticsConsent == AnalyticsConsent.unanswered.rawValue },
-            set: { _ in }
-        )
-    }
 
     private var firstLaunchSheet: Binding<Bool> {
         Binding(
@@ -92,25 +86,21 @@ struct ContentView: View {
 
     private var mainContent: some View {
         Group {
-            if updater.state == .ready || updater.hasBeenReady {
-                Group {
-                    if let window {
-                        window.content
-                    } else {
-                        TabView(selection: tabSelection) {
-                            ForEach(AppTab.allCases.filter { $0 != .books || trackBooks }) { tab in
-                                Tab(tab.title, systemImage: tab.systemImage, value: tab) {
-                                    tab.content
-                                }
+            Group {
+                if let window {
+                    window.content
+                } else {
+                    TabView(selection: tabSelection) {
+                        ForEach(AppTab.allCases.filter { $0 != .books || trackBooks }) { tab in
+                            Tab(tab.title, systemImage: tab.systemImage, value: tab) {
+                                tab.content
                             }
                         }
-                        .tabViewStyle(.sidebarAdaptable)
                     }
+                    .tabViewStyle(.sidebarAdaptable)
                 }
-                .background { SubscriptionAutoRefresh() }
-            } else {
-                DatabaseGateView()
             }
+            .background { SubscriptionAutoRefresh() }
         }
         .alert(.outdatedSataWarning, isPresented: Binding(
             get: { updater.isAskingAboutStaleCopy },
@@ -121,25 +111,28 @@ struct ContentView: View {
         } message: {
             Text(.dataOutOfDateWarning)
         }
-        .alert(.usageDataQuestion, isPresented: isAskingAboutAnalytics) {
-            Button(.share) {
-                analyticsConsent = AnalyticsConsent.granted.rawValue
-                AnalyticsConsent.startIfGranted()
-            }
-            Button(.dontShare, role: .cancel) { analyticsConsent = AnalyticsConsent.denied.rawValue }
-        } message: {
-            Text(.telemetryExplaination)
-        }
         .sheet(isPresented: firstLaunchSheet) {
             Group {
                 if let introductionRole {
                     NavigationStack {
-                        AppIntroductionView(role: introductionRole) { self.introductionRole = nil }
+                        AppIntroductionView(role: introductionRole) {
+                            hasCompletedOnboarding = true
+                            self.introductionRole = nil
+                            #if os(macOS)
+                            if window != nil, window != .publicLists {
+                                openWindow(id: AppTab.publicLists.rawValue)
+                            }
+                            #endif
+                        }
                     }
                 } else {
-                    UserRolePrompt { role in
+                    UserRolePrompt(showsAnalyticsConsent: true) { role in
                         role.apply()
                         hasChosenRole = true
+                        publicListsTipPending = true
+                        #if !os(macOS)
+                        selectedTab = AppTab.publicLists.rawValue
+                        #endif
                         introductionRole = role
                     }
                 }
@@ -147,6 +140,9 @@ struct ContentView: View {
             .interactiveDismissDisabled(introductionRole == nil)
         }
         .task {
+            if hasChosenRole, !hasCompletedOnboarding, !publicListsTipPending {
+                hasCompletedOnboarding = true
+            }
             CollectionStore.prepare(modelContext)
             await updater.start()
         }
