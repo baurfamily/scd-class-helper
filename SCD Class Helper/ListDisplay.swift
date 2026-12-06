@@ -110,7 +110,7 @@ extension ClassPlanItem {
             title: text,
             details: "",
             kindLabel: kind.label,
-            symbolName: kind.symbol,
+            symbolName: kind == .heading ? "" : kind.symbol,
             typeColor: nil
         )
     }
@@ -135,7 +135,7 @@ extension DanceListItem {
             title: title,
             details: "",
             kindLabel: kind.label,
-            symbolName: kind.symbol,
+            symbolName: kind == .heading ? "" : kind.symbol,
             typeColor: nil
         )
     }
