@@ -142,7 +142,7 @@ extension DanceListItem {
 }
 
 struct ListDisplayView: View {
-    var sequenceOffset: CGFloat = 0
+    var sequenceProgress: CGFloat = 0
     @State private var state = ListDisplayState.shared
 
     var body: some View {
@@ -160,12 +160,10 @@ struct ListDisplayView: View {
         GeometryReader { geometry in
             let rowHeight = Self.rowHeight(for: geometry.size.height)
             let rowWidth = geometry.size.width * 0.88
-            let rows = visibleRows(in: snapshot)
-            let currentIndex = rows.firstIndex { row in row.prominence == .current } ?? 0
-            let precedingHeight = rows[..<currentIndex].reduce(CGFloat.zero) {
-                $0 + displayHeight(for: $1.prominence, rowHeight: rowHeight) + 16
-            }
-            let startY = geometry.size.height / 2 - rowHeight / 2 - precedingHeight
+            let stride = Self.rowStride(for: geometry.size.height)
+            let selectedIndex = snapshot.selectedIndex ?? 0
+            let rows = visibleRows(in: snapshot, selectedIndex: selectedIndex, progress: sequenceProgress)
+            let centerY = geometry.size.height * 0.53
 
             ZStack(alignment: .topLeading) {
                 Text(snapshot.listName)
@@ -177,14 +175,18 @@ struct ListDisplayView: View {
                     .padding(.top, geometry.size.height * 0.035)
                     .zIndex(2)
 
-                VStack(alignment: .leading, spacing: 16) {
+                ZStack {
                     ForEach(rows, id: \.item.id) { row in
-                        item(row.item, prominence: row.prominence, width: rowWidth, height: rowHeight)
-                            .frame(maxWidth: .infinity, alignment: .center)
+                        let distance = CGFloat(row.index - selectedIndex) - sequenceProgress
+                        let scale = scale(for: distance)
+                        item(row.item, isCurrent: abs(distance) < 0.5, width: rowWidth, height: rowHeight, scale: scale)
+                            .position(
+                                x: geometry.size.width / 2,
+                                y: centerY + distance * stride
+                            )
+                            .zIndex(1 - Double(min(3, abs(distance))))
                     }
                 }
-                .offset(y: startY + sequenceOffset)
-                .animation(.spring(response: 0.3, dampingFraction: 0.82), value: sequenceOffset)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.black)
@@ -192,56 +194,66 @@ struct ListDisplayView: View {
         }
     }
 
-    private enum Prominence: Equatable {
-        case previous, current, upcoming
-    }
-
-    private func visibleRows(in snapshot: ListDisplaySnapshot) -> [DisplayRow] {
-        let previous = snapshot.previous.map { DisplayRow(item: $0, prominence: .previous) }
-        let current = snapshot.current.map { DisplayRow(item: $0, prominence: .current) }
-        let upcoming = snapshot.upcoming.map { DisplayRow(item: $0, prominence: .upcoming) }
-        return (previous.map { [$0] } ?? []) + (current.map { [$0] } ?? []) + upcoming
+    private func visibleRows(
+        in snapshot: ListDisplaySnapshot,
+        selectedIndex: Int,
+        progress: CGFloat
+    ) -> [DisplayRow] {
+        snapshot.items.enumerated().compactMap { index, item in
+            let distance = abs(CGFloat(index - selectedIndex) - progress)
+            guard distance <= 4.5 else { return nil }
+            return DisplayRow(item: item, index: index)
+        }
     }
 
     private struct DisplayRow {
         let item: ListDisplayItem
-        let prominence: Prominence
+        let index: Int
     }
 
     static func rowHeight(for screenHeight: CGFloat) -> CGFloat {
-        min(230, max(176, screenHeight * 0.24))
+        min(260, max(190, screenHeight * 0.27))
     }
 
     static func rowStride(for screenHeight: CGFloat) -> CGFloat {
-        rowHeight(for: screenHeight) * 0.75 + 16
+        rowHeight(for: screenHeight) * 0.9
     }
 
-    private func displayHeight(for prominence: Prominence, rowHeight: CGFloat) -> CGFloat {
-        prominence == .current ? rowHeight : rowHeight * 0.5
+    private func scale(for distance: CGFloat) -> CGFloat {
+        let absoluteDistance = abs(distance)
+        if absoluteDistance <= 1 {
+            return 1 - absoluteDistance * 0.25
+        }
+        return max(0.5, 0.75 - (absoluteDistance - 1) * 0.125)
     }
 
-    private func item(_ item: ListDisplayItem, prominence: Prominence, width: CGFloat, height: CGFloat) -> some View {
-        let isCurrent = prominence == .current
-        let scale = isCurrent ? 1.0 : 0.5
-        return VStack(alignment: .leading, spacing: isCurrent ? 9 : 5) {
+    private func item(
+        _ item: ListDisplayItem,
+        isCurrent: Bool,
+        width: CGFloat,
+        height: CGFloat,
+        scale: CGFloat
+    ) -> some View {
+        let prominence = min(1, scale)
+        return VStack(alignment: .leading, spacing: 9) {
             HStack(alignment: .firstTextBaseline, spacing: 9) {
                 if !item.symbolName.isEmpty {
                     Image(systemName: item.symbolName)
                 }
                 Text(item.title)
-                    .font(.system(size: titleSize(for: prominence), weight: isCurrent ? .bold : .semibold, design: .rounded))
-                    .lineLimit(isCurrent ? 3 : 2)
+                    .font(.system(size: 114, weight: isCurrent ? .bold : .semibold, design: .rounded))
+                    .lineLimit(3)
                     .minimumScaleFactor(0.68)
             }
             if !item.details.isEmpty {
                 Text(item.details)
-                    .font(.system(size: isCurrent ? 32 : 20, weight: .regular, design: .rounded))
+                    .font(.system(size: 32, weight: .regular, design: .rounded))
                     .foregroundStyle(.white.opacity(isCurrent ? 0.78 : 0.63))
-                    .lineLimit(isCurrent ? 3 : 2)
+                    .lineLimit(3)
                     .minimumScaleFactor(0.7)
             } else if !item.kindLabel.isEmpty {
                 Text(item.kindLabel)
-                    .font(.system(size: isCurrent ? 27 : 18, weight: .regular, design: .rounded))
+                    .font(.system(size: 27, weight: .regular, design: .rounded))
                     .foregroundStyle(.white.opacity(0.6))
             }
         }
@@ -255,53 +267,20 @@ struct ListDisplayView: View {
             }
         }
         .padding(.horizontal, 30)
-        .padding(.vertical, verticalPadding(for: prominence))
+        .padding(.vertical, 18)
         .frame(width: width, height: height, alignment: .leading)
         .background {
-            RoundedRectangle(cornerRadius: cornerRadius(for: prominence), style: .continuous)
-                .fill(.regularMaterial.opacity(materialOpacity(for: prominence)))
+            RoundedRectangle(cornerRadius: 26, style: .continuous)
+                .fill(.regularMaterial.opacity(isCurrent ? 0.24 : 0.16))
                 .overlay {
-                    RoundedRectangle(cornerRadius: cornerRadius(for: prominence), style: .continuous)
+                    RoundedRectangle(cornerRadius: 26, style: .continuous)
                         .stroke(.white.opacity(isCurrent ? 0.17 : 0.1), lineWidth: 1)
                 }
         }
-        .foregroundStyle(.white.opacity(opacity(for: prominence)))
+        .foregroundStyle(.white.opacity(0.45 + prominence * 0.55))
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilityText(for: item))
         .scaleEffect(scale)
-        .frame(width: width, height: height * scale, alignment: .center)
-    }
-
-    private func titleSize(for prominence: Prominence) -> CGFloat {
-        switch prominence {
-        case .previous: 30
-        case .current: 114
-        case .upcoming: 34
-        }
-    }
-
-    private func verticalPadding(for prominence: Prominence) -> CGFloat {
-        switch prominence {
-        case .previous: 13
-        case .current: 18
-        case .upcoming: 18
-        }
-    }
-
-    private func cornerRadius(for prominence: Prominence) -> CGFloat {
-        26
-    }
-
-    private func materialOpacity(for prominence: Prominence) -> Double {
-        prominence == .current ? 0.24 : 0.16
-    }
-
-    private func opacity(for prominence: Prominence) -> Double {
-        switch prominence {
-        case .previous: 0.43
-        case .current: 1
-        case .upcoming: 0.8
-        }
     }
 
     private func color(for typeColor: ListDisplayItem.DanceTypeColor) -> Color {
@@ -325,13 +304,13 @@ struct ListDisplayPresentationView: View {
     let items: [ListDisplayItem]
     @Binding var selectedItemID: String?
     @Environment(\.dismiss) private var dismiss
-    @State private var dragOffset: CGFloat = 0
+    @State private var dragProgress: CGFloat = 0
     @State private var movingForward = true
     @State private var isSettling = false
 
     var body: some View {
         GeometryReader { geometry in
-            ListDisplayView(sequenceOffset: dragOffset)
+            ListDisplayView(sequenceProgress: dragProgress)
                 .overlay(alignment: .topTrailing) {
                     Button(LocalizedStringResource("Done")) { dismiss() }
                         .buttonStyle(.borderedProminent)
@@ -345,19 +324,19 @@ struct ListDisplayPresentationView: View {
                         .onChanged { value in
                             guard !isSettling else { return }
                             let stride = ListDisplayView.rowStride(for: geometry.size.height)
-                            dragOffset = min(stride, max(-stride, value.translation.height))
+                            dragProgress = min(1, max(-1, -value.translation.height / stride))
                         }
                         .onEnded { value in
                             guard !isSettling,
                                   abs(value.translation.height) > abs(value.translation.width),
                                   abs(value.translation.height) >= 60 else {
                                 withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
-                                    dragOffset = 0
+                                    dragProgress = 0
                                 }
                                 return
                             }
                             movingForward = value.translation.height < 0
-                            settleSelection(in: geometry.size)
+                            settleSelection()
                         }
                 )
                 .accessibilityAction(.escape) { dismiss() }
@@ -379,25 +358,24 @@ struct ListDisplayPresentationView: View {
         publishSelection()
     }
 
-    private func settleSelection(in size: CGSize) {
+    private func settleSelection() {
         let offset = movingForward ? 1 : -1
         guard canMove(by: offset) else {
             withAnimation(.spring(response: 0.28, dampingFraction: 0.8)) {
-                dragOffset = 0
+                dragProgress = 0
             }
             return
         }
         isSettling = true
-        let stride = ListDisplayView.rowStride(for: size.height)
         withAnimation(.interactiveSpring(response: 0.34, dampingFraction: 0.82)) {
-            dragOffset = movingForward ? -stride : stride
+            dragProgress = movingForward ? 1 : -1
         }
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(340))
             move(by: offset)
             var transaction = Transaction(animation: nil)
             withTransaction(transaction) {
-                dragOffset = 0
+                dragProgress = 0
             }
             isSettling = false
         }

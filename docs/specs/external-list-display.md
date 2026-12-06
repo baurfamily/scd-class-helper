@@ -219,7 +219,7 @@ This setting controls appearance only; it must not affect the playback session o
 - Avoid dense metadata, decorative controls, navigation chrome, automatic scrolling, and small footnotes.
 - Adapt to landscape TV/projector displays and common external aspect ratios. Portrait layouts retain the same hierarchy with tighter metadata.
 - If the optional background is absent, use a clean system background with strong light/dark contrast.
-- Present previous, current, and upcoming rows in subtle translucent panels with restrained borders. The focused panel is the full-size reference; surrounding previous/upcoming panels are scaled to 50% in both dimensions and centered horizontally. Extra rows may be partially clipped so the current row and at least one following row remain visible.
+- Present previous, current, and upcoming rows in subtle translucent panels with restrained borders. The focused panel is the full-size reference; immediate previous/next panels are 75% in both dimensions, farther panels shrink toward 50%, and every panel is centered horizontally. The viewport contains enough neighboring rows to fill available space, with edge rows clipped naturally.
 - Align previous, current, and upcoming rows to the same leading edge. Dance-type accent bars are only as tall as the row's text block, with no empty extension.
 - The full-size focused panel remains visually dominant; surrounding panels are scaled as complete billboards, including their contents.
 
@@ -266,7 +266,7 @@ This setting controls appearance only; it must not affect the playback session o
 15. VoiceOver, Dynamic Type, localization, contrast, long titles, and varied display geometry remain usable.
 16. The AirPlay mirroring fallback advances and reverses by one complete list item, including non-dance rows, without wrapping.
 17. Leaving mirrored presentation returns to the normal list at the newly selected item.
-18. A full-screen presentation swipe follows the finger and scrolls the row sequence by a complete row before snapping the new selection into place.
+18. A full-screen presentation swipe follows the finger continuously. As rows approach or leave the center, each row's position and scale interpolates smoothly; release snaps the nearest row to focus without the list jumping as a disconnected stack.
 
 ## Resolved product decisions
 
