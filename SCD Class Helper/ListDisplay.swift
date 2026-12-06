@@ -182,7 +182,7 @@ struct ListDisplayView: View {
                         item(row.item, isCurrent: abs(distance) < 0.5, width: rowWidth, height: rowHeight, scale: scale)
                             .position(
                                 x: geometry.size.width / 2,
-                                y: centerY + distance * stride
+                                y: centerY + verticalOffset(distance: distance, stride: stride)
                             )
                             .zIndex(1 - Double(min(3, abs(distance))))
                     }
@@ -225,6 +225,13 @@ struct ListDisplayView: View {
             return 1 - absoluteDistance * 0.5
         }
         return max(0.25, 0.5 - (absoluteDistance - 1) * 0.125)
+    }
+
+    private func verticalOffset(distance: CGFloat, stride: CGFloat) -> CGFloat {
+        let direction: CGFloat = distance < 0 ? -1 : 1
+        let absoluteDistance = abs(distance)
+        guard absoluteDistance > 1 else { return distance * stride }
+        return direction * stride * (1 + (absoluteDistance - 1) * 0.58)
     }
 
     private func item(
