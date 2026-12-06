@@ -152,7 +152,8 @@ struct DatabaseSettingsView: View {
                 }
                 Section {
                     NavigationLink("Info", destination: infoPage)
-                    NavigationLink("Summary", destination: summaryPage)
+                    NavigationLink("Dance Summary", destination: summaryPage)
+                    NavigationLink("List Presentation", destination: listPresentationPage)
                     NavigationLink("Other", destination: otherPage)
                     NavigationLink("Cribs", destination: cribsPage)
                     NavigationLink("Diagrams", destination: diagramsPage)
@@ -199,8 +200,20 @@ struct DatabaseSettingsView: View {
                 Text(.settingsSummaryPage)
             }
         }
-        .navigationTitle(.summary)
+        .navigationTitle(LocalizedStringResource("Dance Summary"))
         .reorderable()
+    }
+
+    private var listPresentationPage: some View {
+        List {
+            Section {
+                Toggle(LocalizedStringResource("Show List Presentation"), isOn: $showsListPresentation)
+                    .accessibilityIdentifier("showsListPresentation")
+            } footer: {
+                Text(LocalizedStringResource("Shows the presentation action in My Lists."))
+            }
+        }
+        .navigationTitle(LocalizedStringResource("List Presentation"))
     }
 
     private var infoPage: some View {
@@ -217,12 +230,6 @@ struct DatabaseSettingsView: View {
 
     private var otherPage: some View {
         List {
-            Section {
-                Toggle(LocalizedStringResource("Show List Presentation"), isOn: $showsListPresentation)
-                    .accessibilityIdentifier("showsListPresentation")
-            } footer: {
-                Text(LocalizedStringResource("Shows the presentation action in My Lists."))
-            }
             Section {
                 Toggle(.detailsForNonDanceItems, isOn: $showsItemDetails)
                     .accessibilityIdentifier("showsItemDetails")

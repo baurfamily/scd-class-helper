@@ -57,41 +57,41 @@ struct SummariesSection: View {
 
     var body: some View {
         Group {
-            #if os(iOS)
-            if showsListPresentation, let onPresent {
-                Section(LocalizedStringResource("List Presentation")) {
-                    Button {
-                        onPresent()
-                    } label: {
-                        Label(LocalizedStringResource("Present List"), systemImage: "tv")
-                    }
-                }
-            }
-            #endif
-            if !dances.isEmpty {
-                Section(LocalizedStringResource("Dance Summaries")) {
-                    ForEach(kinds, id: \.self) { kind in
-                        NavigationLink {
-                            ListSummaryView(kind: kind, listName: listName, items: items)
+            if !dances.isEmpty || (showsListPresentation && onPresent != nil) {
+                Section(.summaries) {
+                    #if os(iOS)
+                    if showsListPresentation, let onPresent {
+                        Button {
+                            onPresent()
                         } label: {
-                            Label(kind.rawValue, systemImage: kind.icon)
+                            Label(LocalizedStringResource("Present List"), systemImage: "tv")
                         }
                     }
-                    if !playlist.isEmpty {
-                        NavigationLink {
-                            RecordingsPlaylistView(listName: listName, entries: playlist)
-                        } label: {
-                            Label(.recordings, systemImage: "music.note.list")
+                    #endif
+                    if !dances.isEmpty {
+                        ForEach(kinds, id: \.self) { kind in
+                            NavigationLink {
+                                ListSummaryView(kind: kind, listName: listName, items: items)
+                            } label: {
+                                Label(kind.rawValue, systemImage: kind.icon)
+                            }
                         }
-                    }
-                    if trackBooks {
-                        NavigationLink {
-                            BooksNeededDetail(dances: dances)
-                        } label: {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Label(.booksNeeded, systemImage: "books.vertical")
-                                if let booksSummary {
-                                    Text(booksSummary).font(.subheadline).foregroundStyle(.secondary)
+                        if !playlist.isEmpty {
+                            NavigationLink {
+                                RecordingsPlaylistView(listName: listName, entries: playlist)
+                            } label: {
+                                Label(.recordings, systemImage: "music.note.list")
+                            }
+                        }
+                        if trackBooks {
+                            NavigationLink {
+                                BooksNeededDetail(dances: dances)
+                            } label: {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Label(.booksNeeded, systemImage: "books.vertical")
+                                    if let booksSummary {
+                                        Text(booksSummary).font(.subheadline).foregroundStyle(.secondary)
+                                    }
                                 }
                             }
                         }
