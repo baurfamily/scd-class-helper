@@ -88,6 +88,8 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
 
         app.buttons["userRole.teacher"].tap()
         expectNavBar("How to Use")
+        XCTAssertTrue(app.staticTexts["For Teachers"].exists)
+        XCTAssertFalse(app.staticTexts["For Dancers"].exists)
         app.buttons["Done"].tap()
 
         expectNavBar("Public Lists")
@@ -109,6 +111,8 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Welcome!"].waitForExistence(timeout: 20))
         app.buttons["userRole.dancer"].tap()
         expectNavBar("How to Use")
+        XCTAssertTrue(app.staticTexts["For Dancers"].exists)
+        XCTAssertFalse(app.staticTexts["For Teachers"].exists)
         app.buttons["Done"].tap()
         expectNavBar("Public Lists")
 
