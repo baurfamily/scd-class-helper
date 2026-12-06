@@ -152,8 +152,16 @@ struct DatabaseSettingsView: View {
                 }
                 Section {
                     NavigationLink("Info", destination: infoPage)
-                    NavigationLink("Dance Summary", destination: summaryPage)
-                    NavigationLink("List Presentation", destination: listPresentationPage)
+                    NavigationLink {
+                        summaryPage
+                    } label: {
+                        Text(LocalizedStringResource("Dance Summary"))
+                    }
+                    NavigationLink {
+                        listPresentationPage
+                    } label: {
+                        Text(LocalizedStringResource("List Presentation"))
+                    }
                     NavigationLink("Other", destination: otherPage)
                     NavigationLink("Cribs", destination: cribsPage)
                     NavigationLink("Diagrams", destination: diagramsPage)
