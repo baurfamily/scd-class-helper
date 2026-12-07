@@ -15,6 +15,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 PROJECT="$ROOT_DIR/SCD Class Helper.xcodeproj/project.pbxproj"
 ENTITLEMENTS="$ROOT_DIR/SCD Class Helper.entitlements"
+SCHEMA="$ROOT_DIR/CloudKit/schema.ckdb"
 JSON_READER="$SCRIPT_DIR/read-snapshot-records.swift"
 DUMP=""
 ENVIRONMENT="production"
@@ -80,6 +81,7 @@ done
 
 [[ -f "$PROJECT" ]] || fail "Cannot find the Xcode project at $PROJECT"
 [[ -f "$ENTITLEMENTS" ]] || fail "Cannot find the app entitlements at $ENTITLEMENTS"
+[[ -f "$SCHEMA" ]] || fail "Cannot find the CloudKit schema at $SCHEMA"
 [[ -f "$JSON_READER" ]] || fail "Cannot find the CloudKit response reader at $JSON_READER"
 
 if [[ -n "$DUMP" ]]; then
@@ -112,6 +114,8 @@ trap 'rm -rf "$work"' EXIT
 records="$work/records.tsv"
 records_error="$work/records-error.txt"
 page="$work/records.json"
+schema="$work/schema.ckdb"
+schema_error="$work/schema-error.txt"
 token_file="$work/token.txt"
 db="$work/snapshot.sqlite"
 
@@ -161,6 +165,42 @@ query_records() {
 phase "CloudKit preflight"
 echo "Container: $CONTAINER_ID"
 echo "Environment: $ENVIRONMENT"
+if ! xcrun cktool export-schema \
+    --team-id "$TEAM_ID" \
+    --container-id "$CONTAINER_ID" \
+    --environment "$ENVIRONMENT" \
+    > "$schema" 2> "$schema_error"; then
+    echo "CloudKit schema lookup failed for $CONTAINER_ID ($ENVIRONMENT)." >&2
+    cat "$schema_error" >&2
+    echo "If the management token expired, run:" >&2
+    echo "  xcrun cktool save-token --type management" >&2
+    exit 1
+fi
+
+if ! grep -q "RECORD TYPE DatabaseSnapshot" "$schema"; then
+    if [[ "$ENVIRONMENT" == "production" ]]; then
+        echo "Production CloudKit is missing the DatabaseSnapshot record type." >&2
+        echo "Apple's CLI cannot deploy schemas directly to production." >&2
+        echo "In CloudKit Console, deploy the development schema to production," >&2
+        echo "then rerun this command. No snapshot records were changed." >&2
+        exit 1
+    fi
+    echo "DatabaseSnapshot schema is missing; deploying the checked-in schema."
+    if ! xcrun cktool import-schema \
+        --team-id "$TEAM_ID" \
+        --container-id "$CONTAINER_ID" \
+        --environment "$ENVIRONMENT" \
+        --validate \
+        --file "$SCHEMA" \
+        > /dev/null 2> "$schema_error"; then
+        echo "CloudKit schema deployment failed for $CONTAINER_ID ($ENVIRONMENT)." >&2
+        cat "$schema_error" >&2
+        echo "If the management token expired, run:" >&2
+        echo "  xcrun cktool save-token --type management" >&2
+        exit 1
+    fi
+fi
+
 query_records "$records"
 
 phase "Download and build"

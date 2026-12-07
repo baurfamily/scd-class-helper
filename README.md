@@ -109,10 +109,16 @@ discovers the team and container IDs from the Xcode project. Pass
 `development` to publish to that environment, or pass a local dump path for
 troubleshooting.
 
-This needs a short-lived user token from <https://icloud.developer.apple.com>,
-saved with `xcrun cktool save-token --type user`. `cktool` ships with Xcode, so
-`xcode-select` must point at Xcode (or set `DEVELOPER_DIR`). The script fails
-before changing CloudKit when the token is missing or expired.
+This needs both CloudKit token types from
+<https://icloud.developer.apple.com>. Save the short-lived data-operation user
+token with `xcrun cktool save-token --type user`, and the schema management
+token with `xcrun cktool save-token --type management`. `cktool` ships with
+Xcode, so `xcode-select` must point at Xcode (or set `DEVELOPER_DIR`). The
+script deploys a missing schema automatically in development. Apple's CLI does
+not support production schema deployment, so the `DatabaseSnapshot` schema
+must be deployed once from CloudKit Console after `CloudKit/schema.ckdb` is
+imported into development. The script reports this prerequisite and fails
+before publishing if either token is missing or expired.
 
 **Apple Music:** the app uses MusicKit with your permission. It stores no Apple Music account data.
 

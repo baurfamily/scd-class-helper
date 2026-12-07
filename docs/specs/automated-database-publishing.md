@@ -50,6 +50,8 @@ verified.
 - A CloudKit user token is saved in the macOS Keychain with
   `xcrun cktool save-token --type user`. Because user tokens are short-lived,
   the maintainer must refresh it when the script reports that it has expired.
+- A CloudKit management token is saved with
+  `xcrun cktool save-token --type management` for schema checks and deployment.
 - The script never writes, prints, requests, or commits the token.
 - Missing tools, project metadata, schema, network access, or authorization
   produce actionable preflight or operation errors.
@@ -66,6 +68,12 @@ Before downloading or deleting data, verify:
 - The repository project and entitlements provide one team ID and one CloudKit
   container ID.
 - A valid user token can query the selected public CloudKit database.
+- If the `DatabaseSnapshot` record type is absent from the development
+  environment, deploy the checked-in schema before querying records.
+- If the record type is absent from production, report that production schema
+  deployment must be performed once in CloudKit Console and stop without
+  changing snapshot records. Apple does not expose a production schema
+  deployment endpoint through `cktool`.
 - The temporary working directory can be created.
 
 ### 2. Download and build
