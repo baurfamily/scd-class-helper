@@ -10,7 +10,6 @@
 		3F04489930BB627500733D2C /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 3F04489830BB627500733D2C /* Localizable.xcstrings */; };
 		3F17F76C309B08AA00C2CF66 /* OpenTelemetryProtocolExporter in Frameworks */ = {isa = PBXBuildFile; productRef = 3F17F76B309B08AA00C2CF66 /* OpenTelemetryProtocolExporter */; };
 		3F17F76E309B08AA00C2CF66 /* OpenTelemetryProtocolExporterHTTP in Frameworks */ = {isa = PBXBuildFile; productRef = 3F17F76D309B08AA00C2CF66 /* OpenTelemetryProtocolExporterHTTP */; };
-		3F17F776309D811D00C2CF66 /* Secrets.xcconfig in Resources */ = {isa = PBXBuildFile; fileRef = 3F17F775309D811D00C2CF66 /* Secrets.xcconfig */; };
 		3F638BCE30BA1DC800F3DA59 /* SCD Class Helper Icon.icon in Resources */ = {isa = PBXBuildFile; fileRef = 3F638BCD30BA1DC800F3DA59 /* SCD Class Helper Icon.icon */; };
 		3F700522308E5A1500FFF314 /* NewRelic in Frameworks */ = {isa = PBXBuildFile; platformFilters = (ios, xros, ); productRef = 3F700521308E5A1500FFF314 /* NewRelic */; };
 		3FF67216308956D600249ABE /* YouTubePlayerKit in Frameworks */ = {isa = PBXBuildFile; productRef = 3FF67215308956D600249ABE /* YouTubePlayerKit */; };
@@ -39,6 +38,7 @@
 		3F129125307F344400206C72 /* SCD-Class-Helper-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = "SCD-Class-Helper-Info.plist"; sourceTree = "<group>"; };
 		3F1291323081D3F300206C72 /* SCD Class Helper.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = "SCD Class Helper.entitlements"; sourceTree = "<group>"; };
 		3F17F775309D811D00C2CF66 /* Secrets.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Secrets.xcconfig; sourceTree = "<group>"; };
+		3F9A100030A0000000A00001 /* SCDClassHelper.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = SCDClassHelper.xcconfig; sourceTree = "<group>"; };
 		3F638BCD30BA1DC800F3DA59 /* SCD Class Helper Icon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = "SCD Class Helper Icon.icon"; sourceTree = "<group>"; };
 		3FF671403085351D00249ABE /* SCD Class HelperTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "SCD Class HelperTests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
 		3FF6714D3085354700249ABE /* SCD Class Helper UI Tests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = "SCD Class Helper UI Tests.xctest"; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -96,6 +96,7 @@
 				3FF671413085351D00249ABE /* SCD Class Helper Tests */,
 				3FF6714E3085354700249ABE /* SCD Class Helper UI Tests */,
 				3F17F775309D811D00C2CF66 /* Secrets.xcconfig */,
+				3F9A100030A0000000A00001 /* SCDClassHelper.xcconfig */,
 				000000000000000000000020 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -235,7 +236,6 @@
 			files = (
 				3F638BCE30BA1DC800F3DA59 /* SCD Class Helper Icon.icon in Resources */,
 				3F04489930BB627500733D2C /* Localizable.xcstrings in Resources */,
-				3F17F776309D811D00C2CF66 /* Secrets.xcconfig in Resources */,
 			);
 		};
 		3FF6713E3085351D00249ABE /* Resources */ = {
@@ -442,7 +442,7 @@
 		};
 		000000000000000111000000 /* Debug configuration for PBXNativeTarget "SCD Class Helper" */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 3F17F775309D811D00C2CF66 /* Secrets.xcconfig */;
+			baseConfigurationReference = 3F9A100030A0000000A00001 /* SCDClassHelper.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = "SCD Class Helper Icon";
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = NO;
@@ -501,7 +501,7 @@
 		};
 		000000000000000112000000 /* Release configuration for PBXNativeTarget "SCD Class Helper" */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 3F17F775309D811D00C2CF66 /* Secrets.xcconfig */;
+			baseConfigurationReference = 3F9A100030A0000000A00001 /* SCDClassHelper.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = "SCD Class Helper Icon";
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = NO;

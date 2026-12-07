@@ -36,11 +36,13 @@ defaults write net.baurhome.SCDClassHelper allowServerDownload -bool YES
 Usage analytics only run after the user agrees on first launch (changeable in Settings ▸ About ▸ Privacy). Keys are kept out of source control in a git-ignored `Secrets.xcconfig`:
 
 1. Copy `Secrets.example.xcconfig` to `Secrets.xcconfig` and fill in `NEW_RELIC_TOKEN` (your mobile application token, used by the iOS/visionOS agent) and `OTEL_API_KEY` (a New Relic ingest license key, a different key, used on macOS). `OTEL_ENDPOINT` is optional and defaults to `https://otlp.nr-data.net`.
-2. In Xcode, make sure `Secrets.xcconfig` is set as the base configuration for the project (Project ▸ Info ▸ Configurations). The values reach the app through `SCD-Class-Helper-Info.plist` (`NewRelicToken`, `OTelAPIKey`, `OTelEndpoint`).
+2. The tracked `SCDClassHelper.xcconfig` optionally includes `Secrets.xcconfig`, so no project configuration is needed. The values reach the app through `SCD-Class-Helper-Info.plist` (`NewRelicToken`, `OTelAPIKey`, `OTelEndpoint`).
 
 The New Relic agent has no macOS build, so on macOS the app exports OpenTelemetry (via the `opentelemetry-swift` SDK, see `Telemetry.swift`) to New Relic's OTLP endpoint instead. Use `Telemetry.shared.event(...)` / `.span(...)` to record custom data. Export activity is logged under the `Telemetry` category in Console.app.
 
-If a key is empty or the file is missing, the app builds and runs without analytics. CI builds need `Secrets.xcconfig` generated from a secret.
+If a key is empty or the file is missing, the app builds and runs without analytics.
+
+For Xcode Cloud, add `NEW_RELIC_TOKEN` and `OTEL_API_KEY` as secret workflow environment variables. `OTEL_ENDPOINT` is optional. The `ci_post_clone.sh` script writes the ignored `Secrets.xcconfig` before Xcode builds and fails clearly if either required secret is missing. Local builds continue to use the existing git-ignored file, so the same archive can include telemetry in either environment.
 
 ## Testing
 
