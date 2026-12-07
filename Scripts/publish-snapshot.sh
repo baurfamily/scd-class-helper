@@ -284,18 +284,27 @@ else
 fi
 
 phase "Verify and prune"
-query_records "$records"
-
 keep_current=""
-while IFS=$'\t' read -r record_name record_version record_count has_file; do
-    if [[ "$record_version" == "$version" &&
-          "$record_count" == "$dances" &&
-          "$has_file" == "1" &&
-          -z "$keep_current" ]]; then
-        keep_current="$record_name"
+for attempt in 1 2 3 4 5 6; do
+    query_records "$records"
+    while IFS=$'\t' read -r record_name record_version record_count has_file; do
+        if [[ "$record_version" == "$version" &&
+              "$record_count" == "$dances" &&
+              "$has_file" == "1" &&
+              -z "$keep_current" ]]; then
+            keep_current="$record_name"
+            break
+        fi
+    done < "$records"
+
+    if [[ -n "$keep_current" ]]; then
         break
     fi
-done < "$records"
+    if [[ "$attempt" -lt 6 ]]; then
+        echo "Waiting for CloudKit to make the uploaded record queryable..."
+        sleep 5
+    fi
+done
 
 [[ -n "$keep_current" ]] ||
     fail "The published version could not be verified; no records were deleted."
