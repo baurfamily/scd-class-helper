@@ -99,10 +99,26 @@ This data is stored in your private CloudKit database; the developer cannot see 
 **Public CloudKit database (read-only to the app):** a pre-built copy of the dance database ("shared snapshot") so new installs do not each download from Strathspey. Each snapshot is one `DatabaseSnapshot` record (`version`, `danceCount`, and the SQLite file as an asset), not a record per dance. The app only reads it, and sends no personal data. The schema is in `CloudKit/schema.ckdb`, and `Scripts/publish-snapshot.sh` is the maintainer's tool for publishing snapshots.
 
 ```bash
-TEAM_ID=<team-id> CONTAINER_ID=iCloud.net.baurhome.SCDClassHelper ./Scripts/publish-snapshot.sh ~/Library/Caches/SCDClassHelper/scddata-2.0.sql production
+./Scripts/publish-snapshot.sh
 ```
 
-This needs a user token from <https://icloud.developer.apple.com>, saved with `xcrun cktool save-token --type user`. `cktool` ships with Xcode, so `xcode-select` must point at Xcode (or set `DEVELOPER_DIR`).
+With no arguments, this downloads the latest Strathspey dump, validates the
+SQLite snapshot, publishes it to the public production CloudKit database, and
+retains the newest version plus one previous version for rollback. The script
+discovers the team and container IDs from the Xcode project. Pass
+`development` to publish to that environment, or pass a local dump path for
+troubleshooting.
+
+This needs both CloudKit token types from
+<https://icloud.developer.apple.com>. Save the short-lived data-operation user
+token with `xcrun cktool save-token --type user`, and the schema management
+token with `xcrun cktool save-token --type management`. `cktool` ships with
+Xcode, so `xcode-select` must point at Xcode (or set `DEVELOPER_DIR`). The
+script deploys a missing schema automatically in development. Apple's CLI does
+not support production schema deployment, so the `DatabaseSnapshot` schema
+must be deployed once from CloudKit Console after `CloudKit/schema.ckdb` is
+imported into development. The script reports this prerequisite and fails
+before publishing if either token is missing or expired.
 
 **Apple Music:** the app uses MusicKit with your permission. It stores no Apple Music account data.
 
