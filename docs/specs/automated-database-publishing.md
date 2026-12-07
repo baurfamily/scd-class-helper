@@ -47,8 +47,9 @@ verified.
   the checked-in Xcode project and entitlements.
 - A maintainer can override discovery with environment variables when necessary
   for testing another team or container.
-- A CloudKit user token remains a one-time prerequisite saved in the macOS
-  Keychain with `xcrun cktool save-token --type user`.
+- A CloudKit user token is saved in the macOS Keychain with
+  `xcrun cktool save-token --type user`. Because user tokens are short-lived,
+  the maintainer must refresh it when the script reports that it has expired.
 - The script never writes, prints, requests, or commits the token.
 - Missing tools, project metadata, schema, network access, or authorization
   produce actionable preflight or operation errors.
