@@ -116,7 +116,7 @@ struct ListDisplayTests {
         ListDisplayState.shared.clear()
     }
 
-    @Test func compactDanceDetailsUseTypeBarsAndSet() {
+    @Test func compactDanceDetailsUseFormatCode() {
         let summary = DanceSummary(
             id: 1,
             name: "Alpha Reel, The",
@@ -127,7 +127,7 @@ struct ListDisplayTests {
             couples: 3
         )
 
-        #expect(summary.listDisplayCompactDetails == "Jig · 32 bars · 3/4L")
+        #expect(summary.listDisplayCompactDetails == "J32 3/4L")
     }
 
     @Test func presentationColorStorageAndContrastAreStable() throws {

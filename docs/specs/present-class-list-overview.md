@@ -76,8 +76,8 @@ screen.
   billboard panels.
 - In landscape, use the horizontal space by placing the dance's compact summary
   in a trailing, right-aligned block inside the same tile. Limit that summary to
-  type, bars, and set/formation so it occupies a near-square area without
-  compromising title size.
+  the existing short format code—such as **J32 3/4L**—so it occupies a
+  near-square area without compromising title size.
 
 ## Appearance settings
 

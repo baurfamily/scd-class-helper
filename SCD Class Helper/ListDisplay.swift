@@ -141,17 +141,7 @@ extension DanceSummary {
     }
 
     nonisolated var listDisplayCompactDetails: String {
-        let shape = shape.firstMatch(of: #/^L(\d+)$/#).map { "\($0.output.1)L" } ?? shape
-        let set = couples > 0 && !shape.isEmpty && !shape.contains("/")
-            ? "\(couples)/\(shape)"
-            : shape
-        return [
-            kind.fullName,
-            bars > 0 ? "\(bars) bars" : "",
-            set
-        ]
-        .filter { !$0.isEmpty }
-        .joined(separator: " · ")
+        formatCode
     }
 }
 
