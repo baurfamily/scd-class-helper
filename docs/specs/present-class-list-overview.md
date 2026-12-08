@@ -74,6 +74,10 @@ screen.
   distance.
 - Use a compact list-like row rather than the existing presentation's large
   billboard panels.
+- In landscape, use the horizontal space by placing the dance's compact summary
+  in a trailing, right-aligned block inside the same tile. Limit that summary to
+  type, bars, and set/formation so it occupies a near-square area without
+  compromising title size.
 
 ## Appearance settings
 
@@ -144,6 +148,8 @@ For a non-dance item:
 
 - The item title is the primary text.
 - Its useful category or activity marker is secondary.
+- A heading displays its title without an additional **Heading** label and uses
+  slightly lighter type so it reads as a separator rather than a dance.
 
 Unknown metadata is omitted cleanly. Titles wrap rather than being truncated.
 Long metadata may wrap or use a responsive compact presentation before changing
@@ -161,6 +167,8 @@ row equality.
   - swipe up advances;
   - swipe down moves back.
 - Swiping follows the finger for visible feedback, then settles to one item.
+- With a hardware keyboard, Left Arrow and Up Arrow select the previous item,
+  while Right Arrow and Down Arrow select the next item.
 - Selection does not wrap at either end of the list.
 - A swipe at the beginning or end settles back without changing selection.
 - An attached keyboard's Escape key dismisses the full-screen presentation.
@@ -173,7 +181,8 @@ row equality.
 - Clicking any visible row selects that item.
 - Vertical trackpad or mouse-wheel gestures advance one item per deliberate
   gesture, using the same no-wrap boundary behavior as iOS.
-- Arrow Up and Arrow Down offer equivalent keyboard navigation.
+- Left Arrow, Right Arrow, Arrow Up, and Arrow Down offer equivalent keyboard
+  navigation.
 - Escape, Done, or closing the window has the platform-standard dismissal
   behavior.
 

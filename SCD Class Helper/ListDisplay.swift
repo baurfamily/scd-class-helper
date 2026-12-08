@@ -4,12 +4,34 @@ nonisolated struct ListDisplayItem: Identifiable, Hashable {
     let id: String
     let title: String
     let details: String
+    let compactDetails: String
     let kindLabel: String
     let symbolName: String
     let typeColor: DanceTypeColor?
+    let isHeading: Bool
 
     enum DanceTypeColor: Hashable {
         case green, red, blue, purple, orange
+    }
+
+    init(
+        id: String,
+        title: String,
+        details: String,
+        compactDetails: String = "",
+        kindLabel: String,
+        symbolName: String,
+        typeColor: DanceTypeColor?,
+        isHeading: Bool = false
+    ) {
+        self.id = id
+        self.title = title
+        self.details = details
+        self.compactDetails = compactDetails
+        self.kindLabel = kindLabel
+        self.symbolName = symbolName
+        self.typeColor = typeColor
+        self.isHeading = isHeading
     }
 }
 
@@ -29,6 +51,14 @@ nonisolated struct ListDisplaySnapshot: Equatable {
 
     var current: ListDisplayItem? {
         selectedIndex.map { items[$0] }
+    }
+
+    func overviewItems(maximumCount: Int) -> [ListDisplayItem] {
+        guard !items.isEmpty, let selectedIndex else { return [] }
+        let count = min(max(1, maximumCount), items.count)
+        let desiredStart = selectedIndex - count / 2
+        let start = min(max(0, desiredStart), items.count - count)
+        return Array(items[start..<(start + count)])
     }
 
     var upcoming: [ListDisplayItem] {
@@ -51,19 +81,39 @@ final class ListDisplayState {
     static let shared = ListDisplayState()
 
     private(set) var snapshot: ListDisplaySnapshot?
+    @ObservationIgnored private var selectionHandler: ((String) -> Void)?
 
     private init() {}
 
-    func show(listName: String, items: [ListDisplayItem], selectedItemID: String?) {
+    func show(
+        listName: String,
+        items: [ListDisplayItem],
+        selectedItemID: String?,
+        onSelect: ((String) -> Void)? = nil
+    ) {
         guard let selectedItemID, items.contains(where: { $0.id == selectedItemID }) else {
             snapshot = nil
+            selectionHandler = onSelect
             return
         }
         snapshot = ListDisplaySnapshot(listName: listName, items: items, selectedItemID: selectedItemID)
+        selectionHandler = onSelect
+    }
+
+    func select(itemID: String) {
+        guard let snapshot,
+              snapshot.items.contains(where: { $0.id == itemID }) else { return }
+        self.snapshot = ListDisplaySnapshot(
+            listName: snapshot.listName,
+            items: snapshot.items,
+            selectedItemID: itemID
+        )
+        selectionHandler?(itemID)
     }
 
     func clear() {
         snapshot = nil
+        selectionHandler = nil
     }
 }
 
@@ -89,6 +139,20 @@ extension DanceSummary {
         ]
         return values.filter { !$0.isEmpty }.joined(separator: " · ")
     }
+
+    nonisolated var listDisplayCompactDetails: String {
+        let shape = shape.firstMatch(of: #/^L(\d+)$/#).map { "\($0.output.1)L" } ?? shape
+        let set = couples > 0 && !shape.isEmpty && !shape.contains("/")
+            ? "\(couples)/\(shape)"
+            : shape
+        return [
+            kind.fullName,
+            bars > 0 ? "\(bars) bars" : "",
+            set
+        ]
+        .filter { !$0.isEmpty }
+        .joined(separator: " · ")
+    }
 }
 
 extension ClassPlanItem {
@@ -100,6 +164,7 @@ extension ClassPlanItem {
                 id: listDisplayItemID,
                 title: dance.displayName,
                 details: dance.listDisplayDetails,
+                compactDetails: dance.listDisplayCompactDetails,
                 kindLabel: kind == .extra ? kind.label : kind == .alternative ? kind.label : "",
                 symbolName: kind == .extra || kind == .alternative ? kind.symbol : "",
                 typeColor: dance.listDisplayColor
@@ -109,9 +174,10 @@ extension ClassPlanItem {
             id: listDisplayItemID,
             title: text,
             details: "",
-            kindLabel: kind.label,
+            kindLabel: kind == .heading ? "" : kind.label,
             symbolName: kind == .heading ? "" : kind.symbol,
-            typeColor: nil
+            typeColor: nil,
+            isHeading: kind == .heading
         )
     }
 }
@@ -125,6 +191,7 @@ extension DanceListItem {
                 id: listDisplayItemID,
                 title: dance.displayName,
                 details: dance.listDisplayDetails,
+                compactDetails: dance.listDisplayCompactDetails,
                 kindLabel: kind.prefix.map { $0 == "Extra" ? "Extra" : "Alternative" } ?? "",
                 symbolName: kind.prefix == nil ? "" : kind.symbol,
                 typeColor: dance.listDisplayColor
@@ -134,9 +201,10 @@ extension DanceListItem {
             id: listDisplayItemID,
             title: title,
             details: "",
-            kindLabel: kind.label,
+            kindLabel: kind == .heading ? "" : kind.label,
             symbolName: kind == .heading ? "" : kind.symbol,
-            typeColor: nil
+            typeColor: nil,
+            isHeading: kind == .heading
         )
     }
 }
@@ -267,7 +335,11 @@ struct ListDisplayView: View {
                         .imageScale(.large)
                 }
                 Text(item.title)
-                    .font(.system(size: 114, weight: isCurrent ? .bold : .semibold, design: .rounded))
+                    .font(.system(
+                        size: 114,
+                        weight: item.isHeading ? .medium : (isCurrent ? .bold : .semibold),
+                        design: .rounded
+                    ))
                     .lineLimit(3)
                     .minimumScaleFactor(isCurrent ? 0.45 : 0.68)
                     .fixedSize(horizontal: false, vertical: true)
@@ -376,17 +448,11 @@ struct ListDisplayPresentationView: View {
     @State private var dragProgress: CGFloat = 0
     @State private var movingForward = true
     @State private var isSettling = false
+    @FocusState private var hasKeyboardFocus: Bool
 
     var body: some View {
         GeometryReader { geometry in
             ListDisplayView(sequenceProgress: dragProgress)
-                .overlay(alignment: .topTrailing) {
-                    Button(LocalizedStringResource("Done")) { dismiss() }
-                        .buttonStyle(.borderedProminent)
-                        .tint(.white.opacity(0.18))
-                        .foregroundStyle(.white)
-                        .padding()
-                }
                 .contentShape(Rectangle())
                 .highPriorityGesture(
                     DragGesture(minimumDistance: 12)
@@ -408,10 +474,31 @@ struct ListDisplayPresentationView: View {
                             settleSelection()
                         }
                 )
-                .accessibilityAction(.escape) { dismiss() }
                 .accessibilityAction(named: LocalizedStringResource("Previous Item")) { move(by: -1) }
                 .accessibilityAction(named: LocalizedStringResource("Next Item")) { move(by: 1) }
-                .onAppear { publishSelection() }
+                .onKeyPress(.leftArrow) {
+                    move(by: -1)
+                    return .handled
+                }
+                .onKeyPress(.rightArrow) {
+                    move(by: 1)
+                    return .handled
+                }
+                .onKeyPress(.upArrow) {
+                    move(by: -1)
+                    return .handled
+                }
+                .onKeyPress(.downArrow) {
+                    move(by: 1)
+                    return .handled
+                }
+                .temporaryDismissControl { dismiss() }
+                .focusable()
+                .focused($hasKeyboardFocus)
+                .onAppear {
+                    hasKeyboardFocus = true
+                    publishSelection()
+                }
                 .task(id: selectedItemID) { publishSelection() }
         }
     }
@@ -443,7 +530,7 @@ struct ListDisplayPresentationView: View {
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(340))
             move(by: offset)
-            var transaction = Transaction(animation: nil)
+            let transaction = Transaction(animation: nil)
             withTransaction(transaction) {
                 dragProgress = 0
             }
@@ -465,8 +552,55 @@ struct ListDisplayPresentationView: View {
         ListDisplayState.shared.show(
             listName: listName,
             items: items,
-            selectedItemID: selectedItemID
+            selectedItemID: selectedItemID,
+            onSelect: { selectedItemID = $0 }
         )
+    }
+}
+
+struct TemporaryDismissControl: ViewModifier {
+    let onDismiss: () -> Void
+    @State private var isVisible = false
+    @State private var hideTask: Task<Void, Never>?
+
+    func body(content: Content) -> some View {
+        content
+            .overlay(alignment: .topTrailing) {
+                if isVisible {
+                    Button(LocalizedStringResource("Done")) {
+                        onDismiss()
+                    }
+                        .buttonStyle(.borderedProminent)
+                        .tint(.white.opacity(0.18))
+                        .foregroundStyle(.white)
+                        .padding()
+                        .transition(.opacity)
+                }
+            }
+            .simultaneousGesture(
+                TapGesture().onEnded { showTemporarily() }
+            )
+            .onKeyPress(.escape) {
+                onDismiss()
+                return .handled
+            }
+            .accessibilityAction(.escape) { onDismiss() }
+    }
+
+    private func showTemporarily() {
+        hideTask?.cancel()
+        withAnimation(.easeInOut(duration: 0.18)) { isVisible = true }
+        hideTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(4))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeInOut(duration: 0.18)) { isVisible = false }
+        }
+    }
+}
+
+extension View {
+    func temporaryDismissControl(onDismiss: @escaping () -> Void) -> some View {
+        modifier(TemporaryDismissControl(onDismiss: onDismiss))
     }
 }
 #endif

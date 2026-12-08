@@ -57,6 +57,100 @@ struct ListDisplayTests {
         #expect(last.adjacentItemID(offset: 1) == nil)
     }
 
+    @Test func overviewCentersSelectionAndKeepsValidRowsAtListEdges() {
+        let items = (1...7).map { item($0) }
+
+        let middle = ListDisplaySnapshot(listName: "Class", items: items, selectedItemID: "4")
+        let first = ListDisplaySnapshot(listName: "Class", items: items, selectedItemID: "1")
+        let last = ListDisplaySnapshot(listName: "Class", items: items, selectedItemID: "7")
+
+        #expect(middle.overviewItems(maximumCount: 5).map(\.id) == ["2", "3", "4", "5", "6"])
+        #expect(first.overviewItems(maximumCount: 5).map(\.id) == ["1", "2", "3", "4", "5"])
+        #expect(last.overviewItems(maximumCount: 5).map(\.id) == ["3", "4", "5", "6", "7"])
+    }
+
+    @Test func overviewShowsOnlyTheRowsAvailableInAShortList() {
+        let items = (1...3).map { item($0) }
+        let snapshot = ListDisplaySnapshot(listName: "Class", items: items, selectedItemID: "2")
+
+        #expect(snapshot.overviewItems(maximumCount: 5).map(\.id) == ["1", "2", "3"])
+    }
+
+    @Test func overviewDensityControlsRowsWithoutRequiringExactlyFive() {
+        #expect(OverviewRowSize.visibleRowCount(
+            availableHeight: 720,
+            size: .compact,
+            usesAccessibilitySizes: false
+        ) == 7)
+        #expect(OverviewRowSize.visibleRowCount(
+            availableHeight: 720,
+            size: .standard,
+            usesAccessibilitySizes: false
+        ) == 5)
+        #expect(OverviewRowSize.visibleRowCount(
+            availableHeight: 720,
+            size: .large,
+            usesAccessibilitySizes: false
+        ) == 4)
+        #expect(OverviewRowSize.visibleRowCount(
+            availableHeight: 500,
+            size: .standard,
+            usesAccessibilitySizes: true
+        ) == 3)
+    }
+
+    @Test @MainActor func displayStateForwardsOverviewSelectionToController() {
+        let items = (1...3).map { item($0) }
+        var selectedID: String?
+
+        ListDisplayState.shared.show(
+            listName: "Class",
+            items: items,
+            selectedItemID: "1",
+            onSelect: { selectedID = $0 }
+        )
+        ListDisplayState.shared.select(itemID: "3")
+
+        #expect(ListDisplayState.shared.snapshot?.selectedItemID == "3")
+        #expect(selectedID == "3")
+        ListDisplayState.shared.clear()
+    }
+
+    @Test func compactDanceDetailsUseTypeBarsAndSet() {
+        let summary = DanceSummary(
+            id: 1,
+            name: "Alpha Reel, The",
+            type: "Jig",
+            bars: 32,
+            shape: "L4",
+            devisor: "",
+            couples: 3
+        )
+
+        #expect(summary.listDisplayCompactDetails == "Jig · 32 bars · 3/4L")
+    }
+
+    @Test func presentationColorStorageAndContrastAreStable() throws {
+        let original = PresentationRGBA(red: 0.2, green: 0.4, blue: 0.8)
+        let restored = try #require(PresentationRGBA(storageValue: original.storageValue))
+
+        #expect(restored == original)
+        #expect(PresentationRGBA.white.contrastRatio(against: .black) > 20)
+        #expect(PresentationRGBA.white.contrastRatio(against: .white) == 1)
+    }
+
+    @Test func headingsDoNotRepeatTheirItemTypeInPresentation() throws {
+        let json = """
+        {"id": 10, "number": 1, "type": "H", "description": "After Tea",
+         "dance": null, "notes": null, "scratch": false, "time": 0, "recordings": []}
+        """
+        let item = try JSONDecoder().decode(DanceListItem.self, from: Data(json.utf8))
+
+        #expect(item.listDisplayItem.title == "After Tea")
+        #expect(item.listDisplayItem.kindLabel.isEmpty)
+        #expect(item.listDisplayItem.isHeading)
+    }
+
     @Test func publicItemsPreserveProgrammeRows() throws {
         let json = """
         {"id": 9, "number": 1, "type": "P", "description": "Tea break",

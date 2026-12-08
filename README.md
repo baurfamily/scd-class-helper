@@ -83,6 +83,8 @@ The app keeps two kinds of data in two different places:
 
 - The local dance database (a SQLite file) and downloaded dump (`Library/Caches/SCDClassHelper`).
 - Cached diagram images (cache directory).
+- List overview appearance preferences and an optional resized presentation
+  background image.
 - Settings and preferences.
 
 **Synced via your private iCloud (CloudKit, SwiftData), if you are signed in:**

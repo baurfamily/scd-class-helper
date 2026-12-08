@@ -17,6 +17,7 @@ struct DanceListDetailView: View {
     @State private var exportDocument: ExportDocument?
     @State private var showingShare = false
     @State private var showingListDisplay = false
+    @State private var showingListOverview = false
 
     @State private var list: DanceList?
     @State private var rawData: Data?
@@ -160,6 +161,13 @@ struct DanceListDetailView: View {
                         }
                         updateListDisplay(for: list)
                         showingListDisplay = true
+                    },
+                    onPresentOverview: list.listItems.isEmpty ? nil : {
+                        if selectedItemID == nil {
+                            selectedItemID = list.listItems.first?.listDisplayItemID
+                        }
+                        updateListDisplay(for: list)
+                        showingListOverview = true
                     }
                 )
             }
@@ -174,6 +182,13 @@ struct DanceListDetailView: View {
         #if os(iOS)
         .fullScreenCover(isPresented: $showingListDisplay) {
             ListDisplayPresentationView(
+                listName: list.name.decodingHTMLEntities,
+                items: list.listItems.map(\.listDisplayItem),
+                selectedItemID: $selectedItemID
+            )
+        }
+        .fullScreenCover(isPresented: $showingListOverview) {
+            ListOverviewPresentationView(
                 listName: list.name.decodingHTMLEntities,
                 items: list.listItems.map(\.listDisplayItem),
                 selectedItemID: $selectedItemID
@@ -198,7 +213,8 @@ struct DanceListDetailView: View {
         ListDisplayState.shared.show(
             listName: list.name.decodingHTMLEntities,
             items: list.listItems.map(\.listDisplayItem),
-            selectedItemID: selectedItemID
+            selectedItemID: selectedItemID,
+            onSelect: { selectedItemID = $0 }
         )
     }
 

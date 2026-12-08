@@ -5,6 +5,10 @@ enum ListDisplayWindow {
     static let id = "list-display"
 }
 
+enum ListOverviewWindow {
+    static let id = "list-overview"
+}
+
 @main struct SCDClassHelperApp: App {
     @State private var updater = DatabaseUpdater()
 
@@ -60,6 +64,10 @@ enum ListDisplayWindow {
             ListDisplayView()
         }
         .defaultSize(width: 1280, height: 720)
+        Window(LocalizedStringResource("Present Overview"), id: ListOverviewWindow.id) {
+            ListOverviewWindowView()
+        }
+        .defaultSize(width: 1280, height: 720)
         Settings {
             DatabaseSettingsView()
                 .environment(updater)
@@ -106,6 +114,9 @@ private struct AreaCommands: Commands {
                 .keyboardShortcut("0", modifiers: [.command, .option])
             Button(LocalizedStringResource("Show List Display"), systemImage: "tv") {
                 openWindow(id: ListDisplayWindow.id)
+            }
+            Button(LocalizedStringResource("Show Present Overview"), systemImage: "list.bullet.rectangle") {
+                openWindow(id: ListOverviewWindow.id)
             }
         }
     }

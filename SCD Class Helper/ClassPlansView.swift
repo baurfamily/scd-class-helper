@@ -448,6 +448,7 @@ struct ClassPlanView: View {
     @State private var exportDocument: ExportDocument?
     @State private var showingShare = false
     @State private var showingListDisplay = false
+    @State private var showingListOverview = false
     private var showsForm: Bool { editingDetails }
     @State private var textEntry: ClassPlanItem.Kind?
     @State private var enteredText = ""
@@ -501,6 +502,13 @@ struct ClassPlanView: View {
                         }
                         updateListDisplay()
                         showingListDisplay = true
+                    },
+                    onPresentOverview: displayItems.isEmpty ? nil : {
+                        if selectedItemID == nil {
+                            selectedItemID = displayItems.first?.id
+                        }
+                        updateListDisplay()
+                        showingListOverview = true
                     }
                 )
             }
@@ -549,6 +557,13 @@ struct ClassPlanView: View {
         #if os(iOS)
         .fullScreenCover(isPresented: $showingListDisplay) {
             ListDisplayPresentationView(
+                listName: plan.name,
+                items: displayItems,
+                selectedItemID: $selectedItemID
+            )
+        }
+        .fullScreenCover(isPresented: $showingListOverview) {
+            ListOverviewPresentationView(
                 listName: plan.name,
                 items: displayItems,
                 selectedItemID: $selectedItemID
@@ -606,7 +621,8 @@ struct ClassPlanView: View {
         ListDisplayState.shared.show(
             listName: plan.name,
             items: displayItems,
-            selectedItemID: selectedItemID
+            selectedItemID: selectedItemID,
+            onSelect: { selectedItemID = $0 }
         )
     }
 
