@@ -9,7 +9,35 @@ import AppKit
 import UIKit
 #endif
 
-nonisolated enum OverviewRowSize: String, CaseIterable, Identifiable {
+nonisolated enum PresentationMode: String, CaseIterable, Codable, Identifiable {
+    case focused
+    case overview
+
+    var id: String { rawValue }
+
+    var label: LocalizedStringResource {
+        switch self {
+        case .focused: "Focused View"
+        case .overview: "List View"
+        }
+    }
+}
+
+nonisolated enum PresentationDestination: String, Codable, Identifiable {
+    case thisDevice
+    case externalDisplay
+    case window
+
+    var id: String { rawValue }
+}
+
+nonisolated enum PresentationImageSource: String, Codable {
+    case appDefault
+    case custom
+    case none
+}
+
+nonisolated enum OverviewRowSize: String, CaseIterable, Codable, Identifiable {
     case compact
     case standard
     case large
@@ -51,7 +79,7 @@ nonisolated enum OverviewRowSize: String, CaseIterable, Identifiable {
     }
 }
 
-nonisolated struct PresentationRGBA: Hashable {
+nonisolated struct PresentationRGBA: Hashable, Codable {
     let red: Double
     let green: Double
     let blue: Double
@@ -131,15 +159,48 @@ nonisolated struct PresentationRGBA: Hashable {
     }
 }
 
+nonisolated struct ListPresentationConfiguration: Codable, Hashable, Equatable {
+    var mode: PresentationMode
+    var destination: PresentationDestination
+    var rowSize: OverviewRowSize
+    var backgroundColor: PresentationRGBA
+    var fontColor: PresentationRGBA
+    var imageSource: PresentationImageSource
+
+    @MainActor static func defaults(
+        from preferences: OverviewPresentationPreferences,
+        destination: PresentationDestination
+    ) -> ListPresentationConfiguration {
+        ListPresentationConfiguration(
+            mode: preferences.mode,
+            destination: destination,
+            rowSize: preferences.rowSize,
+            backgroundColor: preferences.backgroundColor,
+            fontColor: preferences.fontColor,
+            imageSource: preferences.backgroundImageURL == nil ? .none : .appDefault
+        )
+    }
+}
+
+nonisolated struct PresentationAppearance: Equatable {
+    let rowSize: OverviewRowSize
+    let backgroundColor: PresentationRGBA
+    let fontColor: PresentationRGBA
+    let backgroundImageURL: URL?
+    let backgroundImageRevision: Int
+}
+
 @MainActor
 @Observable
 final class OverviewPresentationPreferences {
     static let shared = OverviewPresentationPreferences()
 
     static let rowSizeKey = "overviewPresentation.rowSize"
+    static let modeKey = "overviewPresentation.mode"
     static let backgroundColorKey = "overviewPresentation.backgroundColor"
     static let fontColorKey = "overviewPresentation.fontColor"
 
+    private(set) var mode: PresentationMode
     private(set) var rowSize: OverviewRowSize
     private(set) var backgroundColor: PresentationRGBA
     private(set) var fontColor: PresentationRGBA
@@ -147,6 +208,8 @@ final class OverviewPresentationPreferences {
 
     private init(defaults: UserDefaults = .standard) {
         let storedSize = defaults.string(forKey: Self.rowSizeKey)
+        mode = defaults.string(forKey: Self.modeKey)
+            .flatMap(PresentationMode.init(rawValue:)) ?? .focused
         rowSize = storedSize.flatMap(OverviewRowSize.init(rawValue:)) ?? .standard
         backgroundColor = defaults.string(forKey: Self.backgroundColorKey)
             .flatMap(PresentationRGBA.init(storageValue:)) ?? .black
@@ -160,9 +223,24 @@ final class OverviewPresentationPreferences {
             : nil
     }
 
+    var presentationAppearance: PresentationAppearance {
+        PresentationAppearance(
+            rowSize: rowSize,
+            backgroundColor: backgroundColor,
+            fontColor: fontColor,
+            backgroundImageURL: backgroundImageURL,
+            backgroundImageRevision: backgroundImageRevision
+        )
+    }
+
     func setRowSize(_ size: OverviewRowSize) {
         rowSize = size
         UserDefaults.standard.set(size.rawValue, forKey: Self.rowSizeKey)
+    }
+
+    func setMode(_ mode: PresentationMode) {
+        self.mode = mode
+        UserDefaults.standard.set(mode.rawValue, forKey: Self.modeKey)
     }
 
     func setBackgroundColor(_ color: Color) -> Bool {
@@ -186,47 +264,7 @@ final class OverviewPresentationPreferences {
         guard fontColor.contrastRatio(against: brightestAfterScrim) >= 4.5 else {
             throw OverviewImageError.lowContrast
         }
-        let securityAccess = url.startAccessingSecurityScopedResource()
-        defer { if securityAccess { url.stopAccessingSecurityScopedResource() } }
-
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-              let image = CGImageSourceCreateThumbnailAtIndex(
-                source,
-                0,
-                [
-                    kCGImageSourceCreateThumbnailFromImageAlways: true,
-                    kCGImageSourceThumbnailMaxPixelSize: 3840,
-                    kCGImageSourceCreateThumbnailWithTransform: true
-                ] as CFDictionary
-              ) else {
-            throw OverviewImageError.invalidImage
-        }
-
-        let directory = Self.backgroundImageURL.deletingLastPathComponent()
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let temporary = directory.appending(path: "overview-background-\(UUID().uuidString).jpg")
-        defer { try? FileManager.default.removeItem(at: temporary) }
-        guard let destination = CGImageDestinationCreateWithURL(
-            temporary as CFURL,
-            UTType.jpeg.identifier as CFString,
-            1,
-            nil
-        ) else {
-            throw OverviewImageError.invalidImage
-        }
-        CGImageDestinationAddImage(
-            destination,
-            image,
-            [kCGImageDestinationLossyCompressionQuality: 0.82] as CFDictionary
-        )
-        guard CGImageDestinationFinalize(destination) else {
-            throw OverviewImageError.invalidImage
-        }
-        if FileManager.default.fileExists(atPath: Self.backgroundImageURL.path(percentEncoded: false)) {
-            _ = try FileManager.default.replaceItemAt(Self.backgroundImageURL, withItemAt: temporary)
-        } else {
-            try FileManager.default.moveItem(at: temporary, to: Self.backgroundImageURL)
-        }
+        try writePresentationImage(from: url, to: Self.backgroundImageURL)
         backgroundImageRevision += 1
     }
 
@@ -241,10 +279,12 @@ final class OverviewPresentationPreferences {
     }
 
     func reset() {
+        mode = .focused
         rowSize = .standard
         backgroundColor = .black
         fontColor = .white
         UserDefaults.standard.set(rowSize.rawValue, forKey: Self.rowSizeKey)
+        UserDefaults.standard.set(mode.rawValue, forKey: Self.modeKey)
         UserDefaults.standard.set(backgroundColor.storageValue, forKey: Self.backgroundColorKey)
         UserDefaults.standard.set(fontColor.storageValue, forKey: Self.fontColorKey)
         if let backgroundImageURL {
@@ -268,6 +308,232 @@ final class OverviewPresentationPreferences {
     private static var backgroundImageURL: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appending(path: "SCDClassHelper/Presentation/overview-background.jpg")
+    }
+}
+
+@MainActor
+final class ListPresentationConfigurationStore {
+    static let shared = ListPresentationConfigurationStore()
+
+    private let defaults = UserDefaults.standard
+    private let fileManager = FileManager.default
+
+    private init() {}
+
+    func configuration(
+        for listKey: String,
+        destination: PresentationDestination
+    ) -> ListPresentationConfiguration {
+        guard let data = defaults.data(forKey: defaultsKey(for: listKey)),
+              var configuration = try? JSONDecoder().decode(ListPresentationConfiguration.self, from: data) else {
+            return .defaults(from: OverviewPresentationPreferences.shared, destination: destination)
+        }
+        #if os(macOS)
+        configuration.destination = .window
+        #else
+        if configuration.destination == .window {
+            configuration.destination = .thisDevice
+        }
+        #endif
+        if configuration.destination == .externalDisplay,
+           !ExternalDisplayManager.shared.isAvailable {
+            configuration.destination = destination
+        }
+        return configuration
+    }
+
+    func save(_ configuration: ListPresentationConfiguration, for listKey: String) {
+        guard let data = try? JSONEncoder().encode(configuration) else { return }
+        defaults.set(data, forKey: defaultsKey(for: listKey))
+    }
+
+    func removeConfiguration(for listKey: String) {
+        defaults.removeObject(forKey: defaultsKey(for: listKey))
+        try? removeBackgroundImage(for: listKey)
+    }
+
+    func appearance(
+        for configuration: ListPresentationConfiguration,
+        listKey: String
+    ) -> PresentationAppearance {
+        let imageURL: URL?
+        let imageRevision: Int
+        switch configuration.imageSource {
+        case .appDefault:
+            imageURL = OverviewPresentationPreferences.shared.backgroundImageURL
+            imageRevision = OverviewPresentationPreferences.shared.backgroundImageRevision
+        case .custom:
+            let customURL = customImageURL(for: listKey)
+            imageURL = fileManager.fileExists(atPath: customURL.path(percentEncoded: false))
+                ? customImageURL(for: listKey)
+                : nil
+            imageRevision = imageURL
+                .flatMap { try? $0.resourceValues(forKeys: [.contentModificationDateKey]) }
+                .flatMap(\.contentModificationDate)
+                .map { Int($0.timeIntervalSinceReferenceDate) } ?? 0
+        case .none:
+            imageURL = nil
+            imageRevision = 0
+        }
+        return PresentationAppearance(
+            rowSize: configuration.rowSize,
+            backgroundColor: configuration.backgroundColor,
+            fontColor: configuration.fontColor,
+            backgroundImageURL: imageURL,
+            backgroundImageRevision: imageRevision
+        )
+    }
+
+    func importBackgroundImage(from url: URL, for listKey: String) throws {
+        try writePresentationImage(from: url, to: customImageURL(for: listKey))
+    }
+
+    func removeBackgroundImage(for listKey: String) throws {
+        let url = customImageURL(for: listKey)
+        if fileManager.fileExists(atPath: url.path(percentEncoded: false)) {
+            try fileManager.removeItem(at: url)
+        }
+    }
+
+    func resetDefaults(
+        for listKey: String,
+        destination: PresentationDestination
+    ) -> ListPresentationConfiguration {
+        try? removeBackgroundImage(for: listKey)
+        let configuration = ListPresentationConfiguration.defaults(
+            from: OverviewPresentationPreferences.shared,
+            destination: destination
+        )
+        save(configuration, for: listKey)
+        return configuration
+    }
+
+    private func defaultsKey(for listKey: String) -> String {
+        "listPresentation.configuration.\(listKey)"
+    }
+
+    private func customImageURL(for listKey: String) -> URL {
+        let encoded = Data(listKey.utf8).base64EncodedString()
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "=", with: "")
+        return presentationDirectory
+            .appending(path: encoded.isEmpty ? "list" : encoded)
+            .appendingPathExtension("jpg")
+    }
+
+    private var presentationDirectory: URL {
+        fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appending(path: "SCDClassHelper/Presentation/Lists", directoryHint: .isDirectory)
+    }
+}
+
+@MainActor
+@Observable
+final class ListPresentationSession {
+    static let shared = ListPresentationSession()
+
+    private(set) var listKey: String?
+    private(set) var mode = PresentationMode.focused
+    private(set) var destination: PresentationDestination?
+    private(set) var appearance: PresentationAppearance?
+
+    private init() {}
+
+    func start(
+        listKey: String,
+        mode: PresentationMode,
+        destination: PresentationDestination,
+        appearance: PresentationAppearance
+    ) {
+        self.listKey = listKey
+        self.mode = mode
+        self.destination = destination
+        self.appearance = appearance
+        ExternalDisplayManager.shared.setPresenting(destination == .externalDisplay)
+    }
+
+    func update(
+        mode: PresentationMode,
+        appearance: PresentationAppearance
+    ) {
+        self.mode = mode
+        self.appearance = appearance
+    }
+
+    func followIfActive(listKey: String) {
+        guard let destination,
+              destination == .externalDisplay || destination == .window,
+              self.listKey != listKey else { return }
+        let configuration = ListPresentationConfigurationStore.shared.configuration(
+            for: listKey,
+            destination: destination
+        )
+        self.listKey = listKey
+        mode = configuration.mode
+        appearance = ListPresentationConfigurationStore.shared.appearance(
+            for: configuration,
+            listKey: listKey
+        )
+    }
+
+    func isActive(for listKey: String) -> Bool {
+        self.listKey == listKey && destination != nil
+    }
+
+    var isActive: Bool { destination != nil }
+
+    func stop() {
+        destination = nil
+        listKey = nil
+        appearance = nil
+        ExternalDisplayManager.shared.setPresenting(false)
+    }
+}
+
+@MainActor
+private func writePresentationImage(from sourceURL: URL, to destinationURL: URL) throws {
+    let securityAccess = sourceURL.startAccessingSecurityScopedResource()
+    defer { if securityAccess { sourceURL.stopAccessingSecurityScopedResource() } }
+
+    guard let source = CGImageSourceCreateWithURL(sourceURL as CFURL, nil),
+          let image = CGImageSourceCreateThumbnailAtIndex(
+            source,
+            0,
+            [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceThumbnailMaxPixelSize: 3840,
+                kCGImageSourceCreateThumbnailWithTransform: true
+            ] as CFDictionary
+          ) else {
+        throw OverviewImageError.invalidImage
+    }
+
+    let fileManager = FileManager.default
+    let directory = destinationURL.deletingLastPathComponent()
+    try fileManager.createDirectory(at: directory, withIntermediateDirectories: true)
+    let temporary = directory.appending(path: "overview-background-\(UUID().uuidString).jpg")
+    defer { try? fileManager.removeItem(at: temporary) }
+    guard let destination = CGImageDestinationCreateWithURL(
+        temporary as CFURL,
+        UTType.jpeg.identifier as CFString,
+        1,
+        nil
+    ) else {
+        throw OverviewImageError.invalidImage
+    }
+    CGImageDestinationAddImage(
+        destination,
+        image,
+        [kCGImageDestinationLossyCompressionQuality: 0.82] as CFDictionary
+    )
+    guard CGImageDestinationFinalize(destination) else {
+        throw OverviewImageError.invalidImage
+    }
+    if fileManager.fileExists(atPath: destinationURL.path(percentEncoded: false)) {
+        _ = try fileManager.replaceItemAt(destinationURL, withItemAt: temporary)
+    } else {
+        try fileManager.moveItem(at: temporary, to: destinationURL)
     }
 }
 

@@ -202,7 +202,13 @@ extension DanceListItem {
 struct ListDisplayView: View {
     var sequenceProgress: CGFloat = 0
     @State private var state = ListDisplayState.shared
+    @State private var session = ListPresentationSession.shared
+    @State private var preferences = OverviewPresentationPreferences.shared
     @State private var focusedHeight: CGFloat = 0
+
+    private var appearance: PresentationAppearance {
+        session.appearance ?? preferences.presentationAppearance
+    }
 
     var body: some View {
         Group {
@@ -227,7 +233,7 @@ struct ListDisplayView: View {
             ZStack(alignment: .topLeading) {
                 Text(snapshot.listName)
                     .font(.system(size: min(geometry.size.height * 0.045, 42), weight: .medium))
-                    .foregroundStyle(.white.opacity(0.72))
+                    .foregroundStyle(appearance.fontColor.color.opacity(0.72))
                     .lineLimit(2)
                     .minimumScaleFactor(0.65)
                     .padding(.horizontal, geometry.size.width * 0.055)
@@ -251,7 +257,7 @@ struct ListDisplayView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color.black)
+            .background { PresentationBackgroundView(appearance: appearance) }
             .clipped()
         }
     }
@@ -337,13 +343,13 @@ struct ListDisplayView: View {
             if !item.details.isEmpty {
                 Text(item.details)
                     .font(.system(size: 32, weight: .regular, design: .rounded))
-                    .foregroundStyle(.white.opacity(isCurrent ? 0.78 : 0.63))
+                    .foregroundStyle(appearance.fontColor.color.opacity(isCurrent ? 0.78 : 0.63))
                     .lineLimit(3)
                     .minimumScaleFactor(0.7)
             } else if !item.kindLabel.isEmpty {
                 Text(item.kindLabel)
                     .font(.system(size: 27, weight: .regular, design: .rounded))
-                    .foregroundStyle(.white.opacity(0.6))
+                    .foregroundStyle(appearance.fontColor.color.opacity(0.6))
             }
         }
         .padding(.leading, item.typeColor == nil ? 0 : (isCurrent ? 23 : 20))
@@ -371,15 +377,18 @@ struct ListDisplayView: View {
         .background {
             RoundedRectangle(cornerRadius: 26, style: .continuous)
                 .fill(isCurrent
-                      ? AnyShapeStyle(Color(white: 0.13))
-                      : AnyShapeStyle(.regularMaterial.opacity(0.16)))
+                      ? AnyShapeStyle(appearance.fontColor.color.opacity(0.13))
+                      : AnyShapeStyle(appearance.fontColor.color.opacity(0.055)))
                 .overlay {
                     RoundedRectangle(cornerRadius: 26, style: .continuous)
-                        .stroke(.white.opacity(isCurrent ? 0.17 : 0.1), lineWidth: 1)
+                        .stroke(
+                            appearance.fontColor.color.opacity(isCurrent ? 0.22 : 0.1),
+                            lineWidth: 1
+                        )
                 }
         }
 
-        .foregroundStyle(.white.opacity(0.45 + prominence * 0.55))
+        .foregroundStyle(appearance.fontColor.color.opacity(0.45 + prominence * 0.55))
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilityText(for: item))
         .scaleEffect(scale)
@@ -397,6 +406,43 @@ struct ListDisplayView: View {
 
     private func accessibilityText(for item: ListDisplayItem) -> String {
         [item.kindLabel, item.title, item.details].filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+}
+
+struct PresentationBackgroundView: View {
+    let appearance: PresentationAppearance
+
+    var body: some View {
+        ZStack {
+            appearance.backgroundColor.color
+            if let imageURL = appearance.backgroundImageURL {
+                AsyncImage(url: imageURL) { phase in
+                    if let image = phase.image {
+                        image
+                            .resizable()
+                            .scaledToFill()
+                    }
+                }
+                .id("\(imageURL.path)-\(appearance.backgroundImageRevision)")
+                .transition(.opacity)
+                Color.black.opacity(0.82)
+            }
+        }
+        .clipped()
+        .ignoresSafeArea()
+    }
+}
+
+struct ListPresentationContentView: View {
+    @State private var session = ListPresentationSession.shared
+
+    var body: some View {
+        switch session.mode {
+        case .focused:
+            ListDisplayView()
+        case .overview:
+            ListOverviewView()
+        }
     }
 }
 
@@ -430,6 +476,30 @@ private struct BillboardSize: ViewModifier {
 }
 
 #if os(iOS)
+struct ListPresentationOnDeviceView: View {
+    let mode: PresentationMode
+    let listName: String
+    let items: [ListDisplayItem]
+    @Binding var selectedItemID: String?
+
+    var body: some View {
+        switch mode {
+        case .focused:
+            ListDisplayPresentationView(
+                listName: listName,
+                items: items,
+                selectedItemID: $selectedItemID
+            )
+        case .overview:
+            ListOverviewPresentationView(
+                listName: listName,
+                items: items,
+                selectedItemID: $selectedItemID
+            )
+        }
+    }
+}
+
 struct ListDisplayPresentationView: View {
     let listName: String
     let items: [ListDisplayItem]

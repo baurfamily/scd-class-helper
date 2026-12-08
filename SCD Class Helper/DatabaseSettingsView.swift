@@ -193,7 +193,7 @@ struct DatabaseSettingsView: View {
                         overviewPresentationPage
                     } label: {
                         Label(
-                            LocalizedStringResource("Overview Appearance"),
+                            LocalizedStringResource("Presentation Appearance"),
                             systemImage: "paintpalette"
                         )
                     }
@@ -218,6 +218,22 @@ struct DatabaseSettingsView: View {
 
     private var overviewPresentationPage: some View {
         List {
+            Section {
+                Picker(
+                    LocalizedStringResource("Default Presentation"),
+                    selection: Binding(
+                        get: { overviewPreferences.mode },
+                        set: { overviewPreferences.setMode($0) }
+                    )
+                ) {
+                    ForEach(PresentationMode.allCases) { mode in
+                        Text(mode.label).tag(mode)
+                    }
+                }
+            } header: {
+                Text(LocalizedStringResource("Default Layout"))
+            }
+
             Section {
                 Picker(
                     LocalizedStringResource("Row Size"),
@@ -310,7 +326,7 @@ struct DatabaseSettingsView: View {
                 Text(LocalizedStringResource("Stored only on this device and never included in a shared or exported list."))
             }
         }
-        .navigationTitle(LocalizedStringResource("Overview Appearance"))
+        .navigationTitle(LocalizedStringResource("Presentation Appearance"))
     }
 
     private var attributionText: some View {

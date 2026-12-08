@@ -33,6 +33,7 @@ final class ClassPlan {
     var notes: String = ""
     var createdAt: Date = Date.now
     var kindRaw: String = ListKind.class.rawValue
+    var presentationKey: String = ""
 
     var kind: ListKind {
         get { ListKind(rawValue: kindRaw) ?? .unknown }
@@ -50,6 +51,11 @@ final class ClassPlan {
         self.date = date
         self.notes = notes
         self.createdAt = .now
+        self.presentationKey = UUID().uuidString
+    }
+
+    func ensurePresentationKey() {
+        if presentationKey.isEmpty { presentationKey = UUID().uuidString }
     }
 
     /// An editable local copy of a public list.

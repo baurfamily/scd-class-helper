@@ -13,6 +13,9 @@ See the [privacy policy](PRIVACY.md) for how SCD Class Helper handles data on iO
 - Browse public lists from the Strathspey Lists API and save copies.
 - Subscribe to a list owner's username to see lists they publish later (existing lists are only added if you choose). Subscribed lists appear in their own tab: a filled bookmark means you saved it, an outline means it arrived through the subscription, and you can remove any that you don't want. Subscriptions check Strathspey when the tab opens (at most every 15 minutes) or on pull to refresh.
 - Summaries per list: cribs, diagrams, intensity, and books needed. Each can be shared or printed as a PDF.
+- Present focused or list-overview audience displays with per-list appearance
+  settings. iPad can use a separate external-display scene while keeping dance
+  details on the controller.
 - Match recordings to Apple Music and play them in the app.
 - Dance types are color coded: green jigs, red reels/hornpipes, blue strathspeys, purple medleys, orange waltzes/marches.
 
@@ -83,8 +86,8 @@ The app keeps two kinds of data in two different places:
 
 - The local dance database (a SQLite file) and downloaded dump (`Library/Caches/SCDClassHelper`).
 - Cached diagram images (cache directory).
-- List overview appearance preferences and an optional resized presentation
-  background image.
+- Presentation appearance defaults and per-list presentation configuration,
+  plus optional resized presentation background images.
 - Settings and preferences.
 
 **Synced via your private iCloud (CloudKit, SwiftData), if you are signed in:**

@@ -7,14 +7,19 @@ struct ListOverviewView: View {
     var verticalOffset: CGFloat = 0
     @State private var state = ListDisplayState.shared
     @State private var preferences = OverviewPresentationPreferences.shared
+    @State private var session = ListPresentationSession.shared
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var appearance: PresentationAppearance {
+        session.appearance ?? preferences.presentationAppearance
+    }
 
     var body: some View {
         GeometryReader { geometry in
             if let snapshot = state.snapshot {
                 content(snapshot, size: geometry.size)
             } else {
-                preferences.backgroundColor.color
+                appearance.backgroundColor.color
                     .ignoresSafeArea()
             }
         }
@@ -27,31 +32,20 @@ struct ListOverviewView: View {
         let rowAreaHeight = max(180, size.height - headerHeight - 72)
         let visibleCount = OverviewRowSize.visibleRowCount(
             availableHeight: rowAreaHeight,
-            size: preferences.rowSize,
+            size: appearance.rowSize,
             usesAccessibilitySizes: dynamicTypeSize.isAccessibilitySize
         )
         let visibleItems = snapshot.overviewItems(maximumCount: visibleCount)
         let rowHeight = visibleItems.isEmpty ? 0 : (rowAreaHeight - 16 * CGFloat(max(0, visibleItems.count - 1))) / CGFloat(visibleItems.count)
 
         ZStack {
-            preferences.backgroundColor.color
-            if let imageURL = preferences.backgroundImageURL {
-                AsyncImage(url: imageURL) { phase in
-                    if let image = phase.image {
-                        image
-                            .resizable()
-                            .scaledToFill()
-                    }
-                }
-                .id(preferences.backgroundImageRevision)
-                Color.black.opacity(0.82)
-            }
+            PresentationBackgroundView(appearance: appearance)
 
             VStack(alignment: .leading, spacing: 24) {
                 Text(snapshot.listName)
                     .font(.system(size: min(max(size.height * 0.04, 28), 42), weight: .medium, design: .rounded))
                     .minimumScaleFactor(0.65)
-                    .foregroundStyle(preferences.fontColor.color.opacity(0.74))
+                    .foregroundStyle(appearance.fontColor.color.opacity(0.74))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .frame(height: headerHeight - 20, alignment: .topLeading)
 
@@ -78,7 +72,7 @@ struct ListOverviewView: View {
             .padding(.vertical, 36)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
-        .foregroundStyle(preferences.fontColor.color)
+        .foregroundStyle(appearance.fontColor.color)
         .ignoresSafeArea()
         .accessibilityElement(children: .contain)
     }
@@ -140,11 +134,11 @@ struct ListOverviewView: View {
         .frame(maxWidth: .infinity, minHeight: rowHeight, maxHeight: rowHeight, alignment: .leading)
         .background {
             RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(preferences.fontColor.color.opacity(isSelected ? 0.15 : 0.055))
+                .fill(appearance.fontColor.color.opacity(isSelected ? 0.15 : 0.055))
                 .overlay {
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
                         .stroke(
-                            preferences.fontColor.color.opacity(isSelected ? 0.78 : 0.1),
+                            appearance.fontColor.color.opacity(isSelected ? 0.78 : 0.1),
                             lineWidth: isSelected ? 2.5 : 1
                         )
                 }
@@ -229,6 +223,14 @@ struct ListOverviewPresentationView: View {
                 move(by: 1)
                 return .handled
             }
+            .onKeyPress(.leftArrow) {
+                move(by: -1)
+                return .handled
+            }
+            .onKeyPress(.rightArrow) {
+                move(by: 1)
+                return .handled
+            }
             .focusable()
             .focused($hasKeyboardFocus)
             .onAppear {
@@ -296,14 +298,14 @@ struct ListOverviewPresentationView: View {
 #endif
 
 #if os(macOS)
-struct ListOverviewWindowView: View {
+struct ListPresentationWindowView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var state = ListDisplayState.shared
     @State private var wheelMonitor = OverviewWheelMonitor()
     @FocusState private var hasKeyboardFocus: Bool
 
     var body: some View {
-        ListOverviewView()
+        ListPresentationContentView()
             .background {
                 OverviewWindowReader { wheelMonitor.window = $0 }
             }
@@ -329,6 +331,9 @@ struct ListOverviewWindowView: View {
             }
             .onDisappear {
                 wheelMonitor.stop()
+                if ListPresentationSession.shared.destination == .window {
+                    ListPresentationSession.shared.stop()
+                }
             }
     }
 

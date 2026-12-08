@@ -116,6 +116,86 @@ struct ListDisplayTests {
         ListDisplayState.shared.clear()
     }
 
+    @Test @MainActor func presentationSessionUsesTheSameConfigurationAcrossSurfaces() {
+        let appearance = PresentationAppearance(
+            rowSize: .large,
+            backgroundColor: .black,
+            fontColor: .white,
+            backgroundImageURL: nil,
+            backgroundImageRevision: 0
+        )
+        let session = ListPresentationSession.shared
+        session.start(
+            listKey: "plan:test",
+            mode: .overview,
+            destination: .externalDisplay,
+            appearance: appearance
+        )
+
+        #expect(session.isActive(for: "plan:test"))
+        #expect(session.mode == .overview)
+        #expect(session.destination == .externalDisplay)
+        #expect(session.appearance == appearance)
+
+        session.update(mode: .focused, appearance: appearance)
+        #expect(session.mode == .focused)
+        session.stop()
+        #expect(!session.isActive(for: "plan:test"))
+    }
+
+    @Test @MainActor func externalPresentationFollowsAnOpenedList() {
+        let appearance = PresentationAppearance(
+            rowSize: .standard,
+            backgroundColor: .black,
+            fontColor: .white,
+            backgroundImageURL: nil,
+            backgroundImageRevision: 0
+        )
+        let session = ListPresentationSession.shared
+        let newKey = "test:\(UUID().uuidString)"
+        session.start(
+            listKey: "plan:old",
+            mode: .focused,
+            destination: .externalDisplay,
+            appearance: appearance
+        )
+
+        session.followIfActive(listKey: newKey)
+
+        #expect(session.isActive(for: newKey))
+        #expect(session.destination == .externalDisplay)
+        session.stop()
+        ListPresentationConfigurationStore.shared.removeConfiguration(for: newKey)
+    }
+
+    @Test @MainActor func listPresentationConfigurationDefaultsCanBeStoredPerList() {
+        let store = ListPresentationConfigurationStore.shared
+        let key = "test:\(UUID().uuidString)"
+        var configuration = store.configuration(for: key, destination: .thisDevice)
+        configuration.mode = .overview
+        configuration.rowSize = .compact
+        configuration.fontColor = .white
+        configuration.backgroundColor = .black
+
+        store.save(configuration, for: key)
+
+        #expect(store.configuration(for: key, destination: .thisDevice) == configuration)
+        store.removeConfiguration(for: key)
+    }
+
+    @Test @MainActor func classPlanHasStablePresentationIdentity() {
+        let plan = ClassPlan(name: "Friday Class")
+        let original = plan.presentationKey
+        plan.presentationKey = ""
+        plan.ensurePresentationKey()
+        let generated = plan.presentationKey
+        plan.ensurePresentationKey()
+
+        #expect(!original.isEmpty)
+        #expect(!generated.isEmpty)
+        #expect(plan.presentationKey == generated)
+    }
+
     @Test func compactDanceDetailsUseFormatCode() {
         let summary = DanceSummary(
             id: 1,

@@ -262,7 +262,11 @@ struct ClassPlansView: View {
                 .onDelete { offsets in
                     for index in offsets {
                         switch entries[index] {
-                        case .plan(let plan): modelContext.delete(plan)
+                        case .plan(let plan):
+                            ListPresentationConfigurationStore.shared.removeConfiguration(
+                                for: plan.presentationKey
+                            )
+                            modelContext.delete(plan)
                         case .saved(let saved): modelContext.delete(saved)
                         case .subscribed(let list): list.isDismissed = true
                         }
@@ -447,8 +451,11 @@ struct ClassPlanView: View {
     @State private var editingDetails = false
     @State private var exportDocument: ExportDocument?
     @State private var showingShare = false
-    @State private var showingListDisplay = false
-    @State private var showingListOverview = false
+    @State private var showingPresentationConfiguration = false
+    @State private var presentingOnDeviceMode: PresentationMode?
+    @State private var pendingOnDeviceMode: PresentationMode?
+    @State private var presentationSession = ListPresentationSession.shared
+    @Environment(\.openWindow) private var openWindow
     private var showsForm: Bool { editingDetails }
     @State private var textEntry: ClassPlanItem.Kind?
     @State private var enteredText = ""
@@ -501,15 +508,9 @@ struct ClassPlanView: View {
                             selectedItemID = displayItems.first?.id
                         }
                         updateListDisplay()
-                        showingListDisplay = true
+                        showingPresentationConfiguration = true
                     },
-                    onPresentOverview: displayItems.isEmpty ? nil : {
-                        if selectedItemID == nil {
-                            selectedItemID = displayItems.first?.id
-                        }
-                        updateListDisplay()
-                        showingListOverview = true
-                    }
+                    presentationIsActive: presentationSession.isActive(for: plan.presentationKey)
                 )
             }
         }
@@ -554,16 +555,24 @@ struct ClassPlanView: View {
         }
         .exportDataFile(document: $exportDocument, filename: plan.name)
         .sheet(isPresented: $showingShare) { ShareListSheet(share: ListShare(plan: plan)) }
-        #if os(iOS)
-        .fullScreenCover(isPresented: $showingListDisplay) {
-            ListDisplayPresentationView(
+        .sheet(
+            isPresented: $showingPresentationConfiguration,
+            onDismiss: launchPendingPresentation
+        ) {
+            ListPresentationConfigurationView(
                 listName: plan.name,
-                items: displayItems,
-                selectedItemID: $selectedItemID
+                listKey: plan.presentationKey,
+                onStart: startPresentation
             )
         }
-        .fullScreenCover(isPresented: $showingListOverview) {
-            ListOverviewPresentationView(
+        #if os(iOS)
+        .fullScreenCover(item: $presentingOnDeviceMode, onDismiss: {
+            if presentationSession.destination == .thisDevice {
+                presentationSession.stop()
+            }
+        }) { mode in
+            ListPresentationOnDeviceView(
+                mode: mode,
                 listName: plan.name,
                 items: displayItems,
                 selectedItemID: $selectedItemID
@@ -571,12 +580,23 @@ struct ClassPlanView: View {
         }
         #endif
         .task {
+            plan.ensurePresentationKey()
             plan.itemList.forEach { $0.ensureItemKey() }
+            if presentationSession.destination == .externalDisplay ||
+                presentationSession.destination == .window {
+                selectedItemID = selectedItemID ?? displayItems.first?.id
+            }
             syncSelectedItem()
         }
         .onChange(of: selectedItemID) { updateSelectedItem() }
         .onChange(of: selectedDance) { syncSelectedItem() }
         .onChange(of: displayItems) { updateListDisplay() }
+        #if os(iOS)
+        .onKeyPress(.leftArrow) { stepExternalPresentation(by: -1) }
+        .onKeyPress(.upArrow) { stepExternalPresentation(by: -1) }
+        .onKeyPress(.rightArrow) { stepExternalPresentation(by: 1) }
+        .onKeyPress(.downArrow) { stepExternalPresentation(by: 1) }
+        #endif
         .sheet(item: $pickerKind) { kind in
             DancePickerView { plan.append(ClassPlanItem(dance: $0, kind: kind)) }
         }
@@ -600,6 +620,27 @@ struct ClassPlanView: View {
         plan.sortedItems.map(\.listDisplayItem)
     }
 
+    private func startPresentation(_ start: ListPresentationStart) {
+        switch start.destination {
+        case .thisDevice:
+            #if os(iOS)
+            pendingOnDeviceMode = start.mode
+            #endif
+        case .window:
+            #if os(macOS)
+            openWindow(id: ListPresentationWindow.id)
+            #endif
+        case .externalDisplay:
+            break
+        }
+    }
+
+    private func launchPendingPresentation() {
+        guard let pendingOnDeviceMode else { return }
+        presentingOnDeviceMode = pendingOnDeviceMode
+        self.pendingOnDeviceMode = nil
+    }
+
     private func updateSelectedItem() {
         guard let selectedItemID,
               let item = plan.sortedItems.first(where: { $0.listDisplayItemID == selectedItemID }) else {
@@ -618,6 +659,7 @@ struct ClassPlanView: View {
     }
 
     private func updateListDisplay() {
+        presentationSession.followIfActive(listKey: plan.presentationKey)
         ListDisplayState.shared.show(
             listName: plan.name,
             items: displayItems,
@@ -625,6 +667,24 @@ struct ClassPlanView: View {
             onSelect: { selectedItemID = $0 }
         )
     }
+
+    #if os(iOS)
+    private func stepExternalPresentation(by offset: Int) -> KeyPress.Result {
+        guard presentationSession.destination == .externalDisplay,
+              let selectedItemID else {
+            return .ignored
+        }
+        let snapshot = ListDisplaySnapshot(
+            listName: plan.name,
+            items: displayItems,
+            selectedItemID: selectedItemID
+        )
+        guard let adjacent = snapshot.adjacentItemID(offset: offset) else { return .handled }
+        self.selectedItemID = adjacent
+        updateSelectedItem()
+        return .handled
+    }
+    #endif
 
     private func syncSelectedItem() {
         guard let selectedDance else { return }

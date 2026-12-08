@@ -215,14 +215,17 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
     }
 
     @MainActor
-    func testPresentOverviewShowsRowsAndRevealsDoneOnlyAfterTap() {
+    func testPresentationConfigurationStartsFocusedViewAndRevealsDoneAfterTap() {
         openTestClass()
 
-        let presentOverview = summaryRow("Present Overview")
-        XCTAssertTrue(presentOverview.waitForExistence(timeout: 10), "Missing Present Overview action\n\(app.debugDescription)")
-        presentOverview.tap()
+        let present = summaryRow("Present")
+        XCTAssertTrue(present.waitForExistence(timeout: 10), "Missing Present action\n\(app.debugDescription)")
+        present.tap()
+        XCTAssertTrue(app.navigationBars["Present"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Start Presentation"].waitForExistence(timeout: 10))
+        app.buttons["Start Presentation"].tap()
 
-        XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Alpha Reel")).firstMatch
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Alpha Reel")).firstMatch
             .waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["Done"].exists, "Done should be hidden until the presentation is tapped")
 
@@ -232,7 +235,23 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
 
         XCTAssertTrue(app.navigationBars.element.waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["Done"].exists)
-        XCTAssertFalse(app.buttons["Present Overview"].exists)
+        XCTAssertFalse(app.buttons["Present"].exists)
+    }
+
+    @MainActor
+    func testPresentationConfigurationCanStartListView() {
+        openTestClass()
+
+        summaryRow("Present").tap()
+        XCTAssertTrue(app.navigationBars["Present"].waitForExistence(timeout: 10))
+        app.buttons["List View"].tap()
+        app.buttons["Start Presentation"].tap()
+
+        XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Alpha Reel")).firstMatch
+            .waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Done"].exists)
+        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5))
     }
 
     @MainActor

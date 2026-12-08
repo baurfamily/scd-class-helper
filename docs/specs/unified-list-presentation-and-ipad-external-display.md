@@ -87,8 +87,9 @@ The list configuration is personal data:
 
 - It is never included in list sharing, public-list publishing, JSON export, or
   CSV export.
-- It may sync with the user's other private list data through iCloud when normal
-  personal-data synchronization is available.
+- The presentation configuration and image remain local to the device. The
+  stable internal list identifier may sync as part of normal list data, but it
+  does not carry presentation content.
 - A public or subscribed list still owns a local personal presentation
   configuration keyed by its stable list identity.
 - Editing or refreshing the public list's content must not reset its local
@@ -127,6 +128,10 @@ non-interactive dual-screen workflow.
 
 - Activate an iPadOS `windowExternalDisplayNonInteractive` scene rather than
   mirroring the controlling iPad screen.
+- Register an iOS 27 `UISceneAccessory` from the main controller, keep it
+  disabled while presentation is inactive, and enable it only when the user
+  starts External Display. This is required for iPadOS to create the
+  non-interactive external scene on current OS releases.
 - Show only the selected presentation layout on the external display.
 - Do not show tabs, navigation, list editing, detail pages, controls, system
   status UI owned by the app, or personal teaching content on the external
