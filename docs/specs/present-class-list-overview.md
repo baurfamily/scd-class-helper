@@ -1,5 +1,10 @@
 # Present Class List Overview
 
+> This specification is supplemented by
+> [Unified List Presentation and iPad External Display](unified-list-presentation-and-ipad-external-display.md).
+> **Present Overview** is now the **List View** layout selected from the unified
+> **Present** configuration flow rather than a separate primary action.
+
 ## Goal
 
 Add a second audience-facing presentation mode for an open class or programme

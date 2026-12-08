@@ -1,5 +1,11 @@
 # External List Display
 
+> This specification is supplemented by
+> [Unified List Presentation and iPad External Display](unified-list-presentation-and-ipad-external-display.md).
+> The unified specification changes launch to a single **Present** configuration
+> flow and adds an iPad Pro M4 non-mirroring external-display pilot. Existing
+> Focused View layout requirements in this document remain applicable.
+
 **Status:** Approved for implementation — 5 December 2026
 
 ## Summary
