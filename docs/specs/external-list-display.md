@@ -51,6 +51,18 @@ This extension should not compromise the required current/upcoming hierarchy. If
 
 The iOS/iPadOS workflow uses the controlling device as the presentation surface and relies on the system's mirroring behavior.
 
+For both the focused presentation and the overview presentation:
+
+1. Hide the **Done** button when the full-screen presentation first appears.
+2. Reveal **Done** temporarily after a tap, then hide it again after a short
+   inactivity period.
+3. On a visible-row tap, selection and temporary control reveal happen together
+   without opening a separate menu.
+4. Pressing Escape on an attached keyboard dismisses immediately even when
+   **Done** is hidden.
+5. VoiceOver can invoke dismissal without depending on the transient visual
+   button.
+
 ### macOS
 
 1. The teacher opens a list in **My Lists**.
@@ -69,7 +81,9 @@ Provide an explicit on-device presentation mode from the list's Summaries sectio
 4. Swipe up advances to the next list item; swipe down returns to the previous item.
 5. Each swipe changes the actual selected list item, keeping the current, previous, and upcoming items synchronized.
 6. Swiping does not wrap at either end of the list.
-7. A system dismissal flow returns to the normal list at the newly selected item.
+7. A tap reveals the temporary dismissal control; Escape dismisses directly when
+   a keyboard is attached.
+8. A system dismissal flow returns to the normal list at the newly selected item.
 
 This presentation is intentionally user-invoked. While it is active, the teacher controls it through the vertical carousel rather than the normal list interface.
 
