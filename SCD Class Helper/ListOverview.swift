@@ -119,15 +119,20 @@ struct ListOverviewView: View {
             Spacer(minLength: 0)
             if isLandscape, !item.compactDetails.isEmpty {
                 Text(item.compactDetails)
-                    .font(.system(size: max(16, min(rowHeight * 0.19, 26)), weight: .medium, design: .rounded))
+                    .font(.system(
+                        size: max(28, min(rowHeight * 0.52, 64)),
+                        weight: .semibold,
+                        design: .rounded
+                    ))
                     .multilineTextAlignment(.trailing)
-                    .minimumScaleFactor(0.65)
-                    .lineSpacing(2)
+                    .minimumScaleFactor(0.5)
+                    .lineLimit(2)
+                    .lineSpacing(-2)
                     .frame(
-                        width: max(110, min(rowHeight * 1.18, 180)),
+                        width: max(180, min(rowHeight * 2.35, 360)),
                         alignment: .trailing
                     )
-                    .opacity(0.74)
+                    .opacity(0.88)
             }
         }
         .padding(.horizontal, max(22, min(rowHeight * 0.22, 32)))
