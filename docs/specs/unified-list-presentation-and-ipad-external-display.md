@@ -31,6 +31,7 @@ promise, while compatible later devices may work without a model-list update.
   - presentation destination.
   - row size, when List View is selected.
   - tile opacity.
+  - secondary tile opacity when Focused View is selected.
   - background and font colors.
   - tile color.
   - a Use Background Image switch, optional background image, and image opacity.
@@ -260,6 +261,12 @@ same control.
   presentation. The selected
   current/active tile uses the configured opacity; neighboring tiles remain
   proportionally quieter.
+- List View uses the configured tile opacity for every programme tile and relies
+  on its border for selection. Focused View uses the additional Secondary Tile
+  Opacity setting for neighboring tiles.
+- A compact live appearance preview occupies the image-preview position. Row
+  size changes the preview's spacing and row heights, so a separate image
+  thumbnail and a second preview are not shown.
 - The external display uses the actual display geometry rather than the iPad
   screen geometry.
 

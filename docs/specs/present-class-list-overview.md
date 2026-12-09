@@ -81,6 +81,14 @@ screen.
   billboard panels.
 - Dance-type accent bands are wide enough to remain obvious at presentation
   distance, approximately twice the original overview band width.
+- Accent bands fill the tile vertically and sit flush against its left edge.
+- Every List View tile uses the same configured tile opacity; selection is
+  distinguished by its border and text weight.
+- A heading acts as a page break. Selecting an item before a heading hides that
+  heading, while selecting the heading or an item after it keeps the heading
+  first and hides preceding programme dances.
+- The class/function title uses a thin edge-to-edge header backed by the
+  configured tile color, tile opacity, and font color.
 - In landscape, use the horizontal space by placing the dance's compact summary
   in a trailing, right-aligned block inside the same tile. Limit that summary to
   the existing short format code—such as **J32 3/4L**—so it occupies a
@@ -162,6 +170,8 @@ For a non-dance item:
 Unknown metadata is omitted cleanly. Titles wrap rather than being truncated.
 Long metadata may wrap or use a responsive compact presentation before changing
 row equality.
+- In landscape, neighboring dance titles reduce to one line before wrapping;
+  focused-view titles continue to use the focused layout's own sizing.
 
 ## Selection and interaction
 

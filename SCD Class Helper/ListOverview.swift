@@ -41,13 +41,15 @@ struct ListOverviewView: View {
         ZStack {
             PresentationBackgroundView(appearance: appearance)
 
-            VStack(alignment: .leading, spacing: 24) {
+            VStack(alignment: .leading, spacing: 0) {
                 Text(snapshot.listName)
                     .font(.system(size: min(max(size.height * 0.04, 28), 42), weight: .medium, design: .rounded))
                     .minimumScaleFactor(0.65)
-                    .foregroundStyle(appearance.fontColor.color.opacity(0.74))
+                    .foregroundStyle(appearance.fontColor.color)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .frame(height: headerHeight - 20, alignment: .topLeading)
+                    .frame(height: headerHeight, alignment: .leading)
+                    .padding(.horizontal, horizontalInset)
+                    .background(appearance.tileColor.color.opacity(appearance.tileOpacity))
 
                 VStack(spacing: 16) {
                     ForEach(visibleItems) { item in
@@ -64,12 +66,12 @@ struct ListOverviewView: View {
                         .buttonStyle(.plain)
                     }
                 }
+                .padding(.top, 24)
+                .padding(.bottom, 36)
+                .padding(.horizontal, horizontalInset)
                 .offset(y: verticalOffset)
                 .animation(.interactiveSpring(response: 0.3, dampingFraction: 0.82), value: snapshot.selectedItemID)
             }
-            .padding(.leading, horizontalInset)
-            .padding(.trailing, horizontalInset)
-            .padding(.vertical, 36)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .foregroundStyle(appearance.fontColor.color)
@@ -97,7 +99,8 @@ struct ListOverviewView: View {
                         weight: item.isHeading ? .medium : (isSelected ? .bold : .semibold),
                         design: .rounded
                     ))
-                    .minimumScaleFactor(0.55)
+                    .lineLimit(isLandscape ? 1 : 2)
+                    .minimumScaleFactor(isLandscape ? 0.35 : 0.55)
                     .fixedSize(horizontal: false, vertical: true)
                 if !item.details.isEmpty && !(isLandscape && !item.compactDetails.isEmpty) {
                     Text(item.details)
@@ -135,9 +138,7 @@ struct ListOverviewView: View {
         .background {
             RoundedRectangle(cornerRadius: 18, style: .continuous)
                 .fill(
-                    appearance.tileColor.color.opacity(
-                        isSelected ? appearance.tileOpacity : appearance.tileOpacity * 0.36
-                    )
+                    appearance.tileColor.color.opacity(appearance.tileOpacity)
                 )
                 .overlay {
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
@@ -151,11 +152,10 @@ struct ListOverviewView: View {
             if let typeColor = item.typeColor {
                 color(for: typeColor)
                     .frame(width: isSelected ? 14 : 10)
-                    .padding(.vertical, max(16, rowHeight * 0.22))
-                    .clipShape(Capsule())
-                    .padding(.leading, 8)
+                    .frame(maxHeight: .infinity)
             }
         }
+        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilityText(for: item))

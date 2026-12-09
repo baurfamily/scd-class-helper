@@ -308,26 +308,11 @@ struct DatabaseSettingsView: View {
             }
 
             Section {
-                if let imageURL = overviewPreferences.backgroundImageURL {
-                    AsyncImage(url: imageURL) { phase in
-                        if let image = phase.image {
-                            image
-                                .resizable()
-                                .scaledToFill()
-                        } else if phase.error != nil {
-                            ContentUnavailableView(
-                                LocalizedStringResource("Image Unavailable"),
-                                systemImage: "photo"
-                            )
-                        } else {
-                            ProgressView()
-                        }
-                    }
-                    .id(overviewPreferences.backgroundImageRevision)
-                    .frame(height: 150)
-                    .clipped()
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                }
+                PresentationAppearancePreview(
+                    appearance: overviewPreferences.presentationAppearance,
+                    mode: overviewPreferences.mode
+                )
+                .id(overviewPreferences.backgroundImageRevision)
                 #if os(iOS)
                 PhotosPicker(
                     selection: $overviewPhotoSelection,
@@ -376,6 +361,23 @@ struct DatabaseSettingsView: View {
                     .monospacedDigit()
                     .frame(width: 44, alignment: .trailing)
                 }
+                if overviewPreferences.mode == .focused {
+                    LabeledContent(LocalizedStringResource("Secondary Tile Opacity")) {
+                        Slider(
+                            value: Binding(
+                                get: { overviewPreferences.secondaryTileOpacity },
+                                set: { overviewPreferences.setSecondaryTileOpacity($0) }
+                            ),
+                            in: 0...1
+                        )
+                        Text(
+                            overviewPreferences.secondaryTileOpacity,
+                            format: .percent.precision(.fractionLength(0))
+                        )
+                        .monospacedDigit()
+                        .frame(width: 44, alignment: .trailing)
+                    }
+                }
                 if overviewPreferences.backgroundImageURL != nil {
                     LabeledContent(LocalizedStringResource("Image Opacity")) {
                         Slider(
@@ -397,11 +399,6 @@ struct DatabaseSettingsView: View {
                 Text(LocalizedStringResource("Opacity"))
             }
 
-            Section {
-                PresentationAppearancePreview(appearance: overviewPreferences.presentationAppearance)
-            } header: {
-                Text(LocalizedStringResource("Preview"))
-            }
         }
         .navigationTitle(LocalizedStringResource("Presentation Appearance"))
     }

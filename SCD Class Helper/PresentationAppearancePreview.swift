@@ -2,19 +2,39 @@ import SwiftUI
 
 struct PresentationAppearancePreview: View {
     let appearance: PresentationAppearance
+    let mode: PresentationMode
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     var body: some View {
-        let height: CGFloat = horizontalSizeClass == .regular ? 190 : 118
+        let baseHeight: CGFloat = horizontalSizeClass == .regular ? 190 : 126
+        let height = switch appearance.rowSize {
+        case .compact: baseHeight - 20
+        case .standard: baseHeight
+        case .large: baseHeight + 28
+        }
 
         ZStack {
             PresentationBackgroundView(appearance: appearance)
-            VStack(spacing: 8) {
-                previewRow(title: "The List Title", isSelected: false)
-                previewRow(title: "The Current Dance", isSelected: true)
-                previewRow(title: "The Next Item", isSelected: false)
+            VStack(spacing: 0) {
+                Text("The List Title")
+                    .font(.system(
+                        size: horizontalSizeClass == .regular ? 21 : 14,
+                        weight: .medium,
+                        design: .rounded
+                    ))
+                    .foregroundStyle(appearance.fontColor.color)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16)
+                    .frame(height: horizontalSizeClass == .regular ? 38 : 28)
+                    .background(appearance.tileColor.color.opacity(appearance.tileOpacity))
+
+                VStack(spacing: spacing) {
+                    previewRow(title: "The Next Item", isSelected: false)
+                    previewRow(title: "The Current Dance", isSelected: true)
+                }
+                .padding(12)
             }
-            .padding(16)
+            .frame(maxHeight: .infinity, alignment: .top)
         }
         .frame(height: height)
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -46,15 +66,35 @@ struct PresentationAppearancePreview: View {
             }
         }
         .padding(.horizontal, 12)
-        .frame(maxWidth: .infinity, minHeight: isSelected ? 42 : 30)
+        .frame(maxWidth: .infinity, minHeight: rowHeight(isSelected: isSelected))
         .background {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .fill(
                     appearance.tileColor.color.opacity(
-                        isSelected ? appearance.tileOpacity : appearance.tileOpacity * 0.36
+                        isSelected || mode == .overview
+                            ? appearance.tileOpacity
+                            : appearance.secondaryTileOpacity
                     )
                 )
         }
         .opacity(isSelected ? 1 : 0.82)
+    }
+
+    private var spacing: CGFloat {
+        switch appearance.rowSize {
+        case .compact: 5
+        case .standard: 8
+        case .large: 11
+        }
+    }
+
+    private func rowHeight(isSelected: Bool) -> CGFloat {
+        let base: CGFloat
+        switch appearance.rowSize {
+        case .compact: base = 25
+        case .standard: base = 34
+        case .large: base = 43
+        }
+        return isSelected ? base + 8 : base
     }
 }

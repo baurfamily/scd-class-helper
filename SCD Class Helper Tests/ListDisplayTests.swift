@@ -76,6 +76,38 @@ struct ListDisplayTests {
         #expect(snapshot.overviewItems(maximumCount: 5).map(\.id) == ["1", "2", "3"])
     }
 
+    @Test func overviewTreatsHeadingsAsPageBreaks() {
+        let items = [
+            item(1),
+            item(2),
+            ListDisplayItem(id: "3", title: "Second Half", details: "", kindLabel: "", symbolName: "", typeColor: nil, isHeading: true),
+            item(4),
+            item(5),
+            item(6),
+            item(7)
+        ]
+
+        let beforeHeading = ListDisplaySnapshot(
+            listName: "Class",
+            items: items,
+            selectedItemID: "2"
+        )
+        let onHeading = ListDisplaySnapshot(
+            listName: "Class",
+            items: items,
+            selectedItemID: "3"
+        )
+        let afterHeading = ListDisplaySnapshot(
+            listName: "Class",
+            items: items,
+            selectedItemID: "6"
+        )
+
+        #expect(beforeHeading.overviewItems(maximumCount: 5).map(\.id) == ["1", "2"])
+        #expect(onHeading.overviewItems(maximumCount: 4).map(\.id) == ["3", "4", "5", "6"])
+        #expect(afterHeading.overviewItems(maximumCount: 4).map(\.id) == ["3", "5", "6", "7"])
+    }
+
     @Test func overviewDensityControlsRowsWithoutRequiringExactlyFive() {
         #expect(OverviewRowSize.visibleRowCount(
             availableHeight: 720,
@@ -205,6 +237,7 @@ struct ListDisplayTests {
         #expect(configuration.backgroundImageOpacity == 0.65)
         #expect(configuration.tileOpacity == 0.15)
         #expect(configuration.tileColor == configuration.fontColor)
+        #expect(configuration.secondaryTileOpacity == 0.055)
     }
 
     @Test @MainActor func classPlanHasStablePresentationIdentity() {

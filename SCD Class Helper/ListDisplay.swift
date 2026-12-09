@@ -56,9 +56,30 @@ nonisolated struct ListDisplaySnapshot: Equatable {
     func overviewItems(maximumCount: Int) -> [ListDisplayItem] {
         guard !items.isEmpty, let selectedIndex else { return [] }
         let count = min(max(1, maximumCount), items.count)
-        let desiredStart = selectedIndex - count / 2
-        let start = min(max(0, desiredStart), items.count - count)
-        return Array(items[start..<(start + count)])
+        let headingIndex = items[selectedIndex].isHeading
+            ? selectedIndex
+            : items[..<selectedIndex].lastIndex(where: \.isHeading)
+        let nextHeadingIndex = items[(selectedIndex + 1)...].firstIndex(where: \.isHeading)
+            ?? items.endIndex
+
+        if let headingIndex {
+            let section = Array(items[headingIndex..<nextHeadingIndex])
+            guard section.count > count else { return section }
+            let body = Array(section.dropFirst())
+            let selectedBodyIndex = body.firstIndex { $0.id == selectedItemID } ?? 0
+            let bodyCount = count - 1
+            let bodyStart = min(
+                max(0, selectedBodyIndex - bodyCount / 2),
+                max(0, body.count - bodyCount)
+            )
+            return [section[0]] + body[bodyStart..<min(body.count, bodyStart + bodyCount)]
+        }
+
+        let sectionCount = nextHeadingIndex - items.startIndex
+        let sectionMaximum = min(count, sectionCount)
+        let desiredStart = selectedIndex - sectionMaximum / 2
+        let start = min(max(0, desiredStart), nextHeadingIndex - sectionMaximum)
+        return Array(items[start..<(start + sectionMaximum)])
     }
 
     var upcoming: [ListDisplayItem] {
@@ -353,14 +374,6 @@ struct ListDisplayView: View {
             }
         }
         .padding(.leading, item.typeColor == nil ? 0 : (isCurrent ? 23 : 20))
-        .background(alignment: .leading) {
-            if let typeColor = item.typeColor {
-                color(for: typeColor)
-                    .frame(width: isCurrent ? 18 : 12)
-                    .frame(maxHeight: .infinity)
-                    .clipShape(Capsule())
-            }
-        }
         .padding(.horizontal, 30)
         .padding(.vertical, 18)
         .modifier(BillboardSize(width: width, height: height, flexibleHeight: isCurrent))
@@ -378,7 +391,7 @@ struct ListDisplayView: View {
             RoundedRectangle(cornerRadius: 26, style: .continuous)
                 .fill(isCurrent
                       ? AnyShapeStyle(appearance.tileColor.color.opacity(appearance.tileOpacity))
-                      : AnyShapeStyle(appearance.tileColor.color.opacity(appearance.tileOpacity * 0.36)))
+                      : AnyShapeStyle(appearance.tileColor.color.opacity(appearance.secondaryTileOpacity)))
                 .overlay {
                     RoundedRectangle(cornerRadius: 26, style: .continuous)
                         .stroke(
@@ -387,6 +400,14 @@ struct ListDisplayView: View {
                         )
                 }
         }
+        .overlay(alignment: .leading) {
+            if let typeColor = item.typeColor {
+                color(for: typeColor)
+                    .frame(width: isCurrent ? 18 : 12)
+                    .frame(maxHeight: .infinity)
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
 
         .foregroundStyle(appearance.fontColor.color.opacity(0.45 + prominence * 0.55))
         .accessibilityElement(children: .combine)

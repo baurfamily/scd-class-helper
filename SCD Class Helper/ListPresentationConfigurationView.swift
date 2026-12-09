@@ -120,26 +120,11 @@ struct ListPresentationConfigurationView: View {
                 }
 
                 Section {
-                    if let imageURL = resolvedAppearance.backgroundImageURL {
-                        AsyncImage(url: imageURL) { phase in
-                            if let image = phase.image {
-                                image
-                                    .resizable()
-                                    .scaledToFill()
-                            } else if phase.error != nil {
-                                ContentUnavailableView(
-                                    LocalizedStringResource("Image Unavailable"),
-                                    systemImage: "photo"
-                                )
-                            } else {
-                                ProgressView()
-                            }
-                        }
-                        .id("\(imageURL.path)-\(imageRevision)")
-                        .frame(height: 160)
-                        .clipped()
-                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    }
+                    PresentationAppearancePreview(
+                        appearance: resolvedAppearance,
+                        mode: configuration.mode
+                    )
+                    .id(imageRevision)
 
                     Toggle(
                         LocalizedStringResource("Use Background Image"),
@@ -206,6 +191,20 @@ struct ListPresentationConfigurationView: View {
                         .monospacedDigit()
                         .frame(width: 44, alignment: .trailing)
                     }
+                    if configuration.mode == .focused {
+                        LabeledContent(LocalizedStringResource("Secondary Tile Opacity")) {
+                            Slider(
+                                value: $configuration.secondaryTileOpacity,
+                                in: 0...1
+                            )
+                            Text(
+                                configuration.secondaryTileOpacity,
+                                format: .percent.precision(.fractionLength(0))
+                            )
+                            .monospacedDigit()
+                            .frame(width: 44, alignment: .trailing)
+                        }
+                    }
                     if configuration.imageSource != .none {
                         LabeledContent(LocalizedStringResource("Image Opacity")) {
                             Slider(
@@ -222,12 +221,6 @@ struct ListPresentationConfigurationView: View {
                     }
                 } header: {
                     Text(LocalizedStringResource("Opacity"))
-                }
-
-                Section {
-                    PresentationAppearancePreview(appearance: resolvedAppearance)
-                } header: {
-                    Text(LocalizedStringResource("Preview"))
                 }
 
                 if let appearanceError {
