@@ -30,13 +30,17 @@ struct ListOverviewView: View {
         let horizontalInset = min(max(size.width * 0.075, 32), 120)
         let headerHeight = min(max(size.height * 0.1, 72), 112)
         let rowAreaHeight = max(180, size.height - headerHeight - 72)
-        let visibleCount = OverviewRowSize.visibleRowCount(
-            availableHeight: rowAreaHeight,
-            size: appearance.rowSize,
-            usesAccessibilitySizes: dynamicTypeSize.isAccessibilitySize
+        let preferredRowHeight = appearance.rowSize.preferredRowHeight(for: rowAreaHeight)
+            * (dynamicTypeSize.isAccessibilitySize ? 1.35 : 1)
+        let visibleCount = max(
+            1,
+            min(
+                appearance.rowSize.maximumRows,
+                Int(((rowAreaHeight + 16) / (preferredRowHeight + 16)).rounded(.down))
+            )
         )
         let visibleItems = snapshot.overviewItems(maximumCount: visibleCount)
-        let rowHeight = visibleItems.isEmpty ? 0 : (rowAreaHeight - 16 * CGFloat(max(0, visibleItems.count - 1))) / CGFloat(visibleItems.count)
+        let rowHeight = preferredRowHeight
 
         ZStack {
             PresentationBackgroundView(appearance: appearance)

@@ -131,6 +131,16 @@ struct ListDisplayTests {
         ) == 3)
     }
 
+    @Test func rowSizesChangeTileHeightInBothDirections() {
+        let available: CGFloat = 640
+
+        #expect(OverviewRowSize.compact.preferredRowHeight(for: available) <
+                OverviewRowSize.standard.preferredRowHeight(for: available))
+        #expect(OverviewRowSize.standard.preferredRowHeight(for: available) <
+                OverviewRowSize.large.preferredRowHeight(for: available))
+        #expect(OverviewRowSize.large.preferredRowHeight(for: available) > 138)
+    }
+
     @Test @MainActor func displayStateForwardsOverviewSelectionToController() {
         let items = (1...3).map { item($0) }
         var selectedID: String?

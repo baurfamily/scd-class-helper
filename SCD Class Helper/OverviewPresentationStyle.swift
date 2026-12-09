@@ -77,6 +77,27 @@ nonisolated enum OverviewRowSize: String, CaseIterable, Codable, Identifiable {
         let fittingRows = Int((availableHeight / minimumHeight).rounded(.down))
         return max(1, min(size.maximumRows, fittingRows))
     }
+
+    func preferredRowHeight(for availableHeight: CGFloat) -> CGFloat {
+        let fraction: CGFloat
+        let minimum: CGFloat
+        let maximum: CGFloat
+        switch self {
+        case .compact:
+            fraction = 0.14
+            minimum = 72
+            maximum = 108
+        case .standard:
+            fraction = 0.19
+            minimum = 100
+            maximum = 154
+        case .large:
+            fraction = 0.25
+            minimum = 138
+            maximum = 220
+        }
+        return min(max(availableHeight * fraction, minimum), maximum)
+    }
 }
 
 nonisolated struct PresentationRGBA: Hashable, Codable {
@@ -567,6 +588,10 @@ final class ListPresentationSession {
     private(set) var mode = PresentationMode.focused
     private(set) var destination: PresentationDestination?
     private(set) var appearance: PresentationAppearance?
+    #if os(iOS)
+    @ObservationIgnored private var previousIdleTimerDisabled = false
+    @ObservationIgnored private var managesIdleTimer = false
+    #endif
 
     private init() {}
 
@@ -580,6 +605,13 @@ final class ListPresentationSession {
         self.mode = mode
         self.destination = destination
         self.appearance = appearance
+        #if os(iOS)
+        if !managesIdleTimer {
+            previousIdleTimerDisabled = UIApplication.shared.isIdleTimerDisabled
+            managesIdleTimer = true
+        }
+        UIApplication.shared.isIdleTimerDisabled = true
+        #endif
         ExternalDisplayManager.shared.setPresenting(destination == .externalDisplay)
     }
 
@@ -617,6 +649,12 @@ final class ListPresentationSession {
         destination = nil
         listKey = nil
         appearance = nil
+        #if os(iOS)
+        if managesIdleTimer {
+            UIApplication.shared.isIdleTimerDisabled = previousIdleTimerDisabled
+            managesIdleTimer = false
+        }
+        #endif
         ExternalDisplayManager.shared.setPresenting(false)
     }
 }

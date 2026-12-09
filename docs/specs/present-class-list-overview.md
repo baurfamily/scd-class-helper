@@ -110,7 +110,8 @@ Behavior:
 - Standard is the default row size and targets roughly four to five visible
   items on common iPhone, iPad, and TV/projector geometry.
 - Compact is intended for a denser programme overview, and Large favors distant
-  readability. Neither mode promises an exact row count.
+  readability. Row Size changes preferred tile height in both directions as
+  well as the maximum number of visible rows.
 - Background and font colors apply to **Present Overview** rather than changing
   the normal list or the existing focused **Present List** presentation.
 - The selected background color displays beneath the image and is also used

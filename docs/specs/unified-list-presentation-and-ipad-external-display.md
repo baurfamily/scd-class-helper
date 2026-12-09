@@ -222,6 +222,8 @@ The on-device full-screen behavior remains:
 - temporary **Done** after a tap;
 - Escape dismissal with a hardware keyboard;
 - current selection returned to the normal list on dismissal.
+- The iPhone/iPad remains awake while a presentation is active, then restores
+  the idle-timer state that existed before presentation.
 
 The configuration page is shown before entering full-screen, rather than
 embedding appearance controls in the audience view.

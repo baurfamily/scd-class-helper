@@ -14,7 +14,16 @@ struct PresentationAppearancePreview: View {
         }
 
         ZStack {
-            PresentationBackgroundView(appearance: appearance)
+            appearance.backgroundColor.color
+            if let imageURL = appearance.backgroundImageURL {
+                AsyncImage(url: imageURL) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFill()
+                    }
+                }
+                .opacity(appearance.backgroundImageOpacity)
+                Color.black.opacity(0.08)
+            }
             VStack(spacing: 0) {
                 Text("The List Title")
                     .font(.system(
@@ -37,6 +46,7 @@ struct PresentationAppearancePreview: View {
             .frame(maxHeight: .infinity, alignment: .top)
         }
         .frame(height: height)
+        .frame(maxWidth: .infinity)
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 14, style: .continuous)

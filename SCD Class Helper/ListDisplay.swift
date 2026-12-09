@@ -649,13 +649,18 @@ struct TemporaryDismissControl: ViewModifier {
         content
             .overlay(alignment: .topTrailing) {
                 if isVisible {
-                    Button(LocalizedStringResource("Done")) {
-                        onDismiss()
+                    HStack(spacing: 0) {
+                        Spacer()
+                        Button(LocalizedStringResource("Done")) {
+                            onDismiss()
+                        }
+                            .buttonStyle(.borderedProminent)
+                            .tint(.accentColor)
+                            .padding(.horizontal)
+                            .padding(.vertical, 10)
                     }
-                        .buttonStyle(.borderedProminent)
-                        .tint(.white.opacity(0.18))
-                        .foregroundStyle(.white)
-                        .padding()
+                        .frame(maxWidth: .infinity)
+                        .background(.regularMaterial)
                         .transition(.opacity)
                 }
             }
