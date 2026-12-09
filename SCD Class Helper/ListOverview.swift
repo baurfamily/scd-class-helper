@@ -32,13 +32,11 @@ struct ListOverviewView: View {
         let rowAreaHeight = max(180, size.height - headerHeight - 72)
         let preferredRowHeight = appearance.rowSize.preferredRowHeight(for: rowAreaHeight)
             * (dynamicTypeSize.isAccessibilitySize ? 1.35 : 1)
-        let visibleCount = max(
-            1,
-            min(
-                appearance.rowSize.maximumRows,
-                Int(((rowAreaHeight + 16) / (preferredRowHeight + 16)).rounded(.down))
-            )
-        )
+        let slot = preferredRowHeight + 16
+        let slots = (rowAreaHeight + 16) / slot
+        // Show a clipped partial tile rather than leaving blank space below the last full one.
+        let wholeSlots = slots.rounded(.down)
+        let visibleCount = max(1, Int(slots - wholeSlots > 0.2 ? wholeSlots + 1 : wholeSlots))
         let visibleItems = snapshot.overviewItems(maximumCount: visibleCount)
         let rowHeight = preferredRowHeight
 
@@ -46,7 +44,7 @@ struct ListOverviewView: View {
             PresentationBackgroundView(appearance: appearance)
 
             VStack(alignment: .leading, spacing: 0) {
-                Text(snapshot.listName)
+                Text(headerTitle(for: snapshot))
                     .font(.system(size: min(max(size.height * 0.04, 28), 42), weight: .medium, design: .rounded))
                     .minimumScaleFactor(0.65)
                     .foregroundStyle(appearance.fontColor.color)
@@ -73,6 +71,8 @@ struct ListOverviewView: View {
                 .padding(.top, 24)
                 .padding(.bottom, 36)
                 .padding(.horizontal, horizontalInset)
+                .frame(maxHeight: .infinity, alignment: .top)
+                .clipped()
                 .offset(y: verticalOffset)
                 .animation(.interactiveSpring(response: 0.3, dampingFraction: 0.82), value: snapshot.selectedItemID)
             }
@@ -81,6 +81,13 @@ struct ListOverviewView: View {
         .foregroundStyle(appearance.fontColor.color)
         .ignoresSafeArea()
         .accessibilityElement(children: .contain)
+    }
+
+    private func headerTitle(for snapshot: ListDisplaySnapshot) -> String {
+        guard let heading = snapshot.overviewHeading, !heading.title.isEmpty else {
+            return snapshot.listName
+        }
+        return "\(snapshot.listName): \(heading.title)"
     }
 
     private func itemRow(
@@ -142,7 +149,9 @@ struct ListOverviewView: View {
         .background {
             RoundedRectangle(cornerRadius: 18, style: .continuous)
                 .fill(
-                    appearance.tileColor.color.opacity(appearance.tileOpacity)
+                    appearance.tileColor.color.opacity(
+                        isSelected ? appearance.tileOpacity : appearance.secondaryTileOpacity
+                    )
                 )
                 .overlay {
                     RoundedRectangle(cornerRadius: 18, style: .continuous)

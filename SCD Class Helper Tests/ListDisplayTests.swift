@@ -104,8 +104,11 @@ struct ListDisplayTests {
         )
 
         #expect(beforeHeading.overviewItems(maximumCount: 5).map(\.id) == ["1", "2"])
-        #expect(onHeading.overviewItems(maximumCount: 4).map(\.id) == ["3", "4", "5", "6"])
-        #expect(afterHeading.overviewItems(maximumCount: 4).map(\.id) == ["3", "5", "6", "7"])
+        #expect(beforeHeading.overviewHeading == nil)
+        #expect(onHeading.overviewItems(maximumCount: 4).map(\.id) == ["4", "5", "6", "7"])
+        #expect(onHeading.overviewHeading?.id == "3")
+        #expect(afterHeading.overviewItems(maximumCount: 3).map(\.id) == ["5", "6", "7"])
+        #expect(afterHeading.overviewHeading?.title == "Second Half")
     }
 
     @Test func overviewDensityControlsRowsWithoutRequiringExactlyFive() {
@@ -123,7 +126,12 @@ struct ListDisplayTests {
             availableHeight: 720,
             size: .large,
             usesAccessibilitySizes: false
-        ) == 4)
+        ) == 5)
+        #expect(OverviewRowSize.visibleRowCount(
+            availableHeight: 720,
+            size: .extraLarge,
+            usesAccessibilitySizes: false
+        ) == 3)
         #expect(OverviewRowSize.visibleRowCount(
             availableHeight: 500,
             size: .standard,
@@ -138,6 +146,8 @@ struct ListDisplayTests {
                 OverviewRowSize.standard.preferredRowHeight(for: available))
         #expect(OverviewRowSize.standard.preferredRowHeight(for: available) <
                 OverviewRowSize.large.preferredRowHeight(for: available))
+        #expect(OverviewRowSize.large.preferredRowHeight(for: available) <
+                OverviewRowSize.extraLarge.preferredRowHeight(for: available))
         #expect(OverviewRowSize.large.preferredRowHeight(for: available) > 138)
     }
 

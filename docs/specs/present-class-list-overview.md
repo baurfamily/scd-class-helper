@@ -82,13 +82,15 @@ screen.
 - Dance-type accent bands are wide enough to remain obvious at presentation
   distance, approximately twice the original overview band width.
 - Accent bands fill the tile vertically and sit flush against its left edge.
-- Every List View tile uses the same configured tile opacity; selection is
-  distinguished by its border and text weight.
-- A heading acts as a page break. Selecting an item before a heading hides that
-  heading, while selecting the heading or an item after it keeps the heading
-  first and hides preceding programme dances.
-- The class/function title uses a thin edge-to-edge header backed by the
-  configured tile color, tile opacity, and font color.
+- The selected List View tile uses the configured tile opacity; other tiles use
+  the Secondary Tile Opacity. Selection is also distinguished by its border and
+  text weight.
+- A heading acts as a page break and is not shown as a tile. The visible page
+  contains only the items between the surrounding headings; selecting the
+  heading itself shows the following page with no tile selected.
+- The header reads "List Name: Current Heading" when a heading applies to the
+  page, and just the list name otherwise. It is a thin edge-to-edge header
+  backed by the configured tile color, tile opacity, and font color.
 - In landscape, use the horizontal space by placing the dance's compact summary
   in a trailing, right-aligned block inside the same tile. Limit that summary to
   the existing short format code—such as **J32 3/4L**—so it occupies a
@@ -100,7 +102,7 @@ Add an **Overview Presentation** area under Settings > Display.
 
 It provides:
 
-- **Row Size** with Compact, Standard, and Large choices.
+- **Row Size** with Compact, Standard, Large, and Extra Large choices.
 - **Background Color** using the system color picker.
 - **Font Color** using the system color picker.
 - An optional **Background Image** with Choose and Remove actions.
@@ -109,8 +111,8 @@ Behavior:
 
 - Standard is the default row size and targets roughly four to five visible
   items on common iPhone, iPad, and TV/projector geometry.
-- Compact is intended for a denser programme overview, and Large favors distant
-  readability. Row Size changes preferred tile height in both directions as
+- Compact is intended for a denser programme overview, and Large and Extra Large favor
+  distant readability. Row Size changes preferred tile height in both directions as
   well as the maximum number of visible rows.
 - Background and font colors apply to **Present Overview** rather than changing
   the normal list or the existing focused **Present List** presentation.

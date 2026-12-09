@@ -191,19 +191,17 @@ struct ListPresentationConfigurationView: View {
                         .monospacedDigit()
                         .frame(width: 44, alignment: .trailing)
                     }
-                    if configuration.mode == .focused {
-                        LabeledContent(LocalizedStringResource("Secondary Tile Opacity")) {
-                            Slider(
-                                value: $configuration.secondaryTileOpacity,
-                                in: 0...1
-                            )
-                            Text(
-                                configuration.secondaryTileOpacity,
-                                format: .percent.precision(.fractionLength(0))
-                            )
-                            .monospacedDigit()
-                            .frame(width: 44, alignment: .trailing)
-                        }
+                    LabeledContent(LocalizedStringResource("Secondary Tile Opacity")) {
+                        Slider(
+                            value: $configuration.secondaryTileOpacity,
+                            in: 0...1
+                        )
+                        Text(
+                            configuration.secondaryTileOpacity,
+                            format: .percent.precision(.fractionLength(0))
+                        )
+                        .monospacedDigit()
+                        .frame(width: 44, alignment: .trailing)
                     }
                     if configuration.imageSource != .none {
                         LabeledContent(LocalizedStringResource("Image Opacity")) {

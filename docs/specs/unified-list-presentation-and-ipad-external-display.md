@@ -31,7 +31,7 @@ promise, while compatible later devices may work without a model-list update.
   - presentation destination.
   - row size, when List View is selected.
   - tile opacity.
-  - secondary tile opacity when Focused View is selected.
+  - secondary tile opacity.
   - background and font colors.
   - tile color.
   - a Use Background Image switch, optional background image, and image opacity.
@@ -85,6 +85,22 @@ Reset-to-app-defaults:
 - replaces the list-specific values with the current app defaults;
 - persists for that list;
 - does not remove or edit the app-level defaults.
+
+Use-this-as-app-defaults, shown next to Reset to App Defaults:
+
+- asks for confirmation, because it overwrites the app-level defaults;
+- copies this list's mode, row size, background color, font color, tile color,
+  tile opacity, secondary tile opacity, and background image opacity to the
+  app-level defaults;
+- copies the list's background image to become the app default image when the
+  list uses a custom image; when it uses the app default image it is already
+  the default, and when it uses no image the app default image is removed;
+- does not copy the destination preference, which is not an app default;
+- does not change any other list's saved configuration, so lists with their own
+  saved configuration keep their values and lists without one pick up the new
+  defaults;
+- leaves the list's own configuration unchanged apart from an image that was
+  custom and is now the app default image.
 
 The list configuration is personal data:
 
@@ -263,9 +279,9 @@ same control.
   presentation. The selected
   current/active tile uses the configured opacity; neighboring tiles remain
   proportionally quieter.
-- List View uses the configured tile opacity for every programme tile and relies
-  on its border for selection. Focused View uses the additional Secondary Tile
-  Opacity setting for neighboring tiles.
+- List View uses the configured tile opacity for the selected tile and the
+  Secondary Tile Opacity for the others, in addition to a border for selection.
+  Focused View uses the Secondary Tile Opacity for neighboring tiles.
 - A compact live appearance preview occupies the image-preview position. Row
   size changes the preview's spacing and row heights, so a separate image
   thumbnail and a second preview are not shown.

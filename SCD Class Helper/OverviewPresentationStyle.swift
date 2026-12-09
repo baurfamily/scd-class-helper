@@ -41,6 +41,7 @@ nonisolated enum OverviewRowSize: String, CaseIterable, Codable, Identifiable {
     case compact
     case standard
     case large
+    case extraLarge
 
     var id: String { rawValue }
 
@@ -49,6 +50,7 @@ nonisolated enum OverviewRowSize: String, CaseIterable, Codable, Identifiable {
         case .compact: "Compact"
         case .standard: "Standard"
         case .large: "Large"
+        case .extraLarge: "Extra Large"
         }
     }
 
@@ -56,7 +58,8 @@ nonisolated enum OverviewRowSize: String, CaseIterable, Codable, Identifiable {
         switch self {
         case .compact: 7
         case .standard: 5
-        case .large: 4
+        case .large: 5
+        case .extraLarge: 3
         }
     }
 
@@ -65,6 +68,7 @@ nonisolated enum OverviewRowSize: String, CaseIterable, Codable, Identifiable {
         case .compact: 76
         case .standard: 105
         case .large: 140
+        case .extraLarge: 200
         }
     }
 
@@ -95,6 +99,10 @@ nonisolated enum OverviewRowSize: String, CaseIterable, Codable, Identifiable {
             fraction = 0.25
             minimum = 138
             maximum = 220
+        case .extraLarge:
+            fraction = 0.33
+            minimum = 190
+            maximum = 320
         }
         return min(max(availableHeight * fraction, minimum), maximum)
     }

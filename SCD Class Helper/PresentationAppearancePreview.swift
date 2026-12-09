@@ -11,6 +11,7 @@ struct PresentationAppearancePreview: View {
         case .compact: baseHeight - 20
         case .standard: baseHeight
         case .large: baseHeight + 28
+        case .extraLarge: baseHeight + 56
         }
 
         ZStack {
@@ -81,9 +82,7 @@ struct PresentationAppearancePreview: View {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .fill(
                     appearance.tileColor.color.opacity(
-                        isSelected || mode == .overview
-                            ? appearance.tileOpacity
-                            : appearance.secondaryTileOpacity
+                        isSelected ? appearance.tileOpacity : appearance.secondaryTileOpacity
                     )
                 )
         }
@@ -95,6 +94,7 @@ struct PresentationAppearancePreview: View {
         case .compact: 5
         case .standard: 8
         case .large: 11
+        case .extraLarge: 14
         }
     }
 
@@ -104,6 +104,7 @@ struct PresentationAppearancePreview: View {
         case .compact: base = 25
         case .standard: base = 34
         case .large: base = 43
+        case .extraLarge: base = 52
         }
         return isSelected ? base + 8 : base
     }

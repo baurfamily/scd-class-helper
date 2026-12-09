@@ -53,33 +53,30 @@ nonisolated struct ListDisplaySnapshot: Equatable {
         selectedIndex.map { items[$0] }
     }
 
+    var overviewHeading: ListDisplayItem? {
+        guard let selectedIndex else { return nil }
+        if items[selectedIndex].isHeading { return items[selectedIndex] }
+        return items[..<selectedIndex].last(where: \.isHeading)
+    }
+
     func overviewItems(maximumCount: Int) -> [ListDisplayItem] {
         guard !items.isEmpty, let selectedIndex else { return [] }
-        let count = min(max(1, maximumCount), items.count)
+        let count = max(1, maximumCount)
         let headingIndex = items[selectedIndex].isHeading
             ? selectedIndex
             : items[..<selectedIndex].lastIndex(where: \.isHeading)
         let nextHeadingIndex = items[(selectedIndex + 1)...].firstIndex(where: \.isHeading)
             ?? items.endIndex
 
-        if let headingIndex {
-            let section = Array(items[headingIndex..<nextHeadingIndex])
-            guard section.count > count else { return section }
-            let body = Array(section.dropFirst())
-            let selectedBodyIndex = body.firstIndex { $0.id == selectedItemID } ?? 0
-            let bodyCount = count - 1
-            let bodyStart = min(
-                max(0, selectedBodyIndex - bodyCount / 2),
-                max(0, body.count - bodyCount)
-            )
-            return [section[0]] + body[bodyStart..<min(body.count, bodyStart + bodyCount)]
-        }
-
-        let sectionCount = nextHeadingIndex - items.startIndex
-        let sectionMaximum = min(count, sectionCount)
-        let desiredStart = selectedIndex - sectionMaximum / 2
-        let start = min(max(0, desiredStart), nextHeadingIndex - sectionMaximum)
-        return Array(items[start..<(start + sectionMaximum)])
+        let pageStart = headingIndex.map { $0 + 1 } ?? items.startIndex
+        let page = Array(items[pageStart..<nextHeadingIndex])
+        guard page.count > count else { return page }
+        let selectedPageIndex = page.firstIndex { $0.id == selectedItemID } ?? 0
+        let start = min(
+            max(0, selectedPageIndex - count / 2),
+            page.count - count
+        )
+        return Array(page[start..<(start + count)])
     }
 
     var upcoming: [ListDisplayItem] {
@@ -643,7 +640,7 @@ struct ListDisplayPresentationView: View {
 struct TemporaryDismissControl: ViewModifier {
     let onDismiss: () -> Void
     @State private var isVisible = false
-    @State private var hideTask: Task<Void, Never>?
+    @State private var showCount = 0
 
     func body(content: Content) -> some View {
         content
@@ -665,8 +662,14 @@ struct TemporaryDismissControl: ViewModifier {
                 }
             }
             .simultaneousGesture(
-                TapGesture().onEnded { showTemporarily() }
+                TapGesture().onEnded { toggle() }
             )
+            .task(id: showCount) {
+                guard isVisible else { return }
+                try? await Task.sleep(for: .seconds(4))
+                guard !Task.isCancelled else { return }
+                withAnimation(.easeInOut(duration: 0.18)) { isVisible = false }
+            }
             .onKeyPress(.escape) {
                 onDismiss()
                 return .handled
@@ -674,14 +677,9 @@ struct TemporaryDismissControl: ViewModifier {
             .accessibilityAction(.escape) { onDismiss() }
     }
 
-    private func showTemporarily() {
-        hideTask?.cancel()
-        withAnimation(.easeInOut(duration: 0.18)) { isVisible = true }
-        hideTask = Task { @MainActor in
-            try? await Task.sleep(for: .seconds(4))
-            guard !Task.isCancelled else { return }
-            withAnimation(.easeInOut(duration: 0.18)) { isVisible = false }
-        }
+    private func toggle() {
+        withAnimation(.easeInOut(duration: 0.18)) { isVisible.toggle() }
+        showCount += 1
     }
 }
 
