@@ -22,6 +22,7 @@ struct ListPresentationConfigurationView: View {
     @State private var showingImageImporter = false
     @State private var appearanceError: PresentationConfigurationError?
     @State private var imageRevision = 0
+    @State private var showingAppDefaultsConfirmation = false
     #if os(iOS)
     @State private var photoSelection: PhotosPickerItem?
     #endif
@@ -241,6 +242,27 @@ struct ListPresentationConfigurationView: View {
                         appearanceError = nil
                         imageRevision += 1
                     }
+                    Button(
+                        LocalizedStringResource("Use This as App Defaults"),
+                        systemImage: "square.and.arrow.down.on.square"
+                    ) {
+                        showingAppDefaultsConfirmation = true
+                    }
+                    .confirmationDialog(
+                        LocalizedStringResource("Replace the app defaults with this list's settings?"),
+                        isPresented: $showingAppDefaultsConfirmation,
+                        titleVisibility: .visible
+                    ) {
+                        Button(LocalizedStringResource("Use as App Defaults"), role: .destructive) {
+                            do {
+                                configuration = try store.useAsAppDefaults(configuration, for: listKey)
+                                appearanceError = nil
+                                imageRevision += 1
+                            } catch {
+                                appearanceError = .defaultsNotSaved
+                            }
+                        }
+                    }
                     if presentationSession.isActive(for: listKey) {
                         Button(
                             LocalizedStringResource("Stop Presentation"),
@@ -394,11 +416,14 @@ struct ListPresentationConfigurationView: View {
 
 private enum PresentationConfigurationError {
     case invalidImage
+    case defaultsNotSaved
 
     var message: LocalizedStringResource {
         switch self {
         case .invalidImage:
             "That image couldn't be used. Choose a valid image file; the current background has not changed."
+        case .defaultsNotSaved:
+            "The app defaults couldn't be updated from this list."
         }
     }
 }

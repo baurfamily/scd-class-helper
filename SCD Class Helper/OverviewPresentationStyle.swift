@@ -434,6 +434,42 @@ final class OverviewPresentationPreferences {
         backgroundImageRevision += 1
     }
 
+    /// Replaces the app defaults with a list's configuration. `customImageURL` is the list's
+    /// custom image, copied to become the default image when the list uses one.
+    func apply(_ configuration: ListPresentationConfiguration, customImageURL: URL?) throws {
+        let fileManager = FileManager.default
+        switch configuration.imageSource {
+        case .appDefault:
+            break
+        case .none:
+            try removeBackgroundImage()
+        case .custom:
+            if let customImageURL {
+                let destination = Self.backgroundImageURL
+                try fileManager.createDirectory(
+                    at: destination.deletingLastPathComponent(),
+                    withIntermediateDirectories: true
+                )
+                if fileManager.fileExists(atPath: destination.path(percentEncoded: false)) {
+                    try fileManager.removeItem(at: destination)
+                }
+                try fileManager.copyItem(at: customImageURL, to: destination)
+                backgroundImageRevision += 1
+            }
+        }
+        setMode(configuration.mode)
+        setRowSize(configuration.rowSize)
+        backgroundColor = configuration.backgroundColor
+        fontColor = configuration.fontColor
+        tileColor = configuration.tileColor
+        UserDefaults.standard.set(backgroundColor.storageValue, forKey: Self.backgroundColorKey)
+        UserDefaults.standard.set(fontColor.storageValue, forKey: Self.fontColorKey)
+        UserDefaults.standard.set(tileColor.storageValue, forKey: Self.tileColorKey)
+        setBackgroundImageOpacity(configuration.backgroundImageOpacity)
+        setTileOpacity(configuration.tileOpacity)
+        setSecondaryTileOpacity(configuration.secondaryTileOpacity)
+    }
+
     func reset() {
         mode = .focused
         rowSize = .standard
@@ -552,6 +588,25 @@ final class ListPresentationConfigurationStore {
         if fileManager.fileExists(atPath: url.path(percentEncoded: false)) {
             try fileManager.removeItem(at: url)
         }
+    }
+
+    func useAsAppDefaults(
+        _ configuration: ListPresentationConfiguration,
+        for listKey: String
+    ) throws -> ListPresentationConfiguration {
+        let customURL = customImageURL(for: listKey)
+        let hasCustomImage = fileManager.fileExists(atPath: customURL.path(percentEncoded: false))
+        try OverviewPresentationPreferences.shared.apply(
+            configuration,
+            customImageURL: hasCustomImage ? customURL : nil
+        )
+        var updated = configuration
+        if configuration.imageSource == .custom, hasCustomImage {
+            try removeBackgroundImage(for: listKey)
+            updated.imageSource = .appDefault
+        }
+        save(updated, for: listKey)
+        return updated
     }
 
     func resetDefaults(
