@@ -177,6 +177,7 @@ struct ListDisplayTests {
         configuration.fontColor = .white
         configuration.backgroundColor = .black
         configuration.backgroundImageOpacity = 0.8
+        configuration.tileOpacity = 0.25
 
         store.save(configuration, for: key)
 
@@ -201,6 +202,7 @@ struct ListDisplayTests {
         )
 
         #expect(configuration.backgroundImageOpacity == 0.65)
+        #expect(configuration.tileOpacity == 0.15)
     }
 
     @Test @MainActor func classPlanHasStablePresentationIdentity() {

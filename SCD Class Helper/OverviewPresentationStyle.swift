@@ -167,6 +167,7 @@ nonisolated struct ListPresentationConfiguration: Codable, Hashable, Equatable {
     var fontColor: PresentationRGBA
     var imageSource: PresentationImageSource
     var backgroundImageOpacity: Double
+    var tileOpacity: Double
 
     enum CodingKeys: CodingKey {
         case mode
@@ -176,6 +177,7 @@ nonisolated struct ListPresentationConfiguration: Codable, Hashable, Equatable {
         case fontColor
         case imageSource
         case backgroundImageOpacity
+        case tileOpacity
     }
 
     init(
@@ -185,7 +187,8 @@ nonisolated struct ListPresentationConfiguration: Codable, Hashable, Equatable {
         backgroundColor: PresentationRGBA,
         fontColor: PresentationRGBA,
         imageSource: PresentationImageSource,
-        backgroundImageOpacity: Double = 0.65
+        backgroundImageOpacity: Double = 0.65,
+        tileOpacity: Double = 0.15
     ) {
         self.mode = mode
         self.destination = destination
@@ -194,6 +197,7 @@ nonisolated struct ListPresentationConfiguration: Codable, Hashable, Equatable {
         self.fontColor = fontColor
         self.imageSource = imageSource
         self.backgroundImageOpacity = min(max(backgroundImageOpacity, 0.1), 1)
+        self.tileOpacity = min(max(tileOpacity, 0.05), 0.8)
     }
 
     init(from decoder: Decoder) throws {
@@ -208,6 +212,10 @@ nonisolated struct ListPresentationConfiguration: Codable, Hashable, Equatable {
             max(try container.decodeIfPresent(Double.self, forKey: .backgroundImageOpacity) ?? 0.65, 0.1),
             1
         )
+        tileOpacity = min(
+            max(try container.decodeIfPresent(Double.self, forKey: .tileOpacity) ?? 0.15, 0.05),
+            0.8
+        )
     }
 
     @MainActor static func defaults(
@@ -221,7 +229,8 @@ nonisolated struct ListPresentationConfiguration: Codable, Hashable, Equatable {
             backgroundColor: preferences.backgroundColor,
             fontColor: preferences.fontColor,
             imageSource: preferences.backgroundImageURL == nil ? .none : .appDefault,
-            backgroundImageOpacity: preferences.backgroundImageOpacity
+            backgroundImageOpacity: preferences.backgroundImageOpacity,
+            tileOpacity: preferences.tileOpacity
         )
     }
 }
@@ -233,6 +242,7 @@ nonisolated struct PresentationAppearance: Equatable {
     let backgroundImageURL: URL?
     let backgroundImageRevision: Int
     let backgroundImageOpacity: Double
+    let tileOpacity: Double
 
     init(
         rowSize: OverviewRowSize,
@@ -240,7 +250,8 @@ nonisolated struct PresentationAppearance: Equatable {
         fontColor: PresentationRGBA,
         backgroundImageURL: URL?,
         backgroundImageRevision: Int,
-        backgroundImageOpacity: Double = 0.65
+        backgroundImageOpacity: Double = 0.65,
+        tileOpacity: Double = 0.15
     ) {
         self.rowSize = rowSize
         self.backgroundColor = backgroundColor
@@ -248,6 +259,7 @@ nonisolated struct PresentationAppearance: Equatable {
         self.backgroundImageURL = backgroundImageURL
         self.backgroundImageRevision = backgroundImageRevision
         self.backgroundImageOpacity = min(max(backgroundImageOpacity, 0.1), 1)
+        self.tileOpacity = min(max(tileOpacity, 0.05), 0.8)
     }
 }
 
@@ -261,12 +273,14 @@ final class OverviewPresentationPreferences {
     static let backgroundColorKey = "overviewPresentation.backgroundColor"
     static let fontColorKey = "overviewPresentation.fontColor"
     static let backgroundImageOpacityKey = "overviewPresentation.backgroundImageOpacity"
+    static let tileOpacityKey = "overviewPresentation.tileOpacity"
 
     private(set) var mode: PresentationMode
     private(set) var rowSize: OverviewRowSize
     private(set) var backgroundColor: PresentationRGBA
     private(set) var fontColor: PresentationRGBA
     private(set) var backgroundImageOpacity: Double
+    private(set) var tileOpacity: Double
     private(set) var backgroundImageRevision = 0
 
     private init(defaults: UserDefaults = .standard) {
@@ -280,6 +294,8 @@ final class OverviewPresentationPreferences {
             .flatMap(PresentationRGBA.init(storageValue:)) ?? .white
         let storedOpacity = defaults.object(forKey: Self.backgroundImageOpacityKey) as? Double
         backgroundImageOpacity = min(max(storedOpacity ?? 0.65, 0.1), 1)
+        let storedTileOpacity = defaults.object(forKey: Self.tileOpacityKey) as? Double
+        tileOpacity = min(max(storedTileOpacity ?? 0.15, 0.05), 0.8)
     }
 
     var backgroundImageURL: URL? {
@@ -295,7 +311,8 @@ final class OverviewPresentationPreferences {
             fontColor: fontColor,
             backgroundImageURL: backgroundImageURL,
             backgroundImageRevision: backgroundImageRevision,
-            backgroundImageOpacity: backgroundImageOpacity
+            backgroundImageOpacity: backgroundImageOpacity,
+            tileOpacity: tileOpacity
         )
     }
 
@@ -324,6 +341,11 @@ final class OverviewPresentationPreferences {
         UserDefaults.standard.set(backgroundImageOpacity, forKey: Self.backgroundImageOpacityKey)
     }
 
+    func setTileOpacity(_ opacity: Double) {
+        tileOpacity = min(max(opacity, 0.05), 0.8)
+        UserDefaults.standard.set(tileOpacity, forKey: Self.tileOpacityKey)
+    }
+
     func importBackgroundImage(from url: URL) throws {
         try writePresentationImage(from: url, to: Self.backgroundImageURL)
         backgroundImageRevision += 1
@@ -347,11 +369,13 @@ final class OverviewPresentationPreferences {
         backgroundColor = .black
         fontColor = .white
         backgroundImageOpacity = 0.65
+        tileOpacity = 0.15
         UserDefaults.standard.set(rowSize.rawValue, forKey: Self.rowSizeKey)
         UserDefaults.standard.set(mode.rawValue, forKey: Self.modeKey)
         UserDefaults.standard.set(backgroundColor.storageValue, forKey: Self.backgroundColorKey)
         UserDefaults.standard.set(fontColor.storageValue, forKey: Self.fontColorKey)
         UserDefaults.standard.set(backgroundImageOpacity, forKey: Self.backgroundImageOpacityKey)
+        UserDefaults.standard.set(tileOpacity, forKey: Self.tileOpacityKey)
         if let backgroundImageURL {
             try? FileManager.default.removeItem(at: backgroundImageURL)
             backgroundImageRevision += 1
@@ -434,7 +458,8 @@ final class ListPresentationConfigurationStore {
             fontColor: configuration.fontColor,
             backgroundImageURL: imageURL,
             backgroundImageRevision: imageRevision,
-            backgroundImageOpacity: configuration.backgroundImageOpacity
+            backgroundImageOpacity: configuration.backgroundImageOpacity,
+            tileOpacity: configuration.tileOpacity
         )
     }
 

@@ -30,6 +30,7 @@ promise, while compatible later devices may work without a model-list update.
   - **Focused View** or **List View**.
   - presentation destination.
   - row size, when List View is selected.
+  - tile opacity.
   - background and font colors.
   - a Use Background Image switch, optional background image, and image opacity.
   - a reset-to-app-defaults action.
@@ -254,6 +255,9 @@ same control.
   the app.
 - List View retains equal-row sizing and variable visible count.
 - Focused View retains the existing large-current-item hierarchy.
+- Tile opacity is configurable for the list's presentation. The selected
+  current/active tile uses the configured opacity; neighboring tiles remain
+  proportionally quieter.
 - The external display uses the actual display geometry rather than the iPad
   screen geometry.
 

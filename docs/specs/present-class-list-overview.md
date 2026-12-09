@@ -79,6 +79,8 @@ screen.
   distance.
 - Use a compact list-like row rather than the existing presentation's large
   billboard panels.
+- Dance-type accent bands are wide enough to remain obvious at presentation
+  distance, approximately twice the original overview band width.
 - In landscape, use the horizontal space by placing the dance's compact summary
   in a trailing, right-aligned block inside the same tile. Limit that summary to
   the existing short format code—such as **J32 3/4L**—so it occupies a

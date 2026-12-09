@@ -91,6 +91,23 @@ struct ListPresentationConfigurationView: View {
                 }
 
                 Section {
+                    LabeledContent(LocalizedStringResource("Tile Opacity")) {
+                        Slider(
+                            value: $configuration.tileOpacity,
+                            in: 0.05...0.8
+                        )
+                        Text(
+                            configuration.tileOpacity,
+                            format: .percent.precision(.fractionLength(0))
+                        )
+                        .monospacedDigit()
+                        .frame(width: 44, alignment: .trailing)
+                    }
+                } header: {
+                    Text(LocalizedStringResource("Presentation Tiles"))
+                }
+
+                Section {
                     ColorPicker(
                         LocalizedStringResource("Background Color"),
                         selection: Binding(

@@ -134,7 +134,11 @@ struct ListOverviewView: View {
         .frame(maxWidth: .infinity, minHeight: rowHeight, maxHeight: rowHeight, alignment: .leading)
         .background {
             RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(appearance.fontColor.color.opacity(isSelected ? 0.15 : 0.055))
+                .fill(
+                    appearance.fontColor.color.opacity(
+                        isSelected ? appearance.tileOpacity : appearance.tileOpacity * 0.36
+                    )
+                )
                 .overlay {
                     RoundedRectangle(cornerRadius: 18, style: .continuous)
                         .stroke(
@@ -146,7 +150,7 @@ struct ListOverviewView: View {
         .overlay(alignment: .leading) {
             if let typeColor = item.typeColor {
                 color(for: typeColor)
-                    .frame(width: isSelected ? 7 : 5)
+                    .frame(width: isSelected ? 14 : 10)
                     .padding(.vertical, max(16, rowHeight * 0.22))
                     .clipShape(Capsule())
                     .padding(.leading, 8)

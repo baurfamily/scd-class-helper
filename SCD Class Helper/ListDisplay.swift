@@ -356,7 +356,7 @@ struct ListDisplayView: View {
         .background(alignment: .leading) {
             if let typeColor = item.typeColor {
                 color(for: typeColor)
-                    .frame(width: isCurrent ? 9 : 6)
+                    .frame(width: isCurrent ? 18 : 12)
                     .frame(maxHeight: .infinity)
                     .clipShape(Capsule())
             }
@@ -377,8 +377,8 @@ struct ListDisplayView: View {
         .background {
             RoundedRectangle(cornerRadius: 26, style: .continuous)
                 .fill(isCurrent
-                      ? AnyShapeStyle(appearance.fontColor.color.opacity(0.13))
-                      : AnyShapeStyle(appearance.fontColor.color.opacity(0.055)))
+                      ? AnyShapeStyle(appearance.fontColor.color.opacity(appearance.tileOpacity))
+                      : AnyShapeStyle(appearance.fontColor.color.opacity(appearance.tileOpacity * 0.36)))
                 .overlay {
                     RoundedRectangle(cornerRadius: 26, style: .continuous)
                         .stroke(

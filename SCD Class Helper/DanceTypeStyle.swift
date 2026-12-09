@@ -24,7 +24,14 @@ extension DanceSummary {
 extension View {
     /// An accent-tinted row background that stays legible in light and dark mode.
     func selectionHighlight(_ isSelected: Bool) -> some View {
-        listRowBackground(isSelected ? Color.accentColor.opacity(0.3) : nil)
+        listRowBackground(Group {
+            if isSelected {
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .fill(Color.accentColor.opacity(0.3))
+            } else {
+                Color.clear
+            }
+        })
     }
 
     /// A slim bar down the leading edge in the dance's type colour.
