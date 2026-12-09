@@ -91,23 +91,6 @@ struct ListPresentationConfigurationView: View {
                 }
 
                 Section {
-                    LabeledContent(LocalizedStringResource("Tile Opacity")) {
-                        Slider(
-                            value: $configuration.tileOpacity,
-                            in: 0.05...0.8
-                        )
-                        Text(
-                            configuration.tileOpacity,
-                            format: .percent.precision(.fractionLength(0))
-                        )
-                        .monospacedDigit()
-                        .frame(width: 44, alignment: .trailing)
-                    }
-                } header: {
-                    Text(LocalizedStringResource("Presentation Tiles"))
-                }
-
-                Section {
                     ColorPicker(
                         LocalizedStringResource("Background Color"),
                         selection: Binding(
@@ -121,6 +104,14 @@ struct ListPresentationConfigurationView: View {
                         selection: Binding(
                             get: { configuration.fontColor.color },
                             set: { updateFontColor($0) }
+                        ),
+                        supportsOpacity: false
+                    )
+                    ColorPicker(
+                        LocalizedStringResource("Tile Color"),
+                        selection: Binding(
+                            get: { configuration.tileColor.color },
+                            set: { configuration.tileColor = PresentationRGBA(color: $0) }
                         ),
                         supportsOpacity: false
                     )
@@ -181,20 +172,6 @@ struct ListPresentationConfigurationView: View {
                         showingImageImporter = true
                     }
                     #endif
-                    if configuration.imageSource != .none {
-                        LabeledContent(LocalizedStringResource("Image Opacity")) {
-                            Slider(
-                                value: $configuration.backgroundImageOpacity,
-                                in: 0.1...1
-                            )
-                            Text(
-                                configuration.backgroundImageOpacity,
-                                format: .percent.precision(.fractionLength(0))
-                            )
-                            .monospacedDigit()
-                            .frame(width: 44, alignment: .trailing)
-                        }
-                    }
                     if configuration.imageSource == .custom {
                         Button(LocalizedStringResource("Remove List Image"), systemImage: "trash", role: .destructive) {
                             try? store.removeBackgroundImage(for: listKey)
@@ -214,6 +191,43 @@ struct ListPresentationConfigurationView: View {
                     Text(LocalizedStringResource("Background Image"))
                 } footer: {
                     Text(LocalizedStringResource("Saved for this list only and never included when the list is shared or exported."))
+                }
+
+                Section {
+                    LabeledContent(LocalizedStringResource("Tile Opacity")) {
+                        Slider(
+                            value: $configuration.tileOpacity,
+                            in: 0...1
+                        )
+                        Text(
+                            configuration.tileOpacity,
+                            format: .percent.precision(.fractionLength(0))
+                        )
+                        .monospacedDigit()
+                        .frame(width: 44, alignment: .trailing)
+                    }
+                    if configuration.imageSource != .none {
+                        LabeledContent(LocalizedStringResource("Image Opacity")) {
+                            Slider(
+                                value: $configuration.backgroundImageOpacity,
+                                in: 0.1...1
+                            )
+                            Text(
+                                configuration.backgroundImageOpacity,
+                                format: .percent.precision(.fractionLength(0))
+                            )
+                            .monospacedDigit()
+                            .frame(width: 44, alignment: .trailing)
+                        }
+                    }
+                } header: {
+                    Text(LocalizedStringResource("Opacity"))
+                }
+
+                Section {
+                    PresentationAppearancePreview(appearance: resolvedAppearance)
+                } header: {
+                    Text(LocalizedStringResource("Preview"))
                 }
 
                 if let appearanceError {

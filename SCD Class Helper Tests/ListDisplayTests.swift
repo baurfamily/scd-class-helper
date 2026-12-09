@@ -178,6 +178,7 @@ struct ListDisplayTests {
         configuration.backgroundColor = .black
         configuration.backgroundImageOpacity = 0.8
         configuration.tileOpacity = 0.25
+        configuration.tileColor = PresentationRGBA(red: 0.2, green: 0.3, blue: 0.4)
 
         store.save(configuration, for: key)
 
@@ -203,6 +204,7 @@ struct ListDisplayTests {
 
         #expect(configuration.backgroundImageOpacity == 0.65)
         #expect(configuration.tileOpacity == 0.15)
+        #expect(configuration.tileColor == configuration.fontColor)
     }
 
     @Test @MainActor func classPlanHasStablePresentationIdentity() {

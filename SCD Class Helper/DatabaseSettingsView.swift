@@ -274,26 +274,6 @@ struct DatabaseSettingsView: View {
             }
 
             Section {
-                LabeledContent(LocalizedStringResource("Tile Opacity")) {
-                    Slider(
-                        value: Binding(
-                            get: { overviewPreferences.tileOpacity },
-                            set: { overviewPreferences.setTileOpacity($0) }
-                        ),
-                        in: 0.05...0.8
-                    )
-                    Text(
-                        overviewPreferences.tileOpacity,
-                        format: .percent.precision(.fractionLength(0))
-                    )
-                    .monospacedDigit()
-                    .frame(width: 44, alignment: .trailing)
-                }
-            } header: {
-                Text(LocalizedStringResource("Presentation Tiles"))
-            }
-
-            Section {
                 ColorPicker(
                     LocalizedStringResource("Background Color"),
                     selection: Binding(
@@ -307,6 +287,14 @@ struct DatabaseSettingsView: View {
                     selection: Binding(
                         get: { overviewPreferences.fontColor.color },
                         set: { overviewPreferences.setFontColor($0) }
+                    ),
+                    supportsOpacity: false
+                )
+                ColorPicker(
+                    LocalizedStringResource("Tile Color"),
+                    selection: Binding(
+                        get: { overviewPreferences.tileColor.color },
+                        set: { overviewPreferences.setTileColor($0) }
                     ),
                     supportsOpacity: false
                 )
@@ -339,21 +327,6 @@ struct DatabaseSettingsView: View {
                     .frame(height: 150)
                     .clipped()
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    LabeledContent(LocalizedStringResource("Image Opacity")) {
-                        Slider(
-                            value: Binding(
-                                get: { overviewPreferences.backgroundImageOpacity },
-                                set: { overviewPreferences.setBackgroundImageOpacity($0) }
-                            ),
-                            in: 0.1...1
-                        )
-                        Text(
-                            overviewPreferences.backgroundImageOpacity,
-                            format: .percent.precision(.fractionLength(0))
-                        )
-                        .monospacedDigit()
-                        .frame(width: 44, alignment: .trailing)
-                    }
                 }
                 #if os(iOS)
                 PhotosPicker(
@@ -385,6 +358,49 @@ struct DatabaseSettingsView: View {
                 Text(LocalizedStringResource("Background Image"))
             } footer: {
                 Text(LocalizedStringResource("Stored only on this device and never included in a shared or exported list."))
+            }
+
+            Section {
+                LabeledContent(LocalizedStringResource("Tile Opacity")) {
+                    Slider(
+                        value: Binding(
+                            get: { overviewPreferences.tileOpacity },
+                            set: { overviewPreferences.setTileOpacity($0) }
+                        ),
+                        in: 0...1
+                    )
+                    Text(
+                        overviewPreferences.tileOpacity,
+                        format: .percent.precision(.fractionLength(0))
+                    )
+                    .monospacedDigit()
+                    .frame(width: 44, alignment: .trailing)
+                }
+                if overviewPreferences.backgroundImageURL != nil {
+                    LabeledContent(LocalizedStringResource("Image Opacity")) {
+                        Slider(
+                            value: Binding(
+                                get: { overviewPreferences.backgroundImageOpacity },
+                                set: { overviewPreferences.setBackgroundImageOpacity($0) }
+                            ),
+                            in: 0.1...1
+                        )
+                        Text(
+                            overviewPreferences.backgroundImageOpacity,
+                            format: .percent.precision(.fractionLength(0))
+                        )
+                        .monospacedDigit()
+                        .frame(width: 44, alignment: .trailing)
+                    }
+                }
+            } header: {
+                Text(LocalizedStringResource("Opacity"))
+            }
+
+            Section {
+                PresentationAppearancePreview(appearance: overviewPreferences.presentationAppearance)
+            } header: {
+                Text(LocalizedStringResource("Preview"))
             }
         }
         .navigationTitle(LocalizedStringResource("Presentation Appearance"))

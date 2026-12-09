@@ -135,7 +135,7 @@ struct ListOverviewView: View {
         .background {
             RoundedRectangle(cornerRadius: 18, style: .continuous)
                 .fill(
-                    appearance.fontColor.color.opacity(
+                    appearance.tileColor.color.opacity(
                         isSelected ? appearance.tileOpacity : appearance.tileOpacity * 0.36
                     )
                 )

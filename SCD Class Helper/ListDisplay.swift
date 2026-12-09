@@ -377,8 +377,8 @@ struct ListDisplayView: View {
         .background {
             RoundedRectangle(cornerRadius: 26, style: .continuous)
                 .fill(isCurrent
-                      ? AnyShapeStyle(appearance.fontColor.color.opacity(appearance.tileOpacity))
-                      : AnyShapeStyle(appearance.fontColor.color.opacity(appearance.tileOpacity * 0.36)))
+                      ? AnyShapeStyle(appearance.tileColor.color.opacity(appearance.tileOpacity))
+                      : AnyShapeStyle(appearance.tileColor.color.opacity(appearance.tileOpacity * 0.36)))
                 .overlay {
                     RoundedRectangle(cornerRadius: 26, style: .continuous)
                         .stroke(
