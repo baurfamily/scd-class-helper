@@ -1,4 +1,8 @@
 import SwiftUI
+import UniformTypeIdentifiers
+#if os(iOS)
+import PhotosUI
+#endif
 
 struct DatabaseSettingsView: View {
     /// Set when shown in a sheet; adds a Done button to each tab.
@@ -13,6 +17,12 @@ struct DatabaseSettingsView: View {
     @State private var cribSources: [DanceCribSource] = []
     @State private var diagramSources: [DanceDiagramSource] = []
     @State private var showingRolePrompt = false
+    @State private var overviewPreferences = OverviewPresentationPreferences.shared
+    @State private var showingOverviewImageImporter = false
+    @State private var overviewAppearanceError: OverviewAppearanceIssue?
+    #if os(iOS)
+    @State private var overviewPhotoSelection: PhotosPickerItem?
+    #endif
     @AppStorage(BookTracking.key) private var trackBooks = true
     @AppStorage(AnalyticsConsent.key) private var analyticsConsent = AnalyticsConsent.unanswered.rawValue
     @AppStorage(UserRole.itemDetailsKey) private var showsItemDetails = true
@@ -88,6 +98,39 @@ struct DatabaseSettingsView: View {
                 showingRolePrompt = false
             }
         }
+        .fileImporter(
+            isPresented: $showingOverviewImageImporter,
+            allowedContentTypes: [.image]
+        ) { result in
+            switch result {
+            case .success(let url):
+                do {
+                    try overviewPreferences.importBackgroundImage(from: url)
+                    overviewAppearanceError = nil
+                } catch {
+                    overviewAppearanceError = .invalidImage
+                }
+            case .failure:
+                overviewAppearanceError = .invalidImage
+            }
+        }
+        #if os(iOS)
+        .onChange(of: overviewPhotoSelection) {
+            guard let overviewPhotoSelection else { return }
+            Task { @MainActor in
+                do {
+                    guard let data = try await overviewPhotoSelection.loadTransferable(type: Data.self) else {
+                        overviewAppearanceError = .invalidImage
+                        return
+                    }
+                    try overviewPreferences.importBackgroundImage(data: data)
+                    overviewAppearanceError = nil
+                } catch {
+                    overviewAppearanceError = .invalidImage
+                }
+            }
+        }
+        #endif
         .task {
             let sources = (try? await DanceDatabase.shared.cribSources()) ?? []
             cribSources = sources
@@ -167,6 +210,14 @@ struct DatabaseSettingsView: View {
                 Section {
                     Toggle(LocalizedStringResource("Show List Presentation"), isOn: $showsListPresentation)
                         .accessibilityIdentifier("showsListPresentation")
+                    NavigationLink {
+                        overviewPresentationPage
+                    } label: {
+                        Label(
+                            LocalizedStringResource("Presentation Appearance"),
+                            systemImage: "paintpalette"
+                        )
+                    }
                 } header: {
                     Text(LocalizedStringResource("List Summaries"))
                 } footer: {
@@ -184,6 +235,172 @@ struct DatabaseSettingsView: View {
         guard let version = info?["CFBundleShortVersionString"] as? String else { return nil }
         guard let build = info?["CFBundleVersion"] as? String else { return version }
         return "\(version) (\(build))"
+    }
+
+    private var overviewPresentationPage: some View {
+        List {
+            Section {
+                Picker(
+                    LocalizedStringResource("Default Presentation"),
+                    selection: Binding(
+                        get: { overviewPreferences.mode },
+                        set: { overviewPreferences.setMode($0) }
+                    )
+                ) {
+                    ForEach(PresentationMode.allCases) { mode in
+                        Text(mode.label).tag(mode)
+                    }
+                }
+            } header: {
+                Text(LocalizedStringResource("Default Layout"))
+            }
+
+            Section {
+                Picker(
+                    LocalizedStringResource("Row Size"),
+                    selection: Binding(
+                        get: { overviewPreferences.rowSize },
+                        set: { overviewPreferences.setRowSize($0) }
+                    )
+                ) {
+                    ForEach(OverviewRowSize.allCases) { size in
+                        Text(size.label).tag(size)
+                    }
+                }
+            } header: {
+                Text(LocalizedStringResource("List Density"))
+            } footer: {
+                Text(LocalizedStringResource("Standard targets about four or five similarly sized items. The screen adjusts the exact count for readability."))
+            }
+
+            Section {
+                ColorPicker(
+                    LocalizedStringResource("Background Color"),
+                    selection: Binding(
+                        get: { overviewPreferences.backgroundColor.color },
+                        set: { overviewPreferences.setBackgroundColor($0) }
+                    ),
+                    supportsOpacity: false
+                )
+                ColorPicker(
+                    LocalizedStringResource("Font Color"),
+                    selection: Binding(
+                        get: { overviewPreferences.fontColor.color },
+                        set: { overviewPreferences.setFontColor($0) }
+                    ),
+                    supportsOpacity: false
+                )
+                ColorPicker(
+                    LocalizedStringResource("Tile Color"),
+                    selection: Binding(
+                        get: { overviewPreferences.tileColor.color },
+                        set: { overviewPreferences.setTileColor($0) }
+                    ),
+                    supportsOpacity: false
+                )
+                if let overviewAppearanceError {
+                    Text(overviewAppearanceError.message)
+                        .font(.footnote)
+                        .foregroundStyle(.red)
+                }
+            } header: {
+                Text(LocalizedStringResource("Colors"))
+            }
+
+            Section {
+                PresentationAppearancePreview(
+                    appearance: overviewPreferences.presentationAppearance,
+                    mode: overviewPreferences.mode
+                )
+                .id(overviewPreferences.backgroundImageRevision)
+                #if os(iOS)
+                PhotosPicker(
+                    selection: $overviewPhotoSelection,
+                    matching: .images,
+                    photoLibrary: .shared()
+                ) {
+                    Label(
+                        LocalizedStringResource("Choose Background Image"),
+                        systemImage: "photo.badge.plus"
+                    )
+                }
+                #else
+                Button(LocalizedStringResource("Choose Background Image"), systemImage: "photo.badge.plus") {
+                    showingOverviewImageImporter = true
+                }
+                #endif
+                if overviewPreferences.backgroundImageURL != nil {
+                    Button(LocalizedStringResource("Remove Background Image"), systemImage: "trash", role: .destructive) {
+                        do {
+                            try overviewPreferences.removeBackgroundImage()
+                            overviewAppearanceError = nil
+                        } catch {
+                            overviewAppearanceError = .invalidImage
+                        }
+                    }
+                }
+            } header: {
+                Text(LocalizedStringResource("Background Image"))
+            } footer: {
+                Text(LocalizedStringResource("Stored only on this device and never included in a shared or exported list."))
+            }
+
+            Section {
+                LabeledContent(LocalizedStringResource("Tile Opacity")) {
+                    Slider(
+                        value: Binding(
+                            get: { overviewPreferences.tileOpacity },
+                            set: { overviewPreferences.setTileOpacity($0) }
+                        ),
+                        in: 0...1
+                    )
+                    Text(
+                        overviewPreferences.tileOpacity,
+                        format: .percent.precision(.fractionLength(0))
+                    )
+                    .monospacedDigit()
+                    .frame(width: 44, alignment: .trailing)
+                }
+                if overviewPreferences.mode == .focused {
+                    LabeledContent(LocalizedStringResource("Secondary Tile Opacity")) {
+                        Slider(
+                            value: Binding(
+                                get: { overviewPreferences.secondaryTileOpacity },
+                                set: { overviewPreferences.setSecondaryTileOpacity($0) }
+                            ),
+                            in: 0...1
+                        )
+                        Text(
+                            overviewPreferences.secondaryTileOpacity,
+                            format: .percent.precision(.fractionLength(0))
+                        )
+                        .monospacedDigit()
+                        .frame(width: 44, alignment: .trailing)
+                    }
+                }
+                if overviewPreferences.backgroundImageURL != nil {
+                    LabeledContent(LocalizedStringResource("Image Opacity")) {
+                        Slider(
+                            value: Binding(
+                                get: { overviewPreferences.backgroundImageOpacity },
+                                set: { overviewPreferences.setBackgroundImageOpacity($0) }
+                            ),
+                            in: 0.1...1
+                        )
+                        Text(
+                            overviewPreferences.backgroundImageOpacity,
+                            format: .percent.precision(.fractionLength(0))
+                        )
+                        .monospacedDigit()
+                        .frame(width: 44, alignment: .trailing)
+                    }
+                }
+            } header: {
+                Text(LocalizedStringResource("Opacity"))
+            }
+
+        }
+        .navigationTitle(LocalizedStringResource("Presentation Appearance"))
     }
 
     private var attributionText: some View {
@@ -378,11 +595,23 @@ struct DatabaseSettingsView: View {
         excludedCribSources = ""
         diagramOrder = ""
         excludedDiagramSources = ""
+        overviewPreferences.reset()
     }
 
     private func formatted(_ version: String) -> String {
         guard version.count == 8 else { return version }
         return "\(version.prefix(4))-\(version.dropFirst(4).prefix(2))-\(version.suffix(2))"
+    }
+}
+
+private enum OverviewAppearanceIssue {
+    case invalidImage
+
+    var message: LocalizedStringResource {
+        switch self {
+        case .invalidImage:
+            "That image couldn't be used. Choose a valid image file; the current background has not changed."
+        }
     }
 }
 

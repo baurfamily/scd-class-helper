@@ -22,6 +22,7 @@ struct SummariesSection: View {
     let listName: String
     let items: [SummaryItem]
     var onPresent: (() -> Void)?
+    var presentationIsActive = false
     @Environment(DatabaseUpdater.self) private var updater
 
     private var dances: [DanceSummary] { items.compactMap(\.dance) }
@@ -60,15 +61,18 @@ struct SummariesSection: View {
         Group {
             if !dances.isEmpty || (showsListPresentation && onPresent != nil) {
                 Section(.summaries) {
-                    #if os(iOS)
                     if showsListPresentation, let onPresent {
                         Button {
                             onPresent()
                         } label: {
-                            Label(LocalizedStringResource("Present List"), systemImage: "tv")
+                            Label(
+                                presentationIsActive
+                                    ? LocalizedStringResource("Presentation Active")
+                                    : LocalizedStringResource("Present"),
+                                systemImage: presentationIsActive ? "tv.fill" : "tv"
+                            )
                         }
                     }
-                    #endif
                     if !dances.isEmpty {
                         ForEach(kinds, id: \.self) { kind in
                             NavigationLink {

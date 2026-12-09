@@ -1,8 +1,8 @@
 import SwiftUI
 import SwiftData
 
-enum ListDisplayWindow {
-    static let id = "list-display"
+enum ListPresentationWindow {
+    static let id = "list-presentation"
 }
 
 @main struct SCDClassHelperApp: App {
@@ -56,8 +56,8 @@ enum ListDisplayWindow {
         }
         .windowResizability(.contentSize)
         .defaultSize(width: 480, height: 120)
-        Window(LocalizedStringResource("List Display"), id: ListDisplayWindow.id) {
-            ListDisplayView()
+        Window(LocalizedStringResource("List Presentation"), id: ListPresentationWindow.id) {
+            ListPresentationWindowView()
         }
         .defaultSize(width: 1280, height: 720)
         Settings {
@@ -93,6 +93,7 @@ enum ListDisplayWindow {
 private struct AreaCommands: Commands {
     @Environment(\.openWindow) private var openWindow
     @AppStorage(BookTracking.key) private var trackBooks = true
+    @State private var presentationSession = ListPresentationSession.shared
 
     var body: some Commands {
         CommandGroup(after: .newItem) {
@@ -104,9 +105,10 @@ private struct AreaCommands: Commands {
             }
             Button("Show Now Playing") { openWindow(id: NowPlayingWindow.id) }
                 .keyboardShortcut("0", modifiers: [.command, .option])
-            Button(LocalizedStringResource("Show List Display"), systemImage: "tv") {
-                openWindow(id: ListDisplayWindow.id)
+            Button(LocalizedStringResource("Show List Presentation"), systemImage: "tv") {
+                openWindow(id: ListPresentationWindow.id)
             }
+            .disabled(!presentationSession.isActive)
         }
     }
 }

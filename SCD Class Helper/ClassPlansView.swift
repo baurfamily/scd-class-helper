@@ -78,6 +78,7 @@ struct ClassPlansView: View {
     @Query(filter: #Predicate<SubscribedList> { !$0.isDismissed }) private var subscribedLists: [SubscribedList]
     @State private var selection: MyListEntry?
     @State private var selectedDance: DanceSummary?
+    @State private var preferredCompactColumn: NavigationSplitViewColumn = .content
     @State private var restoredDance: DanceSummary?
     @AppStorage("last.lists.entry") private var lastEntryKey = ""
     @AppStorage("last.lists.dance") private var lastDanceID = 0
@@ -156,7 +157,7 @@ struct ClassPlansView: View {
     }
 
     var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(preferredCompactColumn: $preferredCompactColumn) {
             sidebar
                 .wideListColumn(ideal: 330)
         } content: {
@@ -164,17 +165,34 @@ struct ClassPlansView: View {
             switch selection {
             case .plan(let plan):
                 NavigationStack {
-                    ClassPlanView(plan: plan, selectedDance: $selectedDance)
+                    ClassPlanView(
+                        plan: plan,
+                        selectedDance: $selectedDance,
+                        preferredCompactColumn: $preferredCompactColumn
+                    )
                 }
                 .id(plan.persistentModelID)
             case .saved(let saved):
                 NavigationStack {
-                    DanceListDetailView(listID: saved.listID, title: saved.name, saved: saved, selectedDance: $selectedDance, onDuplicate: { selection = .plan($0) })
+                    DanceListDetailView(
+                        listID: saved.listID,
+                        title: saved.name,
+                        saved: saved,
+                        selectedDance: $selectedDance,
+                        preferredCompactColumn: $preferredCompactColumn,
+                        onDuplicate: { selection = .plan($0) }
+                    )
                 }
                 .id(saved.persistentModelID)
             case .subscribed(let list):
                 NavigationStack {
-                    DanceListDetailView(listID: list.listID, title: list.name, selectedDance: $selectedDance, onDuplicate: { selection = .plan($0) })
+                    DanceListDetailView(
+                        listID: list.listID,
+                        title: list.name,
+                        selectedDance: $selectedDance,
+                        preferredCompactColumn: $preferredCompactColumn,
+                        onDuplicate: { selection = .plan($0) }
+                    )
                 }
                 .id(list.persistentModelID)
             case nil:
@@ -262,7 +280,11 @@ struct ClassPlansView: View {
                 .onDelete { offsets in
                     for index in offsets {
                         switch entries[index] {
-                        case .plan(let plan): modelContext.delete(plan)
+                        case .plan(let plan):
+                            ListPresentationConfigurationStore.shared.removeConfiguration(
+                                for: plan.presentationKey
+                            )
+                            modelContext.delete(plan)
                         case .saved(let saved): modelContext.delete(saved)
                         case .subscribed(let list): list.isDismissed = true
                         }
@@ -442,12 +464,17 @@ struct ClassPlansView: View {
 struct ClassPlanView: View {
     @Bindable var plan: ClassPlan
     @Binding var selectedDance: DanceSummary?
+    var preferredCompactColumn: Binding<NavigationSplitViewColumn>?
     @Environment(\.modelContext) private var modelContext
     @State private var pickerKind: ClassPlanItem.Kind?
     @State private var editingDetails = false
     @State private var exportDocument: ExportDocument?
     @State private var showingShare = false
-    @State private var showingListDisplay = false
+    @State private var showingPresentationConfiguration = false
+    @State private var presentingOnDeviceMode: PresentationMode?
+    @State private var pendingOnDeviceMode: PresentationMode?
+    @State private var presentationSession = ListPresentationSession.shared
+    @Environment(\.openWindow) private var openWindow
     private var showsForm: Bool { editingDetails }
     @State private var textEntry: ClassPlanItem.Kind?
     @State private var enteredText = ""
@@ -496,12 +523,9 @@ struct ClassPlanView: View {
                     listName: plan.name,
                     items: plan.sortedItems.enumerated().map { $1.summaryItem(id: $0) },
                     onPresent: displayItems.isEmpty ? nil : {
-                        if selectedItemID == nil {
-                            selectedItemID = displayItems.first?.id
-                        }
-                        updateListDisplay()
-                        showingListDisplay = true
-                    }
+                        showingPresentationConfiguration = true
+                    },
+                    presentationIsActive: presentationSession.isActive(for: plan.presentationKey)
                 )
             }
         }
@@ -546,9 +570,29 @@ struct ClassPlanView: View {
         }
         .exportDataFile(document: $exportDocument, filename: plan.name)
         .sheet(isPresented: $showingShare) { ShareListSheet(share: ListShare(plan: plan)) }
+        .sheet(
+            isPresented: $showingPresentationConfiguration,
+            onDismiss: launchPendingPresentation
+        ) {
+            ListPresentationConfigurationView(
+                listName: plan.name,
+                listKey: plan.presentationKey,
+                onStart: startPresentation
+            )
+        }
         #if os(iOS)
-        .fullScreenCover(isPresented: $showingListDisplay) {
-            ListDisplayPresentationView(
+        .fullScreenCover(item: $presentingOnDeviceMode, onDismiss: {
+            if presentationSession.destination == .thisDevice {
+                presentationSession.stop()
+                selectedDance = nil
+                Task { @MainActor in
+                    await Task.yield()
+                    preferredCompactColumn?.wrappedValue = .content
+                }
+            }
+        }) { mode in
+            ListPresentationOnDeviceView(
+                mode: mode,
                 listName: plan.name,
                 items: displayItems,
                 selectedItemID: $selectedItemID
@@ -556,12 +600,23 @@ struct ClassPlanView: View {
         }
         #endif
         .task {
+            plan.ensurePresentationKey()
             plan.itemList.forEach { $0.ensureItemKey() }
+            if presentationSession.destination == .externalDisplay ||
+                presentationSession.destination == .window {
+                selectedItemID = selectedItemID ?? displayItems.first?.id
+            }
             syncSelectedItem()
         }
         .onChange(of: selectedItemID) { updateSelectedItem() }
         .onChange(of: selectedDance) { syncSelectedItem() }
         .onChange(of: displayItems) { updateListDisplay() }
+        #if os(iOS)
+        .onKeyPress(.leftArrow) { stepExternalPresentation(by: -1) }
+        .onKeyPress(.upArrow) { stepExternalPresentation(by: -1) }
+        .onKeyPress(.rightArrow) { stepExternalPresentation(by: 1) }
+        .onKeyPress(.downArrow) { stepExternalPresentation(by: 1) }
+        #endif
         .sheet(item: $pickerKind) { kind in
             DancePickerView { plan.append(ClassPlanItem(dance: $0, kind: kind)) }
         }
@@ -585,7 +640,37 @@ struct ClassPlanView: View {
         plan.sortedItems.map(\.listDisplayItem)
     }
 
+    private func startPresentation(_ start: ListPresentationStart) {
+        switch start.destination {
+        case .thisDevice:
+            #if os(iOS)
+            pendingOnDeviceMode = start.mode
+            selectedDance = nil
+            preferredCompactColumn?.wrappedValue = .content
+            #endif
+        case .window:
+            #if os(macOS)
+            selectedItemID = selectedItemID ?? displayItems.first?.id
+            updateListDisplay()
+            openWindow(id: ListPresentationWindow.id)
+            #endif
+        case .externalDisplay:
+            selectedItemID = selectedItemID ?? displayItems.first?.id
+            updateListDisplay()
+        }
+    }
+
+    private func launchPendingPresentation() {
+        guard let pendingOnDeviceMode else { return }
+        presentingOnDeviceMode = pendingOnDeviceMode
+        self.pendingOnDeviceMode = nil
+    }
+
     private func updateSelectedItem() {
+        if presentationSession.destination == .thisDevice {
+            updateListDisplay()
+            return
+        }
         guard let selectedItemID,
               let item = plan.sortedItems.first(where: { $0.listDisplayItemID == selectedItemID }) else {
             selectedDance = nil
@@ -603,12 +688,32 @@ struct ClassPlanView: View {
     }
 
     private func updateListDisplay() {
+        presentationSession.followIfActive(listKey: plan.presentationKey)
         ListDisplayState.shared.show(
+            listName: plan.name,
+            items: displayItems,
+            selectedItemID: selectedItemID,
+            onSelect: { selectedItemID = $0 }
+        )
+    }
+
+    #if os(iOS)
+    private func stepExternalPresentation(by offset: Int) -> KeyPress.Result {
+        guard presentationSession.destination == .externalDisplay,
+              let selectedItemID else {
+            return .ignored
+        }
+        let snapshot = ListDisplaySnapshot(
             listName: plan.name,
             items: displayItems,
             selectedItemID: selectedItemID
         )
+        guard let adjacent = snapshot.adjacentItemID(offset: offset) else { return .handled }
+        self.selectedItemID = adjacent
+        updateSelectedItem()
+        return .handled
     }
+    #endif
 
     private func syncSelectedItem() {
         guard let selectedDance else { return }

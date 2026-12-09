@@ -102,6 +102,13 @@ struct ContentView: View {
             }
             .background { SubscriptionAutoRefresh() }
         }
+        #if os(iOS)
+        .overlay {
+            ExternalDisplayAccessoryRegistrationView()
+                .frame(width: 0, height: 0)
+                .allowsHitTesting(false)
+        }
+        #endif
         .alert(.outdatedSataWarning, isPresented: Binding(
             get: { updater.isAskingAboutStaleCopy },
             set: { if !$0, updater.isAskingAboutStaleCopy { updater.answerStaleCopyPrompt(download: false) } }

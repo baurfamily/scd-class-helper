@@ -21,6 +21,9 @@ SCD Class Helper stores app content and settings to provide its features. Depend
 - List subscriptions and information about lists you have removed from a subscription.
 - Owned publications, book collections, and related preferences.
 - Dance attachments, music selections, and PDF annotations.
+- Per-list presentation modes and appearance choices, including an optional
+  locally stored and resized audience background image. Presentation settings
+  and images are not included in shared or exported lists.
 - App settings and interface preferences.
 
 This information is stored locally on your device. When iCloud is available and enabled for the app, personal app content is synchronized through Apple's CloudKit service in the user's private iCloud database. Apple processes that data to provide iCloud synchronization under Apple's privacy terms. The developer cannot view it through the app.

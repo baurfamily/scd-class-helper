@@ -215,6 +215,47 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
     }
 
     @MainActor
+    func testPresentationConfigurationStartsFocusedViewAndRevealsDoneAfterTap() {
+        openTestClass()
+
+        let present = summaryRow("Present")
+        XCTAssertTrue(present.waitForExistence(timeout: 10), "Missing Present action\n\(app.debugDescription)")
+        present.tap()
+        XCTAssertTrue(app.navigationBars["Present"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Start Presentation"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["Destination"].exists)
+        app.buttons["Start Presentation"].tap()
+
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Alpha Reel")).firstMatch
+            .waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Done"].exists, "Done should be hidden until the presentation is tapped")
+
+        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5))
+        app.buttons["Done"].tap()
+
+        expectNavBar("Test Class")
+        XCTAssertFalse(app.buttons["Done"].exists)
+        XCTAssertTrue(app.buttons["Present"].exists)
+    }
+
+    @MainActor
+    func testPresentationConfigurationCanStartListView() {
+        openTestClass()
+
+        summaryRow("Present").tap()
+        XCTAssertTrue(app.navigationBars["Present"].waitForExistence(timeout: 10))
+        app.buttons["List View"].tap()
+        app.buttons["Start Presentation"].tap()
+
+        XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Alpha Reel")).firstMatch
+            .waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Done"].exists)
+        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
     func testDebugAppResetOnNextLaunchIsOneShot() {
         func openResetToggle() -> XCUIElement {
             tab("My Lists").tap()

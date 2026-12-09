@@ -8,15 +8,20 @@ struct DanceListDetailView: View {
     var ownerName: String?
     var saved: SavedList?
     var selectedDance: Binding<DanceSummary?>?
+    var preferredCompactColumn: Binding<NavigationSplitViewColumn>?
     var onDuplicate: ((ClassPlan) -> Void)?
 
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.openWindow) private var openWindow
     @Query private var savedMatches: [SavedList]
     @Query private var subscriptions: [ListSubscription]
     @State private var subscribeOwner: String?
     @State private var exportDocument: ExportDocument?
     @State private var showingShare = false
-    @State private var showingListDisplay = false
+    @State private var showingPresentationConfiguration = false
+    @State private var presentingOnDeviceMode: PresentationMode?
+    @State private var pendingOnDeviceMode: PresentationMode?
+    @State private var presentationSession = ListPresentationSession.shared
 
     @State private var list: DanceList?
     @State private var rawData: Data?
@@ -24,12 +29,13 @@ struct DanceListDetailView: View {
     @State private var refreshError: String?
     @State private var selectedItemID: String?
 
-    init(listID: Int, title: String, ownerName: String? = nil, saved: SavedList? = nil, selectedDance: Binding<DanceSummary?>? = nil, onDuplicate: ((ClassPlan) -> Void)? = nil) {
+    init(listID: Int, title: String, ownerName: String? = nil, saved: SavedList? = nil, selectedDance: Binding<DanceSummary?>? = nil, preferredCompactColumn: Binding<NavigationSplitViewColumn>? = nil, onDuplicate: ((ClassPlan) -> Void)? = nil) {
         self.listID = listID
         self.title = title
         self.ownerName = ownerName
         self.saved = saved
         self.selectedDance = selectedDance
+        self.preferredCompactColumn = preferredCompactColumn
         self.onDuplicate = onDuplicate
         _savedMatches = Query(filter: #Predicate<SavedList> { $0.listID == listID })
     }
@@ -155,25 +161,52 @@ struct DanceListDetailView: View {
                     listName: title,
                     items: list.listItems.enumerated().map { $1.summaryItem(id: $0) },
                     onPresent: list.listItems.isEmpty ? nil : {
-                        if selectedItemID == nil {
-                            selectedItemID = list.listItems.first?.listDisplayItemID
-                        }
-                        updateListDisplay(for: list)
-                        showingListDisplay = true
-                    }
+                        showingPresentationConfiguration = true
+                    },
+                    presentationIsActive: presentationSession.isActive(for: presentationKey)
                 )
             }
         }
         .onChange(of: selectedItemID) { updateSelectedItem(in: list) }
         .onChange(of: selectedDance?.wrappedValue) { syncSelectedItem(in: list) }
         .onChange(of: list.listItems.map(\.listDisplayItem)) { updateListDisplay(for: list) }
+        #if os(iOS)
+        .onKeyPress(.leftArrow) { stepExternalPresentation(by: -1, in: list) }
+        .onKeyPress(.upArrow) { stepExternalPresentation(by: -1, in: list) }
+        .onKeyPress(.rightArrow) { stepExternalPresentation(by: 1, in: list) }
+        .onKeyPress(.downArrow) { stepExternalPresentation(by: 1, in: list) }
+        #endif
         .task {
             syncSelectedItem(in: list)
+            if presentationSession.destination == .externalDisplay ||
+                presentationSession.destination == .window {
+                selectedItemID = selectedItemID ?? list.listItems.first?.listDisplayItemID
+            }
             updateListDisplay(for: list)
         }
+        .sheet(
+            isPresented: $showingPresentationConfiguration,
+            onDismiss: launchPendingPresentation
+        ) {
+            ListPresentationConfigurationView(
+                listName: list.name.decodingHTMLEntities,
+                listKey: presentationKey,
+                onStart: startPresentation
+            )
+        }
         #if os(iOS)
-        .fullScreenCover(isPresented: $showingListDisplay) {
-            ListDisplayPresentationView(
+        .fullScreenCover(item: $presentingOnDeviceMode, onDismiss: {
+            if presentationSession.destination == .thisDevice {
+                presentationSession.stop()
+                selectedDance?.wrappedValue = nil
+                Task { @MainActor in
+                    await Task.yield()
+                    preferredCompactColumn?.wrappedValue = .content
+                }
+            }
+        }) { mode in
+            ListPresentationOnDeviceView(
+                mode: mode,
                 listName: list.name.decodingHTMLEntities,
                 items: list.listItems.map(\.listDisplayItem),
                 selectedItemID: $selectedItemID
@@ -182,7 +215,43 @@ struct DanceListDetailView: View {
         #endif
     }
 
+    private var presentationKey: String { "public:\(listID)" }
+
+    private func startPresentation(_ start: ListPresentationStart) {
+        switch start.destination {
+        case .thisDevice:
+            #if os(iOS)
+            pendingOnDeviceMode = start.mode
+            selectedDance?.wrappedValue = nil
+            preferredCompactColumn?.wrappedValue = .content
+            #endif
+        case .window:
+            #if os(macOS)
+            if let list {
+                selectedItemID = selectedItemID ?? list.listItems.first?.listDisplayItemID
+                updateListDisplay(for: list)
+            }
+            openWindow(id: ListPresentationWindow.id)
+            #endif
+        case .externalDisplay:
+            if let list {
+                selectedItemID = selectedItemID ?? list.listItems.first?.listDisplayItemID
+                updateListDisplay(for: list)
+            }
+        }
+    }
+
+    private func launchPendingPresentation() {
+        guard let pendingOnDeviceMode else { return }
+        presentingOnDeviceMode = pendingOnDeviceMode
+        self.pendingOnDeviceMode = nil
+    }
+
     private func updateSelectedItem(in list: DanceList) {
+        if presentationSession.destination == .thisDevice {
+            updateListDisplay(for: list)
+            return
+        }
         guard let selectedDance, let selectedItemID else {
             updateListDisplay(for: list)
             return
@@ -193,12 +262,35 @@ struct DanceListDetailView: View {
         updateListDisplay(for: list)
     }
 
-    private func updateListDisplay(for list: DanceList) {
-        guard selectedDance != nil else { return }
-        ListDisplayState.shared.show(
+    #if os(iOS)
+    private func stepExternalPresentation(
+        by offset: Int,
+        in list: DanceList
+    ) -> KeyPress.Result {
+        guard presentationSession.destination == .externalDisplay,
+              let selectedItemID else {
+            return .ignored
+        }
+        let snapshot = ListDisplaySnapshot(
             listName: list.name.decodingHTMLEntities,
             items: list.listItems.map(\.listDisplayItem),
             selectedItemID: selectedItemID
+        )
+        guard let adjacent = snapshot.adjacentItemID(offset: offset) else { return .handled }
+        self.selectedItemID = adjacent
+        updateSelectedItem(in: list)
+        return .handled
+    }
+    #endif
+
+    private func updateListDisplay(for list: DanceList) {
+        guard selectedDance != nil else { return }
+        presentationSession.followIfActive(listKey: presentationKey)
+        ListDisplayState.shared.show(
+            listName: list.name.decodingHTMLEntities,
+            items: list.listItems.map(\.listDisplayItem),
+            selectedItemID: selectedItemID,
+            onSelect: { selectedItemID = $0 }
         )
     }
 
