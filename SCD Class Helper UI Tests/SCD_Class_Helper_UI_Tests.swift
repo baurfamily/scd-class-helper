@@ -223,6 +223,7 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
         present.tap()
         XCTAssertTrue(app.navigationBars["Present"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["Start Presentation"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["Destination"].exists)
         app.buttons["Start Presentation"].tap()
 
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Alpha Reel")).firstMatch
@@ -233,9 +234,9 @@ final class SCD_Class_Helper_UI_Tests: XCTestCase {
         XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5))
         app.buttons["Done"].tap()
 
-        XCTAssertTrue(app.navigationBars.element.waitForExistence(timeout: 10))
+        expectNavBar("Test Class")
         XCTAssertFalse(app.buttons["Done"].exists)
-        XCTAssertFalse(app.buttons["Present"].exists)
+        XCTAssertTrue(app.buttons["Present"].exists)
     }
 
     @MainActor

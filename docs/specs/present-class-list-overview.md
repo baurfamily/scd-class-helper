@@ -109,10 +109,11 @@ Behavior:
   according to the display aspect ratio.
 - A configurable contrast scrim is not required; use a fixed darkening layer
   behind text when an image is present.
-- Warn and prevent saving an appearance if the chosen font/background combination
-  lacks the existing app's minimum audience-presentation contrast target. For
-  an image, assume the darkest and lightest possible image pixels after the
-  scrim instead of allowing an arbitrary image to reduce text contrast.
+- Save every explicitly chosen font and background color. Do not reject colors
+  based on a hidden contrast heuristic.
+- Provide a 10–100% image-opacity control. The default is 65%, with a light
+  fixed scrim; this keeps the image visible while allowing presentation rows to
+  remain legible.
 - Background and font controls affect the whole overview consistently: list
   heading, primary text, and secondary metadata remain related through opacity
   and weight rather than using unrelated colors.
@@ -218,7 +219,9 @@ row equality.
 - The equal row sizing and configured density must adapt to Dynamic Type. If
   the requested density cannot remain readable at the largest accessibility
   sizes, show fewer rows rather than truncate titles or compress tap targets.
-- Maintain high contrast on the configured audience-display background.
+- Preserve readable structure through row backing, weight, borders, and the
+  image scrim when the selected colors permit; user color choices are not
+  silently overridden.
 
 ## Data and privacy
 
@@ -263,6 +266,6 @@ row equality.
     restores the active list snapshot rather than creating duplicate windows.
 15. Row size, background color, font color, and an optional image persist as
     local overview defaults and are applied consistently without being shared.
-16. Low-contrast color combinations and background images cannot make titles
-     unreadable.
+16. Every selected color persists, and image opacity controls the image's visual
+    prominence without changing the selected colors.
 17. The existing focused **Present List** behavior is unchanged.

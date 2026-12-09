@@ -1,5 +1,8 @@
 import SwiftUI
 import UniformTypeIdentifiers
+#if os(iOS)
+import PhotosUI
+#endif
 
 struct DatabaseSettingsView: View {
     /// Set when shown in a sheet; adds a Done button to each tab.
@@ -17,6 +20,9 @@ struct DatabaseSettingsView: View {
     @State private var overviewPreferences = OverviewPresentationPreferences.shared
     @State private var showingOverviewImageImporter = false
     @State private var overviewAppearanceError: OverviewAppearanceIssue?
+    #if os(iOS)
+    @State private var overviewPhotoSelection: PhotosPickerItem?
+    #endif
     @AppStorage(BookTracking.key) private var trackBooks = true
     @AppStorage(AnalyticsConsent.key) private var analyticsConsent = AnalyticsConsent.unanswered.rawValue
     @AppStorage(UserRole.itemDetailsKey) private var showsItemDetails = true
@@ -101,8 +107,6 @@ struct DatabaseSettingsView: View {
                 do {
                     try overviewPreferences.importBackgroundImage(from: url)
                     overviewAppearanceError = nil
-                } catch OverviewImageError.lowContrast {
-                    overviewAppearanceError = .contrast
                 } catch {
                     overviewAppearanceError = .invalidImage
                 }
@@ -110,6 +114,23 @@ struct DatabaseSettingsView: View {
                 overviewAppearanceError = .invalidImage
             }
         }
+        #if os(iOS)
+        .onChange(of: overviewPhotoSelection) {
+            guard let overviewPhotoSelection else { return }
+            Task { @MainActor in
+                do {
+                    guard let data = try await overviewPhotoSelection.loadTransferable(type: Data.self) else {
+                        overviewAppearanceError = .invalidImage
+                        return
+                    }
+                    try overviewPreferences.importBackgroundImage(data: data)
+                    overviewAppearanceError = nil
+                } catch {
+                    overviewAppearanceError = .invalidImage
+                }
+            }
+        }
+        #endif
         .task {
             let sources = (try? await DanceDatabase.shared.cribSources()) ?? []
             cribSources = sources
@@ -257,11 +278,7 @@ struct DatabaseSettingsView: View {
                     LocalizedStringResource("Background Color"),
                     selection: Binding(
                         get: { overviewPreferences.backgroundColor.color },
-                        set: {
-                            overviewAppearanceError = overviewPreferences.setBackgroundColor($0)
-                                ? nil
-                                : .contrast
-                        }
+                        set: { overviewPreferences.setBackgroundColor($0) }
                     ),
                     supportsOpacity: false
                 )
@@ -269,11 +286,7 @@ struct DatabaseSettingsView: View {
                     LocalizedStringResource("Font Color"),
                     selection: Binding(
                         get: { overviewPreferences.fontColor.color },
-                        set: {
-                            overviewAppearanceError = overviewPreferences.setFontColor($0)
-                                ? nil
-                                : .contrast
-                        }
+                        set: { overviewPreferences.setFontColor($0) }
                     ),
                     supportsOpacity: false
                 )
@@ -306,17 +319,45 @@ struct DatabaseSettingsView: View {
                     .frame(height: 150)
                     .clipped()
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    LabeledContent(LocalizedStringResource("Image Opacity")) {
+                        Slider(
+                            value: Binding(
+                                get: { overviewPreferences.backgroundImageOpacity },
+                                set: { overviewPreferences.setBackgroundImageOpacity($0) }
+                            ),
+                            in: 0.1...1
+                        )
+                        Text(
+                            overviewPreferences.backgroundImageOpacity,
+                            format: .percent.precision(.fractionLength(0))
+                        )
+                        .monospacedDigit()
+                        .frame(width: 44, alignment: .trailing)
+                    }
                 }
+                #if os(iOS)
+                PhotosPicker(
+                    selection: $overviewPhotoSelection,
+                    matching: .images,
+                    photoLibrary: .shared()
+                ) {
+                    Label(
+                        LocalizedStringResource("Choose Background Image"),
+                        systemImage: "photo.badge.plus"
+                    )
+                }
+                #else
                 Button(LocalizedStringResource("Choose Background Image"), systemImage: "photo.badge.plus") {
                     showingOverviewImageImporter = true
                 }
+                #endif
                 if overviewPreferences.backgroundImageURL != nil {
                     Button(LocalizedStringResource("Remove Background Image"), systemImage: "trash", role: .destructive) {
                         do {
                             try overviewPreferences.removeBackgroundImage()
                             overviewAppearanceError = nil
                         } catch {
-                            overviewAppearanceError = .contrast
+                            overviewAppearanceError = .invalidImage
                         }
                     }
                 }
@@ -531,13 +572,10 @@ struct DatabaseSettingsView: View {
 }
 
 private enum OverviewAppearanceIssue {
-    case contrast
     case invalidImage
 
     var message: LocalizedStringResource {
         switch self {
-        case .contrast:
-            "These appearance choices would make the list too difficult to read. Choose colors with greater contrast or adjust the background image first."
         case .invalidImage:
             "That image couldn't be used. Choose a valid image file; the current background has not changed."
         }

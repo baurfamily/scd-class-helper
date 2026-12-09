@@ -424,8 +424,9 @@ struct PresentationBackgroundView: View {
                     }
                 }
                 .id("\(imageURL.path)-\(appearance.backgroundImageRevision)")
+                .opacity(appearance.backgroundImageOpacity)
                 .transition(.opacity)
-                Color.black.opacity(0.82)
+                Color.black.opacity(0.08)
             }
         }
         .clipped()

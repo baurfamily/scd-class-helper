@@ -2,6 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 #if os(iOS)
 import UIKit
+import PhotosUI
 #endif
 
 nonisolated struct ListPresentationStart: Equatable {
@@ -21,6 +22,9 @@ struct ListPresentationConfigurationView: View {
     @State private var showingImageImporter = false
     @State private var appearanceError: PresentationConfigurationError?
     @State private var imageRevision = 0
+    #if os(iOS)
+    @State private var photoSelection: PhotosPickerItem?
+    #endif
 
     private let store = ListPresentationConfigurationStore.shared
     private let appDefaults = OverviewPresentationPreferences.shared
@@ -129,14 +133,54 @@ struct ListPresentationConfigurationView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                     }
 
+                    Toggle(
+                        LocalizedStringResource("Use Background Image"),
+                        isOn: Binding(
+                            get: { configuration.imageSource != .none },
+                            set: { enabled in
+                                if enabled {
+                                    configuration.imageSource = appDefaults.backgroundImageURL == nil
+                                        ? .custom
+                                        : .appDefault
+                                } else {
+                                    configuration.imageSource = .none
+                                }
+                            }
+                        )
+                    )
+                    #if os(iOS)
+                    PhotosPicker(
+                        selection: $photoSelection,
+                        matching: .images,
+                        photoLibrary: .shared()
+                    ) {
+                        Label(
+                            LocalizedStringResource("Choose List Image"),
+                            systemImage: "photo.badge.plus"
+                        )
+                    }
+                    #else
                     Button(LocalizedStringResource("Choose List Image"), systemImage: "photo.badge.plus") {
                         showingImageImporter = true
                     }
+                    #endif
                     if configuration.imageSource != .none {
+                        LabeledContent(LocalizedStringResource("Image Opacity")) {
+                            Slider(
+                                value: $configuration.backgroundImageOpacity,
+                                in: 0.1...1
+                            )
+                            Text(
+                                configuration.backgroundImageOpacity,
+                                format: .percent.precision(.fractionLength(0))
+                            )
+                            .monospacedDigit()
+                            .frame(width: 44, alignment: .trailing)
+                        }
+                    }
+                    if configuration.imageSource == .custom {
                         Button(LocalizedStringResource("Remove List Image"), systemImage: "trash", role: .destructive) {
-                            if configuration.imageSource == .custom {
-                                try? store.removeBackgroundImage(for: listKey)
-                            }
+                            try? store.removeBackgroundImage(for: listKey)
                             configuration.imageSource = .none
                             imageRevision += 1
                         }
@@ -145,7 +189,10 @@ struct ListPresentationConfigurationView: View {
                         configuration.imageSource = appDefaults.backgroundImageURL == nil ? .none : .appDefault
                         imageRevision += 1
                     }
-                    .disabled(configuration.imageSource == .appDefault)
+                    .disabled(
+                        configuration.imageSource == .appDefault ||
+                        appDefaults.backgroundImageURL == nil
+                    )
                 } header: {
                     Text(LocalizedStringResource("Background Image"))
                 } footer: {
@@ -209,15 +256,6 @@ struct ListPresentationConfigurationView: View {
                 case .success(let url):
                     do {
                         try store.importBackgroundImage(from: url, for: listKey)
-                        guard isReadable(
-                            font: configuration.fontColor,
-                            background: configuration.backgroundColor,
-                            hasImage: true
-                        ) else {
-                            try? store.removeBackgroundImage(for: listKey)
-                            appearanceError = .contrast
-                            return
-                        }
                         configuration.imageSource = .custom
                         imageRevision += 1
                         appearanceError = nil
@@ -230,6 +268,26 @@ struct ListPresentationConfigurationView: View {
                 }
             }
             .onChange(of: configuration) { commitConfiguration() }
+            #if os(iOS)
+            .onChange(of: photoSelection) {
+                guard let photoSelection else { return }
+                Task { @MainActor in
+                    do {
+                        guard let data = try await photoSelection.loadTransferable(type: Data.self) else {
+                            appearanceError = .invalidImage
+                            return
+                        }
+                        try store.importBackgroundImage(data: data, for: listKey)
+                        configuration.imageSource = .custom
+                        imageRevision += 1
+                        appearanceError = nil
+                        commitConfiguration()
+                    } catch {
+                        appearanceError = .invalidImage
+                    }
+                }
+            }
+            #endif
             .onChange(of: externalDisplay.isAvailable) {
                 if !externalDisplay.isAvailable,
                    configuration.destination == .externalDisplay {
@@ -241,38 +299,22 @@ struct ListPresentationConfigurationView: View {
 
     @ViewBuilder
     private var destinationSection: some View {
-        #if os(macOS)
-        Section {
-            LabeledContent(LocalizedStringResource("Destination")) {
-                Text(LocalizedStringResource("Presentation Window"))
-            }
-        } header: {
-            Text(LocalizedStringResource("Destination"))
-        }
-        #else
-        Section {
-            Picker(
-                LocalizedStringResource("Destination"),
-                selection: $configuration.destination
-            ) {
-                Text(LocalizedStringResource("This Device")).tag(PresentationDestination.thisDevice)
-                if externalDisplay.isAvailable {
+        #if os(iOS)
+        if externalDisplay.isAvailable {
+            Section {
+                Picker(
+                    LocalizedStringResource("Destination"),
+                    selection: $configuration.destination
+                ) {
+                    Text(LocalizedStringResource("This Device")).tag(PresentationDestination.thisDevice)
                     Text(LocalizedStringResource("External Display"))
                         .tag(PresentationDestination.externalDisplay)
                 }
+                .pickerStyle(.menu)
+                .disabled(presentationSession.isActive(for: listKey))
+            } header: {
+                Text(LocalizedStringResource("Destination"))
             }
-            .pickerStyle(.menu)
-            .disabled(presentationSession.isActive(for: listKey))
-            if UIDevice.current.userInterfaceIdiom == .pad && !externalDisplay.isAvailable {
-                Text(LocalizedStringResource("To use External Display, connect a compatible extended display in iPadOS. Until then, This Device remains available."))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                Button(LocalizedStringResource("Check Display Setup"), systemImage: "arrow.clockwise") {
-                    externalDisplay.refreshAvailability()
-                }
-            }
-        } header: {
-            Text(LocalizedStringResource("Destination"))
         }
         #endif
     }
@@ -290,53 +332,15 @@ struct ListPresentationConfigurationView: View {
     }
 
     private var canStartPresentation: Bool {
-        guard configuration.destination != .externalDisplay || externalDisplay.isAvailable else {
-            return false
-        }
-        return isReadable(
-            font: configuration.fontColor,
-            background: configuration.backgroundColor,
-            hasImage: resolvedAppearance.backgroundImageURL != nil
-        )
+        configuration.destination != .externalDisplay || externalDisplay.isAvailable
     }
 
     private func updateBackgroundColor(_ color: Color) {
-        let proposed = PresentationRGBA(color: color)
-        guard isReadable(
-            font: configuration.fontColor,
-            background: proposed,
-            hasImage: resolvedAppearance.backgroundImageURL != nil
-        ) else {
-            appearanceError = .contrast
-            return
-        }
-        configuration.backgroundColor = proposed
-        appearanceError = nil
+        configuration.backgroundColor = PresentationRGBA(color: color)
     }
 
     private func updateFontColor(_ color: Color) {
-        let proposed = PresentationRGBA(color: color)
-        guard isReadable(
-            font: proposed,
-            background: configuration.backgroundColor,
-            hasImage: resolvedAppearance.backgroundImageURL != nil
-        ) else {
-            appearanceError = .contrast
-            return
-        }
-        configuration.fontColor = proposed
-        appearanceError = nil
-    }
-
-    private func isReadable(
-        font: PresentationRGBA,
-        background: PresentationRGBA,
-        hasImage: Bool
-    ) -> Bool {
-        let comparison = hasImage
-            ? PresentationRGBA(red: 0.18, green: 0.18, blue: 0.18)
-            : background
-        return font.contrastRatio(against: comparison) >= 4.5
+        configuration.fontColor = PresentationRGBA(color: color)
     }
 
     private func commitConfiguration() {
@@ -349,10 +353,7 @@ struct ListPresentationConfigurationView: View {
     }
 
     private func startPresentation() {
-        guard canStartPresentation else {
-            appearanceError = .contrast
-            return
-        }
+        guard canStartPresentation else { return }
         store.save(configuration, for: listKey)
         let start = ListPresentationStart(
             mode: configuration.mode,
@@ -370,13 +371,10 @@ struct ListPresentationConfigurationView: View {
 }
 
 private enum PresentationConfigurationError {
-    case contrast
     case invalidImage
 
     var message: LocalizedStringResource {
         switch self {
-        case .contrast:
-            "These colors do not provide enough contrast for the presentation."
         case .invalidImage:
             "That image couldn't be used. Choose a valid image file; the current background has not changed."
         }

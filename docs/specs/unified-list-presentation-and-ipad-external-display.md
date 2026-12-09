@@ -31,7 +31,7 @@ promise, while compatible later devices may work without a model-list update.
   - presentation destination.
   - row size, when List View is selected.
   - background and font colors.
-  - an optional background image.
+  - a Use Background Image switch, optional background image, and image opacity.
   - a reset-to-app-defaults action.
   - an explicit **Start Presentation** action.
 - Start is available only when the selected destination is usable.
@@ -244,7 +244,12 @@ same control.
 - Defaults and per-list overrides use the same persisted representations.
 - The audience display applies the chosen background image with a fixed contrast
   scrim, crop-to-fill behavior, and no stretching.
-- Invalid contrast combinations are rejected with an explicit message.
+- Color choices always persist. The app does not silently reject a color because
+  of a contrast heuristic.
+- When an image is present, its opacity can be adjusted from subtle to fully
+  opaque. The default is 65% opacity with only a light fixed scrim.
+- A presentation based on an app-default image can explicitly turn the image
+  off without changing or deleting the app default.
 - The image import and resize process is bounded and does not block the rest of
   the app.
 - List View retains equal-row sizing and variable visible count.
@@ -264,6 +269,8 @@ same control.
   changes receive concise accessibility announcements.
 - Background images cannot reduce presentation text below the existing contrast
   target.
+- On iPad, image selection uses the system photo picker. The macOS version uses
+  a file picker.
 
 ## Out of scope
 
@@ -300,10 +307,14 @@ same control.
 14. Disconnecting the display stops presentation without navigating or clearing
     the iPad view; reconnecting does not auto-start.
 15. Without a compatible external display, iPhone/iPad still presents This
-     Device; the page does not imply external-display support.
+     Device; the page omits the destination picker rather than presenting a
+     single-choice control.
 16. This Device retains transient-Done and keyboard dismissal behavior.
 17. macOS opens one reusable presentation window from the unified configuration.
 18. Public/subscribed list refresh preserves local personal presentation
     configuration.
 19. VoiceOver, Dynamic Type, localization, and contrast behavior remain usable
     in configuration and presentation views.
+20. Leaving a full-screen This Device presentation returns to the list view on
+    compact iPhone/iPad layouts; external and window presentations leave the
+    controller or separate window unchanged.

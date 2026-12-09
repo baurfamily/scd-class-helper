@@ -166,6 +166,49 @@ nonisolated struct ListPresentationConfiguration: Codable, Hashable, Equatable {
     var backgroundColor: PresentationRGBA
     var fontColor: PresentationRGBA
     var imageSource: PresentationImageSource
+    var backgroundImageOpacity: Double
+
+    enum CodingKeys: CodingKey {
+        case mode
+        case destination
+        case rowSize
+        case backgroundColor
+        case fontColor
+        case imageSource
+        case backgroundImageOpacity
+    }
+
+    init(
+        mode: PresentationMode,
+        destination: PresentationDestination,
+        rowSize: OverviewRowSize,
+        backgroundColor: PresentationRGBA,
+        fontColor: PresentationRGBA,
+        imageSource: PresentationImageSource,
+        backgroundImageOpacity: Double = 0.65
+    ) {
+        self.mode = mode
+        self.destination = destination
+        self.rowSize = rowSize
+        self.backgroundColor = backgroundColor
+        self.fontColor = fontColor
+        self.imageSource = imageSource
+        self.backgroundImageOpacity = min(max(backgroundImageOpacity, 0.1), 1)
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        mode = try container.decode(PresentationMode.self, forKey: .mode)
+        destination = try container.decode(PresentationDestination.self, forKey: .destination)
+        rowSize = try container.decode(OverviewRowSize.self, forKey: .rowSize)
+        backgroundColor = try container.decode(PresentationRGBA.self, forKey: .backgroundColor)
+        fontColor = try container.decode(PresentationRGBA.self, forKey: .fontColor)
+        imageSource = try container.decode(PresentationImageSource.self, forKey: .imageSource)
+        backgroundImageOpacity = min(
+            max(try container.decodeIfPresent(Double.self, forKey: .backgroundImageOpacity) ?? 0.65, 0.1),
+            1
+        )
+    }
 
     @MainActor static func defaults(
         from preferences: OverviewPresentationPreferences,
@@ -177,7 +220,8 @@ nonisolated struct ListPresentationConfiguration: Codable, Hashable, Equatable {
             rowSize: preferences.rowSize,
             backgroundColor: preferences.backgroundColor,
             fontColor: preferences.fontColor,
-            imageSource: preferences.backgroundImageURL == nil ? .none : .appDefault
+            imageSource: preferences.backgroundImageURL == nil ? .none : .appDefault,
+            backgroundImageOpacity: preferences.backgroundImageOpacity
         )
     }
 }
@@ -188,6 +232,23 @@ nonisolated struct PresentationAppearance: Equatable {
     let fontColor: PresentationRGBA
     let backgroundImageURL: URL?
     let backgroundImageRevision: Int
+    let backgroundImageOpacity: Double
+
+    init(
+        rowSize: OverviewRowSize,
+        backgroundColor: PresentationRGBA,
+        fontColor: PresentationRGBA,
+        backgroundImageURL: URL?,
+        backgroundImageRevision: Int,
+        backgroundImageOpacity: Double = 0.65
+    ) {
+        self.rowSize = rowSize
+        self.backgroundColor = backgroundColor
+        self.fontColor = fontColor
+        self.backgroundImageURL = backgroundImageURL
+        self.backgroundImageRevision = backgroundImageRevision
+        self.backgroundImageOpacity = min(max(backgroundImageOpacity, 0.1), 1)
+    }
 }
 
 @MainActor
@@ -199,11 +260,13 @@ final class OverviewPresentationPreferences {
     static let modeKey = "overviewPresentation.mode"
     static let backgroundColorKey = "overviewPresentation.backgroundColor"
     static let fontColorKey = "overviewPresentation.fontColor"
+    static let backgroundImageOpacityKey = "overviewPresentation.backgroundImageOpacity"
 
     private(set) var mode: PresentationMode
     private(set) var rowSize: OverviewRowSize
     private(set) var backgroundColor: PresentationRGBA
     private(set) var fontColor: PresentationRGBA
+    private(set) var backgroundImageOpacity: Double
     private(set) var backgroundImageRevision = 0
 
     private init(defaults: UserDefaults = .standard) {
@@ -215,6 +278,8 @@ final class OverviewPresentationPreferences {
             .flatMap(PresentationRGBA.init(storageValue:)) ?? .black
         fontColor = defaults.string(forKey: Self.fontColorKey)
             .flatMap(PresentationRGBA.init(storageValue:)) ?? .white
+        let storedOpacity = defaults.object(forKey: Self.backgroundImageOpacityKey) as? Double
+        backgroundImageOpacity = min(max(storedOpacity ?? 0.65, 0.1), 1)
     }
 
     var backgroundImageURL: URL? {
@@ -229,7 +294,8 @@ final class OverviewPresentationPreferences {
             backgroundColor: backgroundColor,
             fontColor: fontColor,
             backgroundImageURL: backgroundImageURL,
-            backgroundImageRevision: backgroundImageRevision
+            backgroundImageRevision: backgroundImageRevision,
+            backgroundImageOpacity: backgroundImageOpacity
         )
     }
 
@@ -243,35 +309,32 @@ final class OverviewPresentationPreferences {
         UserDefaults.standard.set(mode.rawValue, forKey: Self.modeKey)
     }
 
-    func setBackgroundColor(_ color: Color) -> Bool {
-        let proposed = PresentationRGBA(color: color)
-        guard hasReadableContrast(font: fontColor, background: proposed) else { return false }
-        backgroundColor = proposed
-        UserDefaults.standard.set(proposed.storageValue, forKey: Self.backgroundColorKey)
-        return true
+    func setBackgroundColor(_ color: Color) {
+        backgroundColor = PresentationRGBA(color: color)
+        UserDefaults.standard.set(backgroundColor.storageValue, forKey: Self.backgroundColorKey)
     }
 
-    func setFontColor(_ color: Color) -> Bool {
-        let proposed = PresentationRGBA(color: color)
-        guard hasReadableContrast(font: proposed, background: backgroundColor) else { return false }
-        fontColor = proposed
-        UserDefaults.standard.set(proposed.storageValue, forKey: Self.fontColorKey)
-        return true
+    func setFontColor(_ color: Color) {
+        fontColor = PresentationRGBA(color: color)
+        UserDefaults.standard.set(fontColor.storageValue, forKey: Self.fontColorKey)
+    }
+
+    func setBackgroundImageOpacity(_ opacity: Double) {
+        backgroundImageOpacity = min(max(opacity, 0.1), 1)
+        UserDefaults.standard.set(backgroundImageOpacity, forKey: Self.backgroundImageOpacityKey)
     }
 
     func importBackgroundImage(from url: URL) throws {
-        let brightestAfterScrim = PresentationRGBA(red: 0.18, green: 0.18, blue: 0.18)
-        guard fontColor.contrastRatio(against: brightestAfterScrim) >= 4.5 else {
-            throw OverviewImageError.lowContrast
-        }
         try writePresentationImage(from: url, to: Self.backgroundImageURL)
         backgroundImageRevision += 1
     }
 
+    func importBackgroundImage(data: Data) throws {
+        try writePresentationImage(data: data, to: Self.backgroundImageURL)
+        backgroundImageRevision += 1
+    }
+
     func removeBackgroundImage() throws {
-        guard fontColor.contrastRatio(against: backgroundColor) >= 4.5 else {
-            throw OverviewImageError.lowContrast
-        }
         if FileManager.default.fileExists(atPath: Self.backgroundImageURL.path(percentEncoded: false)) {
             try FileManager.default.removeItem(at: Self.backgroundImageURL)
         }
@@ -283,26 +346,16 @@ final class OverviewPresentationPreferences {
         rowSize = .standard
         backgroundColor = .black
         fontColor = .white
+        backgroundImageOpacity = 0.65
         UserDefaults.standard.set(rowSize.rawValue, forKey: Self.rowSizeKey)
         UserDefaults.standard.set(mode.rawValue, forKey: Self.modeKey)
         UserDefaults.standard.set(backgroundColor.storageValue, forKey: Self.backgroundColorKey)
         UserDefaults.standard.set(fontColor.storageValue, forKey: Self.fontColorKey)
+        UserDefaults.standard.set(backgroundImageOpacity, forKey: Self.backgroundImageOpacityKey)
         if let backgroundImageURL {
             try? FileManager.default.removeItem(at: backgroundImageURL)
             backgroundImageRevision += 1
         }
-    }
-
-    private func hasReadableContrast(font: PresentationRGBA, background: PresentationRGBA) -> Bool {
-        if backgroundImageURL != nil {
-            let brightestAfterScrim = PresentationRGBA(
-                red: 0.18,
-                green: 0.18,
-                blue: 0.18
-            )
-            return font.contrastRatio(against: brightestAfterScrim) >= 4.5
-        }
-        return font.contrastRatio(against: background) >= 4.5
     }
 
     private static var backgroundImageURL: URL {
@@ -380,7 +433,8 @@ final class ListPresentationConfigurationStore {
             backgroundColor: configuration.backgroundColor,
             fontColor: configuration.fontColor,
             backgroundImageURL: imageURL,
-            backgroundImageRevision: imageRevision
+            backgroundImageRevision: imageRevision,
+            backgroundImageOpacity: configuration.backgroundImageOpacity
         )
     }
 
@@ -388,6 +442,9 @@ final class ListPresentationConfigurationStore {
         try writePresentationImage(from: url, to: customImageURL(for: listKey))
     }
 
+    func importBackgroundImage(data: Data, for listKey: String) throws {
+        try writePresentationImage(data: data, to: customImageURL(for: listKey))
+    }
     func removeBackgroundImage(for listKey: String) throws {
         let url = customImageURL(for: listKey)
         if fileManager.fileExists(atPath: url.path(percentEncoded: false)) {
@@ -496,8 +553,23 @@ private func writePresentationImage(from sourceURL: URL, to destinationURL: URL)
     let securityAccess = sourceURL.startAccessingSecurityScopedResource()
     defer { if securityAccess { sourceURL.stopAccessingSecurityScopedResource() } }
 
-    guard let source = CGImageSourceCreateWithURL(sourceURL as CFURL, nil),
-          let image = CGImageSourceCreateThumbnailAtIndex(
+    guard let source = CGImageSourceCreateWithURL(sourceURL as CFURL, nil) else {
+        throw OverviewImageError.invalidImage
+    }
+    try writePresentationImage(from: source, to: destinationURL)
+}
+
+@MainActor
+private func writePresentationImage(data: Data, to destinationURL: URL) throws {
+    guard let source = CGImageSourceCreateWithData(data as CFData, nil) else {
+        throw OverviewImageError.invalidImage
+    }
+    try writePresentationImage(from: source, to: destinationURL)
+}
+
+@MainActor
+private func writePresentationImage(from source: CGImageSource, to destinationURL: URL) throws {
+    guard let image = CGImageSourceCreateThumbnailAtIndex(
             source,
             0,
             [
@@ -539,5 +611,4 @@ private func writePresentationImage(from sourceURL: URL, to destinationURL: URL)
 
 nonisolated enum OverviewImageError: Error {
     case invalidImage
-    case lowContrast
 }

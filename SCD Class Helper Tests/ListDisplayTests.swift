@@ -176,11 +176,31 @@ struct ListDisplayTests {
         configuration.rowSize = .compact
         configuration.fontColor = .white
         configuration.backgroundColor = .black
+        configuration.backgroundImageOpacity = 0.8
 
         store.save(configuration, for: key)
 
         #expect(store.configuration(for: key, destination: .thisDevice) == configuration)
         store.removeConfiguration(for: key)
+    }
+
+    @Test func presentationConfigurationReadsPreOpacityDefaults() throws {
+        let json = """
+        {
+          "mode": "overview",
+          "destination": "thisDevice",
+          "rowSize": "standard",
+          "backgroundColor": {"red": 0, "green": 0, "blue": 0, "alpha": 1},
+          "fontColor": {"red": 1, "green": 1, "blue": 1, "alpha": 1},
+          "imageSource": "appDefault"
+        }
+        """
+        let configuration = try JSONDecoder().decode(
+            ListPresentationConfiguration.self,
+            from: Data(json.utf8)
+        )
+
+        #expect(configuration.backgroundImageOpacity == 0.65)
     }
 
     @Test @MainActor func classPlanHasStablePresentationIdentity() {
